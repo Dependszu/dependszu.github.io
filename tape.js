@@ -1,16 +1,20 @@
 // dependszu.vhs — the tape player.
 // Everything here moves on one clock. Change BPM and the whole site changes tempo.
-const BPM = 120;
-const BEAT = 60000 / BPM;      // 500 ms
-const STEP = BEAT / 4;         // 125 ms (1/16 note)
-const TRACK = 'spotify:track:7ojQ8mIAVGV1uogaOpOFhI'; // posição — gunbaou
+'use strict';
+
+// Don't let other sites wrap this page inside theirs.
+if (window.top !== window.self) { try { window.top.location = window.self.location.href; } catch (e) { document.documentElement.hidden = true; } }
+
+const BPM = 140;               // pale flesh, crystal castles (songbpm.com)
+const BEAT = 60000 / BPM;      // ~429 ms
+const STEP = BEAT / 4;         // 1/16 note
+const VIDEO = 'SmTWi6kz3-k';   // crystal castles "pale flesh", official upload
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s) => document.querySelector(s);
 document.documentElement.style.setProperty('--beat', BEAT + 'ms');
 $('#bpm').textContent = BPM;
 
 /* ---------- 0. boot: wait for drop ---------- */
-document.body.classList.add('booting');
 const wave = $('#wave'), wx = wave.getContext('2d');
 const bars = Array.from({ length: 240 }, (_, i) =>
   0.15 + Math.abs(Math.sin(i * 0.31) * Math.sin(i * 0.07)) * 0.85 * (0.6 + Math.random() * 0.4));
@@ -32,74 +36,120 @@ function drop() {
   boot.remove();
   document.body.classList.remove('booting');
   if (!reduce) { flash.classList.add('on'); setTimeout(() => flash.classList.remove('on'), STEP); }
-  wantPlay = true; tryPlay();
+  play();
   startBeat();
-  setTimeout(checkStarted, 1500);
+  setTimeout(checkStarted, 2000);
 }
 boot.addEventListener('click', drop);
 addEventListener('keydown', (e) => { if (!booted && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); drop(); } });
 boot.focus();
 
-/* ---------- music: spotify embed, driven from our own controls ---------- */
-let spot = null, wantPlay = false, paused = true, looping = false;
-const fmt = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-function tryPlay() { if (spot && wantPlay) { spot.play(); wantPlay = false; } }
-window.onSpotifyIframeApiReady = (API) => {
-  API.createController($('#spotify-track'), { uri: TRACK, width: '100%', height: 80 }, (ctrl) => {
-    spot = ctrl;
-    ctrl.addListener('ready', tryPlay);
-    ctrl.addListener('playback_update', (e) => {
-      const d = e.data; paused = d.isPaused; checkStarted();
-      $('#tc').textContent = `${fmt(d.position)} / ${fmt(d.duration)}`;
-      $('#state').textContent = d.isPaused ? 'pause ▮▮' : 'play ►';
-      // the tape loops: when the song (or spotify's preview) ends, rewind and play again
-      if (d.isPaused && d.duration > 0 && d.position >= d.duration - 300 && !looping) {
-        looping = true; ctrl.seek(0); ctrl.resume(); setTimeout(() => { looping = false; }, 2000);
-      }
-    });
+/* ---------- music: youtube player, driven by our own deck ---------- */
+// The video itself is shown as a tv in "side b". The deck at the bottom controls it from anywhere on the page.
+const deck = $('#deck'), btnPlay = $('#d-play'), btnMute = $('#d-mute'), vol = $('#d-vol'), seek = $('#d-seek');
+const posEl = $('#d-pos'), durEl = $('#d-dur'), cue = $('#d-cue'), stateEl = $('#state');
+const isIOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (isIOS) vol.hidden = true;  // iphones only allow the side buttons to change volume
+let yt = null, ready = false, wantPlay = false, playing = false, seeking = false;
+let volume = 70, muted = false;
+try { const v = parseInt(localStorage.getItem('vol'), 10); if (v >= 0 && v <= 100) volume = v; } catch (e) {}
+vol.value = volume;
+const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const fill = (el) => el.style.setProperty('--fill', (el.value / el.max * 100) + '%');
+fill(vol);
+
+window.onYouTubeIframeAPIReady = () => {
+  yt = new YT.Player('yt', {
+    host: 'https://www.youtube-nocookie.com',   // no tracking cookies until someone presses play
+    videoId: VIDEO,
+    playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 1, origin: location.origin },
+    events: {
+      onReady: () => { ready = true; yt.setVolume(volume); if (wantPlay) play(); },
+      onStateChange: (e) => {
+        playing = e.data === YT.PlayerState.PLAYING;
+        if (e.data === YT.PlayerState.ENDED) { yt.seekTo(0, true); yt.playVideo(); }  // the tape loops
+        render();
+      },
+    },
   });
 };
-// Browsers only let sound start from a click on the player itself. If the drop couldn't start it,
-// the deck blinks on the beat ("press play") until the visitor does.
-const deck = $('#deck'), cue = $('#deck-cue');
-function checkStarted() {
-  const blocked = booted && paused;
-  deck.classList.toggle('nudge', blocked);
-  cue.textContent = blocked ? '► press play' : '♪ now playing';
+const api = document.createElement('script');
+api.src = 'https://www.youtube.com/iframe_api';
+document.head.appendChild(api);
+
+function play() { if (!ready) { wantPlay = true; return; } wantPlay = false; yt.playVideo(); }
+function render() {
+  btnPlay.textContent = playing ? '▮▮' : '►';
+  btnPlay.setAttribute('aria-label', playing ? 'pause' : 'play');
+  stateEl.textContent = playing ? 'play ►' : (booted ? 'pause ▮▮' : 'stop ■');
+  btnMute.textContent = muted || volume === 0 ? 'mute' : 'vol';
+  btnMute.setAttribute('aria-pressed', String(muted));
+  checkStarted();
 }
+// Browsers only allow sound after a click. If the drop couldn't start it, the play button blinks on the beat.
+function checkStarted() {
+  const blocked = booted && !playing;
+  deck.classList.toggle('nudge', blocked && !reduce);
+  cue.textContent = blocked ? '► press play' : 'pale flesh';
+}
+btnPlay.addEventListener('click', () => { if (!ready) { wantPlay = true; return; } playing ? yt.pauseVideo() : yt.playVideo(); });
+btnMute.addEventListener('click', () => {
+  if (!ready) return;
+  muted = !muted; muted ? yt.mute() : yt.unMute(); render();
+});
+vol.addEventListener('input', () => {
+  volume = +vol.value; fill(vol);
+  if (ready) { yt.setVolume(volume); if (muted && volume > 0) { muted = false; yt.unMute(); } }
+  try { localStorage.setItem('vol', volume); } catch (e) {}
+  render();
+});
+seek.addEventListener('input', () => { seeking = true; fill(seek); });
+seek.addEventListener('change', () => {
+  if (ready) yt.seekTo(seek.value / 1000 * (yt.getDuration() || 0), true);
+  seeking = false;
+});
+setInterval(() => {
+  if (!ready || typeof yt.getCurrentTime !== 'function') return;
+  const t = yt.getCurrentTime() || 0, d = yt.getDuration() || 0;
+  if (d) durEl.textContent = fmt(d);
+  if (!seeking) { posEl.textContent = fmt(t); seek.value = d ? Math.round(t / d * 1000) : 0; fill(seek); }
+}, 250);
+// space bar = play / pause (unless you're typing or on a control)
+addEventListener('keydown', (e) => {
+  if (booted && e.code === 'Space' && !/INPUT|BUTTON|A/.test(document.activeElement.tagName)) { e.preventDefault(); btnPlay.click(); }
+});
 
 /* ---------- the beat ---------- */
 const beatHandlers = [];
 const onBeat = (fn) => beatHandlers.push(fn);
 let beatN = 0;
-function startBeat() {
-  setInterval(() => { beatN++; beatHandlers.forEach((fn) => fn(beatN)); }, BEAT);
-}
+function startBeat() { setInterval(() => { beatN++; beatHandlers.forEach((fn) => fn(beatN)); }, BEAT); }
 const dot = $('#beatdot');
-onBeat((n) => {
-  dot.classList.add('on'); setTimeout(() => dot.classList.remove('on'), STEP);
-  if (!reduce) deck.classList.toggle('off', n % 2 === 0);
-});
+onBeat(() => { dot.classList.add('on'); setTimeout(() => dot.classList.remove('on'), STEP); });
 
 /* ---------- 1. hero: the picture, crushed into black and white dots ---------- */
 // Atkinson dithering: each pixel becomes pure black or white, and the error spreads to its neighbours.
-const hero = $('#hero'), hx = hero.getContext('2d'), S = hero.width;
+const hero = $('#hero'), hx = hero.getContext('2d', { willReadFrequently: true }), S = hero.width;
 const frames = {};
 const img = new Image();
 img.onload = () => {
-  hx.filter = 'blur(0.7px)';   // soften the scanlines baked into the photo, so ours are the only ones
+  hx.filter = 'blur(0.5px)';
   hx.drawImage(img, 0, 0, S, S);
   hx.filter = 'none';
   const d = hx.getImageData(0, 0, S, S).data, lum = new Float32Array(S * S);
   for (let i = 0; i < S * S; i++) lum[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
-  // stretch contrast: darkest 2% -> black, brightest 1% -> white (rule 2: crush the middle)
+  // stretch contrast, then sink the edges into black so the figure comes out of the dark (rules 2 and 3)
   const sorted = Float32Array.from(lum).sort(), lo = sorted[Math.floor(S * S * 0.02)], hi = sorted[Math.floor(S * S * 0.99)];
-  for (let i = 0; i < lum.length; i++) lum[i] = 255 * Math.pow(Math.min(1, Math.max(0, (lum[i] - lo) / (hi - lo))), 0.85);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const i = y * S + x, dx = (x - S * 0.48) / S, dy = (y - S * 0.42) / S;
+    const vignette = Math.max(0, 1 - (dx * dx + dy * dy) * 3.2);
+    lum[i] = 255 * Math.pow(Math.min(1, Math.max(0, (lum[i] - lo) / (hi - lo))), 1.35) * vignette;
+  }
   frames.normal = dither(lum, 128);
-  frames.hit = dither(lum, 96);   // the same picture, a little brighter: shown for 1/16 note on each beat
+  frames.hit = dither(lum, 150);   // a little darker: shown for 1/16 note on each beat while music plays
   hx.putImageData(frames.normal, 0, 0);
 };
-img.src = 'img/hero.webp';
+img.src = 'img/hero.jpg';
 function dither(src, threshold) {
   const l = Float32Array.from(src), out = hx.createImageData(S, S);
   const spread = [[1, 0], [2, 0], [-1, 1], [0, 1], [1, 1], [0, 2]];
@@ -114,7 +164,7 @@ function dither(src, threshold) {
 let heroVisible = true;
 new IntersectionObserver(([e]) => { heroVisible = e.isIntersecting; }).observe(hero);
 onBeat(() => {
-  if (reduce || !heroVisible || !frames.hit || paused) return;
+  if (reduce || !heroVisible || !frames.hit || !playing) return;
   hx.putImageData(frames.hit, 0, 0);
   setTimeout(() => hx.putImageData(frames.normal, 0, 0), STEP);
 });
@@ -134,12 +184,11 @@ else {
 
 /* ---------- 3. clips: one flash when you land on a clip (never more than one per beat) ---------- */
 let lastHit = 0;
-document.querySelectorAll('.clip').forEach((c) => c.addEventListener('mouseenter', () => {
+document.querySelectorAll('.clip').forEach((c) => c.addEventListener('pointerenter', (e) => {
   const now = performance.now();
-  if (reduce || now - lastHit < BEAT) return;
+  if (reduce || e.pointerType !== 'mouse' || now - lastHit < BEAT) return;
   lastHit = now; c.classList.add('hit'); setTimeout(() => c.classList.remove('hit'), STEP);
 }));
-// little live demos inside the screens
 const aura = $('.s-aura'), ae = $('.s-ae'), aeTc = $('.ae-tc');
 let aePos = 0;
 onBeat((n) => {
@@ -159,7 +208,7 @@ setInterval(() => {
 const head = $('#head'), staticEl = $('#static');
 addEventListener('scroll', () => {
   const r = scrollY / (document.documentElement.scrollHeight - innerHeight || 1);
-  head.style.top = `calc(${(r * 100).toFixed(2)}% - 4px)`;
+  head.style.top = `calc(${(Math.min(1, r) * 100).toFixed(2)}% - 4px)`;
 }, { passive: true });
 let lastStatic = 0;
 const io = new IntersectionObserver((entries) => entries.forEach((e) => {
@@ -170,5 +219,5 @@ const io = new IntersectionObserver((entries) => entries.forEach((e) => {
   if (booted && !reduce && now - lastStatic > BEAT) {
     lastStatic = now; staticEl.classList.add('on'); setTimeout(() => staticEl.classList.remove('on'), STEP * 2);
   }
-}), { threshold: 0.35 });
+}), { threshold: 0.3 });
 document.querySelectorAll('section[data-ch]').forEach((s) => io.observe(s));
