@@ -520,7 +520,7 @@ function layoutRail() {
   let prev = -1;
   starts = secs.map((s) => s.getBoundingClientRect().top + scrollY);
   secs.forEach((s, i) => {
-    let f = Math.min(1, Math.max(0, starts[i] / M));
+    let f = i === 0 ? 0 : Math.min(1, Math.max(0, starts[i] / M));   // the first number is always the top of the tape
     if (f - prev < minGap) f = prev + minGap;   // keep numbers from landing on top of each other
     prev = f;
     railLinks[s.dataset.ch].style.top = (Math.min(1, f) * 100).toFixed(2) + '%';
