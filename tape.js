@@ -112,11 +112,11 @@ function goTo(n, autoplay) {
   if (ready) autoplay ? yt.loadVideoById(s.id) : yt.cueVideoById(s.id);
   render();
 }
-btnNext.addEventListener('click', () => goTo(song + 1, playing));
+btnNext.addEventListener('click', () => goTo(song + 1, true));   // pressing skip always starts the song
 // back: restart the song if it's more than 3 seconds in, otherwise go to the one before (like a normal music app)
 btnPrev.addEventListener('click', () => {
   if (ready && (yt.getCurrentTime() || 0) > 3) { yt.seekTo(0, true); return; }
-  goTo(song - 1, playing);
+  goTo(song - 1, true);
 });
 function render() {
   btnPlay.textContent = playing ? '▮▮' : '►';
