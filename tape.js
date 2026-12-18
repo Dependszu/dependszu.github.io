@@ -120,6 +120,21 @@ const sfx = (() => {
         const env = Math.min(1, t / 0.006) * (x < 0.75 ? 1 : (1 - x) / 0.25);
         return Math.tanh((body + v * 0.35) * 7) * env * 0.85 + Math.tanh(Math.sin(sub(40 + 140 * Math.exp(-t * 9))) * 6) * Math.exp(-t * 3);
       }, { bits: 4, hold: 3, gain: 0.85 }); },
+    // easter eggs
+    found() { if (!ok('found', 300)) return; const o = osc();
+      play(0.28, (t) => sq(o([660, 990, 1320, 1760][Math.min(3, Math.floor(t / 0.06))])) * Math.exp(-(t % 0.06) * 20) * (1 - t / 0.28), { bits: 4, hold: 2, gain: 0.16 }); },
+    shot() { if (!ok('shot', 70)) return; const o = osc(); let v = 0;
+      play(0.3, (t, x, i) => { if (i % (1 + Math.floor(x * 20)) === 0) v = rnd(); return v * Math.exp(-t * 22) + Math.tanh(Math.sin(o(60 + 200 * Math.exp(-t * 40))) * 5) * Math.exp(-t * 14); }, { bits: 4, gain: 0.5 }); },
+    fuse() { if (!ok('fuse', 500)) return; let v = 0;
+      play(1.1, (t, x, i) => { if (i % 3 === 0) v = Math.random() < 0.08 ? rnd() : v * 0.6; return v * (0.4 + x * 0.6); }, { bits: 5, gain: 0.3 }); },
+    boom() { if (!ok('boom', 500)) return; const o = osc(); let v = 0;
+      play(1.6, (t, x, i) => { if (i % (1 + Math.floor(x * 60)) === 0) v = rnd(); return v * Math.exp(-t * 3) * 0.8 + Math.tanh(Math.sin(o(30 + 90 * Math.exp(-t * 6))) * 6) * Math.exp(-t * 2.2); }, { bits: 4, gain: 0.8 }); },
+    cowbell(k = 0) { if (!ok('cow', 40)) return; const a = osc(), b = osc(), p = k % 4 === 3 ? 1.12 : 1;
+      play(0.22, (t) => (sq(a(587 * p)) + sq(b(845 * p))) * 0.5 * Math.exp(-t * 16), { bits: 5, hold: 2, gain: 0.32 }); },
+    roll() { if (!ok('roll', 1000)) return; const o = osc(); let v = 0;
+      play(2.6, (t, x, i) => { if (i % 40 === 0) v = rnd(); return (Math.sin(o(55 + 10 * Math.sin(TAU * 6 * t))) * 0.6 + v * 0.3) * Math.sin(Math.PI * x); }, { bits: 5, hold: 2, gain: 0.35 }); },
+    chime() { if (!ok('chime', 800)) return; const a = osc(), b = osc(), c = osc();
+      play(1.4, (t, x) => (Math.sin(a(370)) + Math.sin(b(466)) + Math.sin(c(554))) / 3 * Math.min(1, t / 0.01) * Math.pow(1 - x, 2), { bits: 6, gain: 0.3 }); },
     // 3 more taps: a rising crushed "system restore" arpeggio
     honorBack() { if (!ok('honor', 300)) return; const o = osc(), N = [220, 330, 440, 660, 880, 1320, 1760];
       play(0.42, (t, x) => sq(o(N[Math.min(6, Math.floor(t / 0.045))])) * (1 - x * x), { bits: 4, hold: 2, gain: 0.2 }); },
@@ -147,6 +162,7 @@ function drop() {
   booted = true;
   play();                                  // must happen right inside the click, or browsers block the sound
   sfx.init();
+  if (!isIOS) askMotion();
   startBeat();
   setTimeout(checkStarted, 2000);
   if (reduce) { boot.remove(); document.body.classList.remove('booting'); return; }
@@ -335,7 +351,7 @@ async function say(text, mad = false) {
 }
 function closeBox(ms) { clearTimeout(vHide); vHide = setTimeout(() => { vBox.hidden = true; }, ms); }
 async function jumpscare(second) {
-  vBusy = true; vBox.hidden = true;
+  vBusy = true; vBox.hidden = true; egg('offer');
   const musicOn = ready && !muted && volume > 0;
   if (musicOn) yt.setVolume(0);                               // the music cuts out first. silence.
   verity.classList.add('hidden-v');
@@ -741,7 +757,7 @@ hcard.addEventListener('click', () => {
     return;
   }
   honorBusy = t0 + 1700;
-  sfx.honorLost();
+  sfx.honorLost(); egg('honor');
   if (navigator.vibrate) navigator.vibrate([140, 560, 70, 170, 110]);   // the cut, then the two slashes
   const CUT = reduce ? 0 : 560;
   if (!reduce) { restart(cutEl, 'on'); setTimeout(() => cutEl.classList.remove('on'), CUT); }
@@ -914,3 +930,206 @@ addEventListener('scroll', onScroll, { passive: true });
 new ResizeObserver(() => layoutRail()).observe(document.body);
 addEventListener('resize', layoutRail);
 layoutRail();
+
+
+/* ---------- easter eggs ---------- */
+// 14 secrets. a counter (top right) shows up once you find the first one, and remembers what you've found.
+const EGGS = { honor: 'honor lost', offer: "verity's offer", terminal: 'the terminal', verity: 'verity rolls', crackshot: 'crackshot',
+  powderkeg: 'powder keg', holliday: 'howdy', phonk: 'phonk mode', dependszu: 'negative', macos: 'macos', idle: 'screensaver',
+  away: 'come back', late: '3:33', shake: 'shaken' };
+const EGG_N = Object.keys(EGGS).length;
+let found = {};
+try { found = JSON.parse(localStorage.getItem('eggs') || '{}') || {}; } catch (e) {}
+const secretsEl = $('#secrets'), toastEl = $('#toast'), fx = $('#fx');
+function renderSecrets() { const n = Object.keys(found).filter((k) => EGGS[k]).length; secretsEl.hidden = n === 0; secretsEl.textContent = `secrets ${n}/${EGG_N}`; return n; }
+let toastT = 0;
+function toast(msg, ms = 2600) { toastEl.textContent = msg; toastEl.hidden = false; restart(toastEl, 'show'); clearTimeout(toastT); toastT = setTimeout(() => { toastEl.hidden = true; }, ms); }
+function egg(id) {
+  if (found[id] || !EGGS[id]) return;
+  found[id] = 1; try { localStorage.setItem('eggs', JSON.stringify(found)); } catch (e) {}
+  const n = renderSecrets(); restart(secretsEl, 'bump');
+  setTimeout(() => { sfx.found(); toast(n === EGG_N ? `all ${EGG_N} secrets found. verity is proud of you.` : `secret found: ${EGGS[id]} · ${n}/${EGG_N}`, n === EGG_N ? 5000 : 2600); }, 300);
+}
+renderSecrets();
+const later = (ms) => new Promise((r) => setTimeout(r, ms));
+function bigWord(text, ms) { const b = document.createElement('b'); b.className = 'phonk'; b.textContent = text; fx.appendChild(b); restart(b, 'on'); setTimeout(() => b.remove(), ms); return b; }
+
+// --- typed secret words (keyboard), or the secret terminal (tap the bpm counter 5 times; works on phones) ---
+function eggVerity() {
+  if (vBusy) return; vBox.hidden = true; vBusy = true; sfx.roll(); restart(verity, 'roll');
+  setTimeout(() => { verity.classList.remove('roll'); vBusy = false; say(vAngry ? 'that was not for you.' : 'wheee :)', vAngry).then((d) => d && closeBox(1500)); }, 2600);
+}
+let crackT = 0;
+function eggCrack() { document.body.classList.add('crack'); clearTimeout(crackT); crackT = setTimeout(() => document.body.classList.remove('crack'), 15000); }
+addEventListener('click', (e) => {               // crackshot: every click is a shot for 15 seconds
+  if (!document.body.classList.contains('crack') || (e.target.closest && e.target.closest('.deck, .osd, #term, .v-box'))) return;
+  e.preventDefault(); e.stopPropagation(); sfx.shot();
+  const h = document.createElement('i'); h.className = 'hole'; h.style.left = e.pageX + 'px'; h.style.top = e.pageY + 'px';
+  document.body.appendChild(h); setTimeout(() => h.remove(), 9000);
+  if (e.target.closest && e.target.closest('#verity') && !vBusy) say('OW.', true).then((d) => d && closeBox(1200));
+}, true);
+let kegBusy = false;
+async function eggKeg() {
+  if (kegBusy) return; kegBusy = true;
+  const k = document.createElement('div'); k.className = 'keg'; fx.appendChild(k); sfx.fuse();
+  await later(1100); k.remove(); sfx.boom();
+  if (navigator.vibrate) navigator.vibrate([250, 50, 120]);
+  if (!reduce) { restart(impactEl, 'on'); restart(document.body, 'quake'); setTimeout(() => document.body.classList.remove('quake'), 800); }
+  const bits = [], cx = innerWidth / 2, cy = innerHeight / 2;
+  for (let i = 0; i < (reduce ? 0 : 40); i++) {
+    const b = document.createElement('i'); b.className = 'bit'; const sz = 4 + Math.random() * 9; b.style.width = b.style.height = sz + 'px';
+    b.style.background = Math.random() < 0.5 ? '#ddd' : '#777'; fx.appendChild(b);
+    const a = Math.random() * Math.PI * 2, v = 300 + Math.random() * 700; bits.push({ b, x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 300, r: Math.random() * 720 });
+  }
+  const t0 = performance.now(); let last = t0;
+  (function step(t) {
+    const dt = Math.min(0.05, (t - last) / 1000); last = t; const age = (t - t0) / 1400;
+    for (const p of bits) { p.vy += 1400 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.b.style.transform = `translate(${p.x}px, ${p.y}px) rotate(${p.r * age}deg)`; p.b.style.opacity = String(1 - age); }
+    if (age < 1) requestAnimationFrame(step); else { bits.forEach((p) => p.b.remove()); kegBusy = false; }
+  })(t0);
+  if (reduce) kegBusy = false;
+}
+function eggHolliday() {
+  hcard.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  setTimeout(() => {
+    hcard.classList.remove('dishonor', 'shame'); restart(hcard, 'spin'); sfx.honorBack();
+    honorNote.textContent = '★ howdy'; restart(honorNote, 'show');
+  }, 700);
+}
+let phonkBusy = false;
+function eggPhonk() {                            // 8 hits of crushed cowbell on the beat, a word cut on each, two negative flashes
+  if (phonkBusy) return; phonkBusy = true;
+  const W = ['phonk', 'mode', 'on', 'no', 'color', 'only', 'the', 'beat']; let i = 0;
+  (function hit() {
+    if (i >= W.length) { phonkBusy = false; return; }
+    bigWord(W[i], BEAT / 2 - 10); sfx.cowbell(i);
+    if (!reduce && (i === 3 || i === 7)) { document.documentElement.classList.add('neg'); setTimeout(() => document.documentElement.classList.remove('neg'), BEAT / 2); }
+    i++; setTimeout(hit, BEAT / 2);
+  })();
+}
+function eggNeg() {
+  document.documentElement.classList.add('neg'); sfx.hiss(1); bigWord("that's me.", 1600);
+  if (!reduce) { restart(document.body, 'quake'); setTimeout(() => document.body.classList.remove('quake'), 800); }
+  setTimeout(() => document.documentElement.classList.remove('neg'), 3200);
+}
+function eggMac() {
+  if ($('#mac')) return;
+  const m = document.createElement('div'); m.id = 'mac';
+  const d = new Date(), hh = d.getHours() % 12 || 12, mm = String(d.getMinutes()).padStart(2, '0');
+  m.innerHTML = `<div class="mac-bar"><b>⌘</b><b>finder</b><span>file</span><span>edit</span><span>view</span><span>go</span><span>window</span><span>help</span><i>${hh}:${mm}</i></div>
+    <div class="mac-win" role="dialog" aria-label="about this mac"><p class="mac-title"><s></s><s></s><s></s><span>about this mac</span></p>
+    <p class="mac-body">dependszu is still learning macos.<br><small>please be patient.</small></p><button class="mac-ok">ok</button></div>`;
+  document.body.appendChild(m); sfx.chime();
+  const close = () => { m.classList.add('out'); setTimeout(() => m.remove(), 300); };
+  m.querySelector('.mac-ok').addEventListener('click', close); setTimeout(close, 7000);
+}
+const WORDS = { verity: eggVerity, crackshot: eggCrack, powderkeg: eggKeg, holliday: eggHolliday, phonk: eggPhonk, dependszu: eggNeg, macos: eggMac };
+function runWord(w) { WORDS[w](); egg(w); }
+let typed = '';
+addEventListener('keydown', (e) => {
+  if (!booted || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || (e.target.closest && e.target.closest('input, textarea'))) return;
+  typed = (typed + e.key.toLowerCase()).slice(-12);
+  for (const w in WORDS) if (typed.endsWith(w)) { typed = ''; runWord(w); break; }
+});
+const term = $('#term'), termIn = $('#term-in'), termOut = $('#term-out');
+let bpmTaps = 0, bpmT = 0;
+$('.osd.tr').addEventListener('click', () => {
+  if (!booted) return; bpmTaps++; clearTimeout(bpmT); bpmT = setTimeout(() => { bpmTaps = 0; }, 1500);
+  if (bpmTaps >= 5) { bpmTaps = 0; term.hidden = false; termOut.textContent = 'type a secret word.'; termIn.value = ''; termIn.focus(); sfx.blip(900); egg('terminal'); }
+});
+termIn.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { term.hidden = true; return; }
+  if (e.key !== 'Enter') return; e.preventDefault();
+  const w = termIn.value.trim().toLowerCase(); termIn.value = '';
+  if (WORDS[w]) { term.hidden = true; termIn.blur(); runWord(w); }
+  else if (w === 'help') termOut.textContent = `there are ${EGG_N} secrets. some are words. some are not.`;
+  else if (w === 'exit' || w === 'quit') term.hidden = true;
+  else { termOut.textContent = `unknown: "${w.slice(0, 24)}"`; sfx.hiss(0.4); }
+});
+addEventListener('pointerdown', (e) => { if (!term.hidden && !(e.target.closest && e.target.closest('#term, .osd.tr'))) term.hidden = true; }, { passive: true });
+
+// --- screensaver: leave it alone for a minute ---
+const idleEl = $('#idle'), iLogo = $('#i-logo'), iSp = $('#i-sp');
+let lastInput = performance.now(), idleOn = false, idleStart = 0;
+function stopIdle() { idleOn = false; idleEl.hidden = true; }
+['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((ev) => addEventListener(ev, () => { lastInput = performance.now(); if (idleOn) stopIdle(); }, { passive: true }));
+function startIdle() {
+  idleOn = true; idleEl.hidden = false; idleStart = performance.now(); egg('idle');
+  let x = Math.random() * (innerWidth - 220), y = Math.random() * (innerHeight - 80), vx = 110, vy = 80, last = performance.now();
+  (function step(t) {
+    if (!idleOn) return;
+    const dt = Math.min(0.05, (t - last) / 1000); last = t;
+    const W = innerWidth - iLogo.offsetWidth, H = innerHeight - iLogo.offsetHeight; let hx = false, hy = false;
+    x += vx * dt; y += vy * dt;
+    if (x <= 0 || x >= W) { vx = -vx; x = Math.max(0, Math.min(W, x)); hx = true; }
+    if (y <= 0 || y >= H) { vy = -vy; y = Math.max(0, Math.min(H, y)); hy = true; }
+    if (hx || hy) { restart(iLogo, 'hit'); if (hx && hy) { iLogo.textContent = 'corner!!'; sfx.found(); setTimeout(() => { iLogo.textContent = 'dependszu'; }, 1500); } else sfx.blip(500); }
+    iLogo.style.transform = `translate(${x}px, ${y}px)`;
+    const s = Math.floor((t - idleStart) / 1000); iSp.textContent = `sp ${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    requestAnimationFrame(step);
+  })(last);
+}
+setInterval(() => {
+  if (booted && !idleOn && !auto && !vBusy && !document.hidden && performance.now() - lastInput > 60000) startIdle();
+}, 1000);
+
+// --- the tab title changes when you leave ---
+const baseTitle = document.title, AWAY = ['verity is watching…', 'come back.', 'the tape is still running', '▮▮ paused?'];
+let awayT = 0, awayI = 0, wasAway = false;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (!booted) return; wasAway = true; awayI = 0; document.title = AWAY[0];
+    clearInterval(awayT); awayT = setInterval(() => { document.title = AWAY[++awayI % AWAY.length]; }, 2000);
+  } else {
+    clearInterval(awayT);
+    if (wasAway) { wasAway = false; document.title = 'welcome back :)'; setTimeout(() => { document.title = baseTitle; }, 2500); egg('away'); }
+  }
+});
+
+// --- 3:00–3:59 am: the site gets creepy. verity turns to watch you, his face slips, words change for a moment ---
+let lateOn = false;
+function lateMode() {
+  if (lateOn) return; lateOn = true; document.body.classList.add('late'); egg('late');
+  addEventListener('pointermove', (e) => {
+    const r = verity.getBoundingClientRect(), a = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
+    vImg.style.transform = `rotate(${Math.max(-40, Math.min(40, (a * 180 / Math.PI + 90) * 0.4))}deg)`;
+  }, { passive: true });
+  (function slip() {
+    setTimeout(() => {
+      if (!vAngry && !vBusy) { vImg.src = 'img/verity-angry.png?v=2'; setTimeout(() => { if (!vAngry) vImg.src = 'img/verity.png?v=2'; }, 90); }
+      const all = [...document.querySelectorAll('main h2, main h3, main p, main dd')].filter((el) => {
+        const r = el.getBoundingClientRect(); return el.children.length === 0 && el.textContent.trim().length > 3 && r.top > 0 && r.bottom < innerHeight; });
+      if (all.length) { const el = all[Math.floor(Math.random() * all.length)], was = el.textContent; el.textContent = 'i see you'; setTimeout(() => { el.textContent = was; }, 170); }
+      slip();
+    }, 9000 + Math.random() * 9000);
+  })();
+}
+setInterval(() => { if (booted && new Date().getHours() === 3) lateMode(); }, 5000);
+
+// --- shake your phone: the site glitches and verity falls over ---
+let shakes = [], shakeCool = 0;
+function onMotion(e) {
+  const a = e.acceleration && e.acceleration.x != null ? e.acceleration : e.accelerationIncludingGravity; if (!a) return;
+  const g = Math.hypot(a.x || 0, a.y || 0, a.z || 0), limit = a === e.acceleration ? 16 : 26, now = performance.now();
+  if (g < limit || now < shakeCool || !booted) return;
+  shakes = shakes.filter((t) => now - t < 900); shakes.push(now);
+  if (shakes.length >= 3) { shakes = []; shakeCool = now + 4000; eggShake(); }
+}
+function eggShake() {
+  egg('shake'); sfx.hiss(1); sfx.thock(0.5);
+  if (!reduce) { restart(document.body, 'quake'); setTimeout(() => document.body.classList.remove('quake'), 800);
+    document.documentElement.classList.add('neg'); setTimeout(() => document.documentElement.classList.remove('neg'), 120); }
+  if (!vBusy) { vBusy = true; vBox.hidden = true; restart(verity, 'fall');
+    setTimeout(() => say(vAngry ? 'you did that on purpose.' : 'ow. why.', vAngry).then((d) => d && closeBox(1200)), 600);
+    setTimeout(() => { verity.classList.remove('fall'); vBusy = false; }, 2600); }
+}
+// some browsers need permission before they report motion. on iphone that's a popup, so we only ask when someone taps verity.
+// everywhere else it's silent, so we ask at the "wait for drop" tap.
+let motionAsked = false;
+function askMotion() {
+  if (motionAsked) return; motionAsked = true;
+  if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function')
+    DeviceMotionEvent.requestPermission().then((s) => { if (s === 'granted') addEventListener('devicemotion', onMotion); }).catch(() => { motionAsked = false; });
+}
+verity.addEventListener('click', askMotion);
+if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission !== 'function') addEventListener('devicemotion', onMotion);
