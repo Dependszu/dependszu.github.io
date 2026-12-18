@@ -245,16 +245,21 @@ function buildCollage() {
   // the beat frame: a quick lift in brightness
   hitFrame = new ImageData(Uint8ClampedArray.from(d, (c, i) => (i & 3) === 3 ? c : c * 1.22 + 8), S, S);
   work = cx.createImageData(S, S);
-  // the photos that lie on top get their own layer, so they can float above the board when it tilts
-  layers.forEach((l) => l.c.remove()); layers = [];
+  // every photo becomes its own tile, so each one can turn, zoom and light up on its own (like deadlock's hero portraits).
+  // the board underneath keeps the shadows; the tiles copy their part of it.
+  layers.forEach((l) => l.el.remove()); layers = [];
   TILES.forEach((t, n) => {
-    if (!t[8]) return;
-    const r = rects[n], c = document.createElement('canvas');
-    c.width = r.w; c.height = r.h; c.className = 'layer'; c.setAttribute('aria-hidden', 'true');
-    Object.assign(c.style, { left: r.x / S * 100 + '%', top: r.y / S * 100 + '%', width: r.w / S * 100 + '%', height: r.h / S * 100 + '%' });
-    wrap.insertBefore(c, wrap.querySelector('.sheen'));
-    layers.push({ c, r });
+    const r = rects[n], el = document.createElement('div'), inner = document.createElement('div'), c = document.createElement('canvas');
+    el.className = 'tile' + (t[8] ? ' top' : ''); el.setAttribute('aria-hidden', 'true');
+    inner.className = 'tile-in'; c.width = r.w; c.height = r.h;
+    Object.assign(el.style, { left: r.x / S * 100 + '%', top: r.y / S * 100 + '%', width: r.w / S * 100 + '%', height: r.h / S * 100 + '%' });
+    inner.innerHTML = '<i class="t-light"></i><i class="t-sweep"></i>';
+    inner.prepend(c); el.append(inner);
+    inner.querySelector('.t-sweep').addEventListener('animationend', () => el.classList.remove('reveal'));
+    wrap.insertBefore(el, wrap.querySelector('.sheen'));
+    layers.push({ el, c, r });
   });
+  focused = null; wrap.classList.remove('focus');
   present(base);
 }
 let layers = [];
@@ -262,6 +267,24 @@ function present(frame) {
   cx.putImageData(frame, 0, 0);
   layers.forEach(({ c, r }) => c.getContext('2d').drawImage(col, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h));
 }
+
+// one photo at a time comes forward: it turns toward you, zooms in, a light sweeps over it and follows your pointer.
+// the others dim, like the hero grid in deadlock.
+let focused = null;
+function focusTileAt(x, y) {
+  const hit = document.elementFromPoint(x, y), t = hit && wrap.contains(hit) ? hit.closest('.tile') : null;
+  if (t !== focused) {
+    if (focused) { focused.classList.remove('on'); ['--tx', '--ty', '--try', '--trx'].forEach((v) => focused.style.setProperty(v, 0)); }
+    focused = t;
+    wrap.classList.toggle('focus', !!t);
+    if (t) { t.classList.add('on'); t.classList.remove('reveal'); void t.offsetWidth; t.classList.add('reveal'); }
+  }
+  if (!t) return;
+  const r = t.getBoundingClientRect(), px = Math.max(-1, Math.min(1, (x - r.left) / r.width * 2 - 1)), py = Math.max(-1, Math.min(1, (y - r.top) / r.height * 2 - 1));
+  t.style.setProperty('--tx', px.toFixed(3)); t.style.setProperty('--ty', py.toFixed(3));
+  t.style.setProperty('--try', (px * 14).toFixed(2) + 'deg'); t.style.setProperty('--trx', (-py * 11).toFixed(2) + 'deg');
+}
+function unfocusTiles() { focusTileAt(-1, -1); }
 let resizeT = 0;
 addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (Object.keys(pics).length) buildCollage(); }, 250); });
 
@@ -269,17 +292,23 @@ addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout((
 let glitch = 0, gx = 0, gy = 0, hovering = false, glitchTimer = 0, lastMove = null, collageVisible = true;
 new IntersectionObserver(([e]) => { collageVisible = e.isIntersecting; }).observe(col);
 function toCanvas(e) { const r = col.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * S, (e.clientY - r.top) / r.height * S]; }
-col.addEventListener('pointermove', (e) => {
+wrap.addEventListener('pointermove', (e) => {
   if (!base) return;
+  if (e.pointerType === 'mouse' && !reduce) focusTileAt(e.clientX, e.clientY);
   const [x, y] = toCanvas(e);
   const speed = lastMove ? Math.hypot(x - lastMove[0], y - lastMove[1]) / S : 0;
   lastMove = [x, y]; gx = x; gy = y; hovering = true;
   glitch = Math.min(1, glitch + 0.12 + speed * 3);
   startGlitch();
 });
-col.addEventListener('pointerdown', (e) => { if (!base) return; [gx, gy] = toCanvas(e); hovering = e.pointerType === 'mouse'; glitch = 1; startGlitch(); });
-col.addEventListener('pointerleave', () => { hovering = false; lastMove = null; });
-col.addEventListener('pointercancel', () => { hovering = false; lastMove = null; });
+wrap.addEventListener('pointerdown', (e) => {
+  if (!base) return; [gx, gy] = toCanvas(e); hovering = e.pointerType === 'mouse'; glitch = 1; startGlitch();
+  // a quick tap on a phone shows that photo for a moment
+  if (e.pointerType !== 'mouse' && !reduce) { focusTileAt(e.clientX, e.clientY); clearTimeout(tapT); tapT = setTimeout(() => { if (!wrap.classList.contains('held')) unfocusTiles(); }, 1100); }
+});
+let tapT = 0;
+wrap.addEventListener('pointerleave', (e) => { hovering = false; lastMove = null; if (e.pointerType === 'mouse') unfocusTiles(); });
+wrap.addEventListener('pointercancel', () => { hovering = false; lastMove = null; });
 function startGlitch() { if (!reduce && !glitchTimer) { glitchTimer = setInterval(glitchFrame, STEP); glitchFrame(); } }
 function glitchFrame() {
   if (!hovering) glitch *= 0.62;
@@ -339,7 +368,7 @@ onBeat(() => {
 });
 
 /* ---------- 2. about: words arrive two per beat ---------- */
-const lines = ['dependszu. 18.', 'i cut video to the beat.', 'right now: building with claude and learning linux.', 'next stop: electrical engineering.', 'after hours: call of duty and deadlock.'];
+const lines = ['dependszu. 18.', 'i cut video to the beat.', 'right now: building with claude and learning macos.', 'next stop: electrical engineering.', 'after hours: call of duty and deadlock.'];
 const subs = $('#subs');
 if (reduce) subs.textContent = lines.join(' ');
 else {
@@ -393,10 +422,25 @@ document.querySelectorAll('.tilt').forEach((card) => {
   im.src = 'img/holliday.png';
 })();
 
+// holliday's card gets the same reveal + moving light as the photos
+const hcard = $('#holliday');
+function lightHolliday(x, y) {
+  const r = hcard.getBoundingClientRect(), inside = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  if (inside && !hcard.classList.contains('hover')) { hcard.classList.add('hover', 'reveal'); }
+  if (!inside) { hcard.classList.remove('hover'); return; }
+  hcard.style.setProperty('--gx', ((x - r.left) / r.width * 100).toFixed(1) + '%');
+  hcard.style.setProperty('--gy', ((y - r.top) / r.height * 100).toFixed(1) + '%');
+}
+if (!reduce) {
+  hcard.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') lightHolliday(e.clientX, e.clientY); });
+  hcard.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') lightHolliday(-1, -1); });
+  hcard.querySelector('.t-sweep').addEventListener('animationend', () => hcard.classList.remove('reveal'));
+}
+
 /* ---------- deadlock-style depth tilt ---------- */
 // Desktop: the thing turns toward your cursor. Phone: press and hold, then move your finger.
 // It eases toward where you point (smooth, like a game menu) and sways a little by itself when left alone.
-function depthTilt(el, zone, maxDeg) {
+function depthTilt(el, zone, maxDeg, onHold = () => {}, onRelease = () => {}) {
   let tx = 0, ty = 0, x = 0, y = 0, mouse = false, held = false, holdT = 0, sx = 0, sy = 0, visible = false, running = false;
   // aim is measured on the zone, which never moves (the tilted thing itself would slide out from under the cursor)
   const aim = (cx, cy) => { const r = zone.getBoundingClientRect();
@@ -404,14 +448,14 @@ function depthTilt(el, zone, maxDeg) {
   zone.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; mouse = true; el.classList.add('active'); aim(e.clientX, e.clientY); });
   zone.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'mouse') return; mouse = false; el.classList.remove('active'); tx = ty = 0; });
   // phone: hold still for a moment to grab it; a quick swipe still scrolls the page as normal
-  const let_go = () => { clearTimeout(holdT); if (held) { held = false; el.classList.remove('held'); tx = ty = 0; } };
+  const let_go = () => { clearTimeout(holdT); if (held) { held = false; el.classList.remove('held'); tx = ty = 0; onRelease(); } };
   zone.addEventListener('touchstart', (e) => {
     const t = e.touches[0]; sx = t.clientX; sy = t.clientY; clearTimeout(holdT);
-    holdT = setTimeout(() => { held = true; el.classList.add('held'); aim(sx, sy); if (navigator.vibrate) navigator.vibrate(8); }, 220);
+    holdT = setTimeout(() => { held = true; el.classList.add('held'); aim(sx, sy); onHold(sx, sy); if (navigator.vibrate) navigator.vibrate(8); }, 220);
   }, { passive: true });
   zone.addEventListener('touchmove', (e) => {
     const t = e.touches[0];
-    if (held) { e.preventDefault(); aim(t.clientX, t.clientY); }
+    if (held) { e.preventDefault(); aim(t.clientX, t.clientY); onHold(t.clientX, t.clientY); }
     else if (Math.hypot(t.clientX - sx, t.clientY - sy) > 10) clearTimeout(holdT);
   }, { passive: false });
   zone.addEventListener('touchend', let_go); zone.addEventListener('touchcancel', let_go);
@@ -429,8 +473,8 @@ function depthTilt(el, zone, maxDeg) {
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && !running) { running = true; requestAnimationFrame(frame); } }).observe(el);
 }
 if (!reduce) {
-  depthTilt(wrap, wrap.closest('figure'), 9);
-  depthTilt($('#hero-grid'), $('#main'), 7);
+  depthTilt(wrap, wrap.closest('figure'), 5, focusTileAt, unfocusTiles);   // the board turns gently; each photo does the big move
+  depthTilt($('#hero-grid'), $('#main'), 7, (x, y) => lightHolliday(x, y), () => lightHolliday(-1, -1));
 }
 
 // live discord status, through lanyard (a free service that shares discord presence with websites)
