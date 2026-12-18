@@ -245,7 +245,22 @@ function buildCollage() {
   // the beat frame: a quick lift in brightness
   hitFrame = new ImageData(Uint8ClampedArray.from(d, (c, i) => (i & 3) === 3 ? c : c * 1.22 + 8), S, S);
   work = cx.createImageData(S, S);
-  cx.putImageData(base, 0, 0);
+  // the photos that lie on top get their own layer, so they can float above the board when it tilts
+  layers.forEach((l) => l.c.remove()); layers = [];
+  TILES.forEach((t, n) => {
+    if (!t[8]) return;
+    const r = rects[n], c = document.createElement('canvas');
+    c.width = r.w; c.height = r.h; c.className = 'layer'; c.setAttribute('aria-hidden', 'true');
+    Object.assign(c.style, { left: r.x / S * 100 + '%', top: r.y / S * 100 + '%', width: r.w / S * 100 + '%', height: r.h / S * 100 + '%' });
+    wrap.insertBefore(c, wrap.querySelector('.sheen'));
+    layers.push({ c, r });
+  });
+  present(base);
+}
+let layers = [];
+function present(frame) {
+  cx.putImageData(frame, 0, 0);
+  layers.forEach(({ c, r }) => c.getContext('2d').drawImage(col, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h));
 }
 let resizeT = 0;
 addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (Object.keys(pics).length) buildCollage(); }, 250); });
@@ -270,8 +285,8 @@ function glitchFrame() {
   if (!hovering) glitch *= 0.62;
   if (glitch < 0.04 || !base) {
     clearInterval(glitchTimer); glitchTimer = 0; glitch = 0;
-    if (base) cx.putImageData(base, 0, 0);
-    wrap.classList.remove('glitch'); col.style.transform = '';
+    if (base) present(base);
+    wrap.classList.remove('glitch'); col.style.translate = '';
     return;
   }
   const src = base.data, d = work.data; d.set(src);
@@ -312,15 +327,15 @@ function glitchFrame() {
   }
   // 5. dropped lines across the whole collage
   for (let n = 0; n < Math.round(k * 4); n++) { const y = Math.floor(rand(0, S)); d.fill(0, y * S * 4, (y + 1) * S * 4); for (let x = 0; x < S; x++) d[(y * S + x) * 4 + 3] = 255; }
-  cx.putImageData(work, 0, 0);
+  present(work);
   wrap.classList.add('glitch');
-  col.style.transform = `translate(${rand(-2, 2) * k}px, ${rand(-1, 1) * k}px)`;
+  col.style.translate = `${rand(-2, 2) * k}px ${rand(-1, 1) * k}px`;
 }
 // on every beat while the music plays, the collage takes a small hit
 onBeat(() => {
   if (reduce || !collageVisible || !hitFrame || !playing || glitchTimer) return;
-  cx.putImageData(hitFrame, 0, 0);
-  setTimeout(() => { if (!glitchTimer) cx.putImageData(base, 0, 0); }, STEP);
+  present(hitFrame);
+  setTimeout(() => { if (!glitchTimer) present(base); }, STEP);
 });
 
 /* ---------- 2. about: words arrive two per beat ---------- */
@@ -355,22 +370,68 @@ document.querySelectorAll('.tilt').forEach((card) => {
   card.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') setTimeout(leave, 400); });
 });
 
-// holliday's portrait, dithered, with a dotted spotlight behind her
+// holliday's portrait in two layers: a dotted spotlight behind, and her in front (they slide apart when tilted)
 (() => {
   const c = $('#holliday-art'), x = c.getContext('2d', { willReadFrequently: true }), W = c.width, H = c.height;
+  const bg = $('#holliday-bg').getContext('2d', { willReadFrequently: true });
   const im = new Image();
   im.onload = () => {
-    const g = x.createRadialGradient(W * 0.5, H * 0.42, 4, W * 0.5, H * 0.45, W * 0.72);
-    g.addColorStop(0, '#9a9a9a'); g.addColorStop(1, '#000');
-    x.fillStyle = g; x.fillRect(0, 0, W, H);
-    const s = Math.min(W / im.naturalWidth, H / im.naturalHeight) * 1.02;
-    const dw = im.naturalWidth * s, dh = im.naturalHeight * s;
+    const glow = (ctx) => { const g = ctx.createRadialGradient(W * 0.5, H * 0.42, 4, W * 0.5, H * 0.45, W * 0.72);
+      g.addColorStop(0, '#9a9a9a'); g.addColorStop(1, '#000'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); };
+    const s = Math.min(W / im.naturalWidth, H / im.naturalHeight) * 1.02, dw = im.naturalWidth * s, dh = im.naturalHeight * s;
+    // her outline (where the picture isn't see-through)
     x.drawImage(im, (W - dw) / 2, H - dh, dw, dh);
-    const L = stretch(lumOf(x, 0, 0, W, H), 0.95);
-    x.putImageData(dither(L, W, H, 128, x.createImageData(W, H)), 0, 0);
+    const alpha = x.getImageData(0, 0, W, H).data;
+    // back layer: just the spotlight, in dots
+    glow(bg); bg.putImageData(dither(stretch(lumOf(bg, 0, 0, W, H), 0.95), W, H, 128, bg.createImageData(W, H)), 0, 0);
+    // front layer: her on the spotlight, in dots, then cut out along her outline
+    x.clearRect(0, 0, W, H); glow(x); x.drawImage(im, (W - dw) / 2, H - dh, dw, dh);
+    const out = dither(stretch(lumOf(x, 0, 0, W, H), 0.95), W, H, 128, x.createImageData(W, H));
+    for (let i = 3; i < out.data.length; i += 4) out.data[i] = alpha[i] > 110 ? 255 : 0;
+    x.clearRect(0, 0, W, H); x.putImageData(out, 0, 0);
   };
   im.src = 'img/holliday.png';
 })();
+
+/* ---------- deadlock-style depth tilt ---------- */
+// Desktop: the thing turns toward your cursor. Phone: press and hold, then move your finger.
+// It eases toward where you point (smooth, like a game menu) and sways a little by itself when left alone.
+function depthTilt(el, zone, maxDeg) {
+  let tx = 0, ty = 0, x = 0, y = 0, mouse = false, held = false, holdT = 0, sx = 0, sy = 0, visible = false, running = false;
+  // aim is measured on the zone, which never moves (the tilted thing itself would slide out from under the cursor)
+  const aim = (cx, cy) => { const r = zone.getBoundingClientRect();
+    tx = Math.max(-1, Math.min(1, (cx - r.left) / r.width * 2 - 1)); ty = Math.max(-1, Math.min(1, (cy - r.top) / r.height * 2 - 1)); };
+  zone.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; mouse = true; el.classList.add('active'); aim(e.clientX, e.clientY); });
+  zone.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'mouse') return; mouse = false; el.classList.remove('active'); tx = ty = 0; });
+  // phone: hold still for a moment to grab it; a quick swipe still scrolls the page as normal
+  const let_go = () => { clearTimeout(holdT); if (held) { held = false; el.classList.remove('held'); tx = ty = 0; } };
+  zone.addEventListener('touchstart', (e) => {
+    const t = e.touches[0]; sx = t.clientX; sy = t.clientY; clearTimeout(holdT);
+    holdT = setTimeout(() => { held = true; el.classList.add('held'); aim(sx, sy); if (navigator.vibrate) navigator.vibrate(8); }, 220);
+  }, { passive: true });
+  zone.addEventListener('touchmove', (e) => {
+    const t = e.touches[0];
+    if (held) { e.preventDefault(); aim(t.clientX, t.clientY); }
+    else if (Math.hypot(t.clientX - sx, t.clientY - sy) > 10) clearTimeout(holdT);
+  }, { passive: false });
+  zone.addEventListener('touchend', let_go); zone.addEventListener('touchcancel', let_go);
+  zone.addEventListener('contextmenu', (e) => { if (held || e.pointerType === 'touch') e.preventDefault(); });
+  const frame = (now) => {
+    let ax = tx, ay = ty;
+    if (!mouse && !held) { ax = Math.sin(now / 2600) * 0.18; ay = Math.cos(now / 3400) * 0.12; }   // idle sway
+    const k = mouse || held ? 0.14 : 0.04;
+    x += (ax - x) * k; y += (ay - y) * k;
+    el.style.setProperty('--ry', (x * maxDeg).toFixed(2) + 'deg');
+    el.style.setProperty('--rx', (-y * maxDeg * 0.8).toFixed(2) + 'deg');
+    el.style.setProperty('--px', x.toFixed(3)); el.style.setProperty('--py', y.toFixed(3));
+    if (visible) requestAnimationFrame(frame); else running = false;
+  };
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && !running) { running = true; requestAnimationFrame(frame); } }).observe(el);
+}
+if (!reduce) {
+  depthTilt(wrap, wrap.closest('figure'), 9);
+  depthTilt($('#hero-grid'), $('#main'), 7);
+}
 
 // live discord status, through lanyard (a free service that shares discord presence with websites)
 const dc = { live: $('#dc-live'), av: $('#dc-av'), ring: $('#dc-ring'), status: $('#dc-status'), custom: $('#dc-custom'), acts: $('#dc-acts') };
@@ -448,20 +509,42 @@ setInterval(() => {
 }, 1000);
 
 /* ---------- the tape rail + channel static between sections ---------- */
+// The square moves with how far down the page you are. Each number sits at the point where its section starts,
+// so the square reaches a number exactly when that section reaches the top of the screen.
 const head = $('#head'), staticEl = $('#static');
-addEventListener('scroll', () => {
-  const r = scrollY / (maxY() || 1);
-  head.style.top = `calc(${(Math.min(1, r) * 100).toFixed(2)}% - 4px)`;
-  if (!auto && booted) { const atEnd = scrollY >= maxY() - 2; const want = atEnd ? '↺ rewind' : '► play'; if (autoBtn.textContent !== want) autoBtn.textContent = want; }
-}, { passive: true });
-let lastStatic = 0;
-const io = new IntersectionObserver((entries) => entries.forEach((e) => {
-  if (!e.isIntersecting) return;
-  const ch = e.target.dataset.ch;
-  document.querySelectorAll('.rail a').forEach((a) => a.classList.toggle('on', a.dataset.ch === ch));
-  const now = performance.now();
-  if (booted && !reduce && now - lastStatic > BEAT) {
-    lastStatic = now; staticEl.classList.add('on'); setTimeout(() => staticEl.classList.remove('on'), STEP * 2);
+const secs = [...document.querySelectorAll('section[data-ch]')];
+const railLinks = Object.fromEntries([...document.querySelectorAll('.rail a')].map((a) => [a.dataset.ch, a]));
+let starts = [], current = null, lastStatic = 0;
+function layoutRail() {
+  const M = maxY() || 1, railH = $('.rail').getBoundingClientRect().height || 1, minGap = 16 / railH;
+  let prev = -1;
+  starts = secs.map((s) => s.getBoundingClientRect().top + scrollY);
+  secs.forEach((s, i) => {
+    let f = Math.min(1, Math.max(0, starts[i] / M));
+    if (f - prev < minGap) f = prev + minGap;   // keep numbers from landing on top of each other
+    prev = f;
+    railLinks[s.dataset.ch].style.top = (Math.min(1, f) * 100).toFixed(2) + '%';
+  });
+  onScroll();
+}
+function onScroll() {
+  const M = maxY() || 1;
+  head.style.top = `calc(${(Math.min(1, scrollY / M) * 100).toFixed(2)}% - 4px)`;
+  // the section you're in: the last one whose top has reached a third of the way down the screen (or the end, at the bottom)
+  let i = 0;
+  starts.forEach((t, n) => { if (t <= scrollY + innerHeight * 0.33) i = n; });
+  if (scrollY >= M - 2) i = secs.length - 1;
+  const ch = secs[i] && secs[i].dataset.ch;
+  if (ch !== current) {
+    current = ch;
+    Object.values(railLinks).forEach((a) => a.classList.toggle('on', a.dataset.ch === ch));
+    const now = performance.now();
+    if (booted && !reduce && now - lastStatic > BEAT) { lastStatic = now; staticEl.classList.add('on'); setTimeout(() => staticEl.classList.remove('on'), STEP * 2); }
   }
-}), { threshold: 0.3 });
-document.querySelectorAll('section[data-ch]').forEach((s) => io.observe(s));
+  if (!auto && booted) { const atEnd = scrollY >= M - 2; const want = atEnd ? '↺ rewind' : '► play'; if (autoBtn.textContent !== want) autoBtn.textContent = want; }
+}
+addEventListener('scroll', onScroll, { passive: true });
+// re-measure whenever the page changes size (screen turned, pictures or fonts loaded)
+new ResizeObserver(() => layoutRail()).observe(document.body);
+addEventListener('resize', layoutRail);
+layoutRail();

@@ -94,11 +94,11 @@ input[type="range"]::-moz-range-thumb { width: 10px; height: 16px; background: v
 
 /* the tape rail: scroll = tape position */
 .rail { position: fixed; left: max(6px, env(safe-area-inset-left)); top: 64px; bottom: calc(var(--deck-h) + 20px + env(safe-area-inset-bottom)); width: 26px; z-index: 70;
-  display: flex; flex-direction: column; justify-content: space-between; align-items: center;
   background: linear-gradient(var(--line), var(--line)) center / 1px 100% no-repeat; }
-.rail a { font-size: 11px; text-decoration: none; background: var(--ink); padding: 2px 0; color: var(--dim); }
+/* each number sits where its section really starts on the page (tape.js measures it) */
+.rail a { position: absolute; left: 0; right: 0; text-align: center; translate: 0 -50%; font-size: 11px; text-decoration: none; background: var(--ink); padding: 2px 0; color: var(--dim); transition: top 300ms; }
 .rail a.on, .rail a:hover { color: var(--light); text-shadow: var(--glow); }
-.rail i { position: absolute; left: 9px; width: 8px; height: 8px; background: var(--light); box-shadow: 0 0 10px var(--light); top: 0; }
+.rail i { position: absolute; left: 9px; width: 8px; height: 8px; background: var(--light); box-shadow: 0 0 10px var(--light); top: 0; z-index: 1; }
 
 main { max-width: 1040px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 48px) 0 clamp(48px, 6vw, 64px); }
 .chapter { color: var(--dim); font-size: 14px; margin-bottom: 28px; letter-spacing: 1px; }
@@ -112,6 +112,21 @@ section { position: relative; }
 .collage-wrap.glitch { box-shadow: 0 30px 80px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.3), 0 0 30px rgba(255,255,255,.15); }
 .mark { text-align: center; font-size: 12px; letter-spacing: 2px; color: var(--light); margin-top: 10px; }
 .mark .dim { letter-spacing: 1px; }
+
+/* deadlock-style depth: the whole thing turns toward your cursor (or your finger, if you hold),
+   and its layers slide at different speeds so it looks deep. tape.js sets --rx --ry (angles) and --px --py (-1 to 1). */
+main { overflow-x: clip; }   /* tilted things never cause sideways scrolling on phones */
+.depth { --rx: 0deg; --ry: 0deg; --px: 0; --py: 0; transform: perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry)); will-change: transform;
+  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.depth.held { outline: none; }
+.lift-shadow { box-shadow: calc(var(--px) * -18px) calc(var(--py) * -18px + 26px) 50px rgba(0,0,0,.85); }
+.collage-wrap .layer { position: absolute; pointer-events: none; display: block;
+  transform: translate(calc(var(--px) * 7px), calc(var(--py) * 7px)) scale(1.012);
+  box-shadow: calc(var(--px) * -8px) calc(var(--py) * -8px + 6px) 18px rgba(0,0,0,.75); }
+.collage-wrap .sheen { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; opacity: 0; transition: opacity 300ms;
+  background: radial-gradient(circle at calc(50% + var(--px) * 50%) calc(50% + var(--py) * 50%), rgba(255,255,255,.16), transparent 50%); }
+.depth.active .sheen, .depth.held .sheen { opacity: 1; }
+#collage { transform: translate(calc(var(--px) * -4px), calc(var(--py) * -4px)); }
 
 /* 2. about: rule 7, words arrive one at a time. plus a tape label with the facts */
 .about { min-height: 60svh; display: flex; flex-direction: column; justify-content: center; padding: 56px 0; }
@@ -171,7 +186,14 @@ section { position: relative; }
 .main { padding: 96px 0 40px; }
 .hero-grid { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: clamp(24px, 5vw, 64px); align-items: center; perspective: 900px; max-width: 900px; }
 .hero-card .card-in { display: flex; flex-direction: column; }
-#holliday-art { width: 100%; aspect-ratio: 280 / 380; display: block; image-rendering: pixelated; }
+.hl-art { position: relative; width: 100%; aspect-ratio: 280 / 380; overflow: hidden; }
+.hl-art canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+#holliday-bg { transform: translate(calc(var(--px) * -10px), calc(var(--py) * -8px)) scale(1.08); }
+#holliday-art { transform: translate(calc(var(--px) * 9px), calc(var(--py) * 6px)) scale(1.03); transform-origin: 50% 100%; }
+.hero-grid.depth .hc-name { transform: translate(calc(var(--px) * 14px), calc(var(--py) * 8px)); }
+.hero-grid.depth .kit-line { transform: translate(calc(var(--px) * 10px), calc(var(--py) * 6px)); }
+.hero-grid.depth .abilities { transform: translate(calc(var(--px) * 6px), calc(var(--py) * 4px)); }
+.hero-grid.depth .hero-card { filter: drop-shadow(calc(var(--px) * -12px) calc(var(--py) * -12px + 16px) 22px rgba(0,0,0,.85)); }
 .kit { perspective: 700px; }
 .kit-line { font-size: clamp(20px, 3vw, 30px); text-shadow: var(--glow); margin-bottom: 22px; }
 .abilities { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }

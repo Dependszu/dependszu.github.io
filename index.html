@@ -15,7 +15,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ccircle cx='8' cy='8' r='3' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/vcr-osd-mono.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body class="scan booting">
 <div class="grain" aria-hidden="true"></div>
@@ -59,10 +59,11 @@
   <!-- 1. the collage -->
   <section id="top" class="hero" data-ch="00">
     <figure class="hero-fig">
-      <div class="collage-wrap" id="collage-wrap">
-        <canvas id="collage" width="560" height="560" role="img" aria-label="a collage of 10 pictures in dark grey. hover or touch it to glitch it."></canvas>
+      <div class="collage-wrap depth" id="collage-wrap">
+        <canvas id="collage" width="560" height="560" role="img" aria-label="a collage of 10 pictures in dark grey. hover or touch it to glitch it. hold it on a phone to tilt it."></canvas>
+        <i class="sheen" aria-hidden="true"></i>
       </div>
-      <figcaption class="mark">dependszu <span class="dim">· hover / touch</span></figcaption>
+      <figcaption class="mark">dependszu <span class="dim touch-no">· hover to glitch</span><span class="dim touch-yes">· touch to glitch · hold to tilt</span></figcaption>
     </figure>
   </section>
 
@@ -108,11 +109,14 @@
   <!-- 4. main: holliday -->
   <section id="main" class="main" data-ch="03">
     <p class="chapter">03 · main</p>
-    <div class="hero-grid">
-      <article class="card tilt hero-card" id="holliday">
+    <div class="hero-grid depth" id="hero-grid">
+      <article class="card hero-card" id="holliday">
         <div class="card-in">
           <p class="card-top"><span>deadlock</span><span>main</span></p>
-          <canvas id="holliday-art" width="280" height="380" role="img" aria-label="holliday, a hero from deadlock, in black and white dots"></canvas>
+          <div class="hl-art">
+            <canvas id="holliday-bg" width="280" height="380" aria-hidden="true"></canvas>
+            <canvas id="holliday-art" width="280" height="380" role="img" aria-label="holliday, a hero from deadlock, in black and white dots"></canvas>
+          </div>
           <div class="hc-name">
             <p class="hc-title">holliday</p>
             <p class="hc-tags dim">crackshot · explosive · apprehender</p>
@@ -204,6 +208,6 @@
   <p class="credit">© 2026 dependszu · all rights reserved<br>font: vcr osd mono by riciery leal · music: pale flesh by crystal castles<br>holliday and deadlock belong to valve · art from the deadlock wiki</p>
 </section>
 
-<script src="tape.js?v=4"></script>
+<script src="tape.js?v=5"></script>
 </body>
 </html>
