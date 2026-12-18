@@ -100,6 +100,22 @@ const sfx = (() => {
       if (!honorBuf) { this.slash(1); return; }
       const src = ac.createBufferSource(), g = ac.createGain(); g.gain.value = 3.4;
       src.buffer = honorBuf; src.connect(g).connect(out); src.start(0, 0.42); },
+    // a heart monitor flatlining: one long crushed beep
+    flatline() { if (!ok('flat', 1000)) return; const o = osc();
+      play(1.7, (t, x) => Math.sin(o(988)) * (x < 0.85 ? 1 : (1 - x) / 0.15), { bits: 5, hold: 2, gain: 0.11 }); },
+    // verity talking: a tiny crushed click per letter
+    type(c = 0) { if (!ok('type', 26)) return; const o = osc(), f = 300 + (c % 7) * 55;
+      play(0.03, (t, x) => sq(o(f)) * (1 - x), { bits: 3, hold: 6, gain: 0.07 }); },
+    // the jumpscare: a sub slam, then a wobbling, detuned, distorted scream torn apart by noise. long = the second, worse one
+    scream(long = false) { if (!ok('scream', 400)) return; const a = osc(), b = osc(), c = osc(), sub = osc(), L = long ? 2.1 : 1.45; let v = 0;
+      play(L, (t, x, i) => {
+        const f = (long ? 330 : 430) * (1 - x * 0.35) + 160 * Math.sin(TAU * (9 + x * 14) * t);
+        const saw = (ph) => ((ph / TAU) % 1) * 2 - 1;
+        if (i % (2 + Math.floor(x * 9)) === 0) v = rnd();
+        const body = (saw(a(f)) + saw(b(f * 1.013)) + saw(c(f * 0.497))) / 3 * (0.6 + 0.4 * v) * Math.sin(TAU * 1730 * t);
+        const env = Math.min(1, t / 0.006) * (x < 0.75 ? 1 : (1 - x) / 0.25);
+        return Math.tanh((body + v * 0.35) * 7) * env * 0.85 + Math.tanh(Math.sin(sub(40 + 140 * Math.exp(-t * 9))) * 6) * Math.exp(-t * 3);
+      }, { bits: 4, hold: 3, gain: 0.85 }); },
     // 3 more taps: a rising crushed "system restore" arpeggio
     honorBack() { if (!ok('honor', 300)) return; const o = osc(), N = [220, 330, 440, 660, 880, 1320, 1760];
       play(0.42, (t, x) => sq(o(N[Math.min(6, Math.floor(t / 0.045))])) * (1 - x * x), { bits: 4, hold: 2, gain: 0.2 }); },
@@ -287,6 +303,88 @@ addEventListener('pointerover', (e) => {
   if (el && !el.contains(e.relatedTarget)) sfx.blip(el.matches('a') ? 1600 : 1100);
 });
 addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.d-btn, .osd-btn, .rail a')) sfx.blip(800); });
+
+/* ---------- verity ---------- */
+// a washed-out yellow ball in the corner. click him: he offers to take you to a random website.
+// say yes and he jumpscares you instead, then sits back in the corner, angry. poke him enough and he does it again.
+const verity = $('#verity'), vImg = verity.querySelector('img'), vBox = $('#v-box'), vText = $('#v-text'),
+  vAct = $('#v-act'), vLoad = $('#v-load'), vUrl = $('#v-url'), vBar = $('#v-bar'), scareEl = $('#scare'), scareText = $('#scare-text');
+let vAngry = false, vBusy = false, vPokes = 0, vTyping = 0, vHide = 0;
+try { vAngry = sessionStorage.getItem('verity') === 'angry'; } catch (e) {}   // he stays mad for the rest of your visit
+const LINES = ['leave me alone.', "don't make me do it again.", 'i said leave me alone.', "you clicked yes. that's on you.", 'stop touching me.',
+  'i can see your cursor, you know.', 'go look at the collage or something.', 'why are you still here.', "i'm not a toy.", 'one more time. i dare you.',
+  "i'm not mad. i'm just going to remember this.", 'you think this is funny?'];
+const WARN = ["don't make me do it again.", 'last warning.', 'you asked for it.'];
+const FAKE = ['https://www.████████.com', 'https://free-robux.████.net', 'https://totally-safe.link', 'https://your-ip-is.████', 'https://dependszu.github.io/?', 'https://▓▓▓▓▓▓▓▓.▓▓▓'];
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+function setFace(angry) { vAngry = angry; verity.classList.toggle('angry', angry); vImg.src = angry ? 'img/verity-angry.png' : 'img/verity.png';
+  verity.setAttribute('aria-label', angry ? 'verity. he looks angry' : 'verity, a smiling ball. click him');
+  try { sessionStorage.setItem('verity', angry ? 'angry' : 'calm'); } catch (e) {} }
+async function say(text, mad = false) {
+  const my = ++vTyping; clearTimeout(vHide);
+  vBox.hidden = false; vBox.classList.toggle('mad', mad); if (mad) { vBox.classList.remove('mad'); void vBox.offsetWidth; vBox.classList.add('mad'); }
+  vAct.hidden = true; vLoad.hidden = true; vText.textContent = '';
+  for (let i = 0; i < text.length; i++) {
+    if (my !== vTyping) return false;
+    vText.textContent += text[i]; if (text[i] !== ' ') sfx.type(i);
+    await wait(text[i] === '.' || text[i] === '?' ? 140 : mad ? 22 : 34);
+  }
+  return my === vTyping;
+}
+function closeBox(ms) { clearTimeout(vHide); vHide = setTimeout(() => { vBox.hidden = true; }, ms); }
+async function jumpscare(second) {
+  vBusy = true; vBox.hidden = true;
+  const musicOn = ready && !muted && volume > 0;
+  if (musicOn) yt.setVolume(0);                               // the music cuts out first. silence.
+  verity.classList.add('hidden-v');
+  await wait(second ? 700 : 450);
+  scareText.textContent = second ? 'i told you' : ''; scareText.dataset.t = scareText.textContent;
+  restart(scareEl, 'on'); sfx.scream(second);
+  if (navigator.vibrate) navigator.vibrate(second ? [400, 60, 400, 60, 600] : [300, 80, 500]);
+  await wait(1500);
+  scareEl.classList.remove('on');
+  if (musicOn) yt.setVolume(volume);
+  setFace(true); verity.classList.remove('hidden-v'); restart(verity, 'land');
+  await wait(700); verity.classList.remove('land');
+  vBusy = false; vPokes = 0;
+  say(second ? 'happy now?' : 'heh. gotcha.', true).then((done) => done && closeBox(1600));
+}
+verity.addEventListener('click', async () => {
+  if (!booted || vBusy) return;
+  sfx.thock(vAngry ? 0.6 : 1.4);
+  if (vAngry) {
+    vPokes++;
+    if (vPokes >= 5) {                                         // he warns you, then does it again
+      const w = WARN[Math.min(vPokes - 5, 2)];
+      const done = await say(w, true);
+      if (vPokes >= 7 && done) { await wait(500); jumpscare(true); } else if (done) closeBox(2000);
+      return;
+    }
+    const line = LINES[Math.floor(Math.random() * LINES.length)];
+    if (await say(line, true)) closeBox(2200);
+    return;
+  }
+  if (!vBox.hidden && !vAct.hidden) { vBox.hidden = true; return; }   // clicking him again closes the box
+  if (await say('hey :) want me to take you to a random website?')) vAct.hidden = false;
+});
+$('#v-no').addEventListener('click', async () => { sfx.blip(500); if (await say('...ok. maybe later :)')) closeBox(1400); });
+$('#v-yes').addEventListener('click', async () => {
+  sfx.blip(1400); vBusy = true;
+  if (!(await say('ok :) hold still. finding one for you...'))) { vBusy = false; return; }
+  vLoad.hidden = false; vBar.style.width = '0';
+  const t0 = performance.now(), D = 2200;
+  while (performance.now() - t0 < D) {                         // a fake progress bar with fake addresses flickering past
+    const x = (performance.now() - t0) / D;
+    vBar.style.width = Math.min(100, Math.round((x < 0.7 ? x * 1.25 : 0.875 + (x - 0.7) * 0.2) * 100)) + '%';
+    vUrl.textContent = FAKE[Math.floor(Math.random() * FAKE.length)]; sfx.type(Math.random() * 7 | 0);
+    await wait(90 + Math.random() * 120);
+  }
+  vBar.style.width = '99%'; vUrl.textContent = 'connecting…';
+  await wait(500);
+  jumpscare(false);
+});
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !vBusy) vBox.hidden = true; });
+if (vAngry) setFace(true);
 
 /* ---------- the beat ---------- */
 const beatHandlers = [];
@@ -650,6 +748,7 @@ hcard.addEventListener('click', () => {
     hcard.classList.add('dishonor'); restart(hcard, 'shame');
     honorNote.textContent = '▼ honor lost'; restart(honorNote, 'show');
     setTimeout(() => sfx.slash(0), 140); setTimeout(() => sfx.slash(1), 380);   // the moments each line of the X lands
+    setTimeout(() => { if (hcard.classList.contains('dishonor')) sfx.flatline(); }, 1100);   // "flatlined" shows up
     if (!reduce) {
       tearArt(800); restart(impactEl, 'on');
       restart(document.body, 'quake'); document.body.classList.add('dim');
