@@ -190,12 +190,13 @@ function stretch(L, gamma) {   // darkest 2% -> black, brightest 1% -> white
 }
 
 /* ---------- 1. the collage ---------- */
-// 10 pictures on a 4 x 4 grid. [file, column, row, width, height, focus x, focus y, trim]
+// Laid out like a moodboard: photos of different sizes packed edge to edge, a few lying on top of the others.
+// Positions are in a 100 x 100 square. [file, x, y, width, height, focus x, focus y, trim, on top?, brightness]
 const TILES = [
-  [1, 0, 0, 1, 1, .45, .35, 0], [8, 1, 0, 2, 1, .5, .36, 0], [3, 3, 0, 1, 1, .55, .4, 0],
-  [4, 0, 1, 1, 1, .5, .33, 0], [2, 1, 1, 2, 2, .45, .45, 0], [0, 3, 1, 1, 2, .52, .5, 0],
-  [5, 0, 2, 1, 1, .5, .4, 0],
-  [9, 0, 3, 2, 1, .5, .42, .08], [6, 2, 3, 1, 1, .42, .45, 0], [7, 3, 3, 1, 1, .5, .38, 0],
+  [4, 0, 0, 24, 36, .5, .3, 0, 0, 1],   [8, 54, 0, 46, 40, .5, .35, 0, 0, 1],
+  [0, 0, 36, 24, 28, .3, .35, 0, 0, .8], [6, 24, 40, 34, 24, .5, .4, 0, 0, 1],
+  [1, 0, 64, 30, 36, .45, .35, 0, 0, 1], [5, 58, 72, 22, 28, .5, .4, 0, 0, 1], [3, 80, 72, 20, 28, .74, .36, 0, 0, 1],
+  [2, 24, 0, 30, 40, .45, .4, 0, 1, 1.05], [9, 30, 64, 28, 36, .5, .45, .08, 1, 1], [7, 58, 40, 42, 32, .5, .27, 0, 1, 1.05],
 ];
 const col = $('#collage'), cx = col.getContext('2d', { willReadFrequently: true }), wrap = $('#collage-wrap');
 const pics = {};
@@ -203,42 +204,46 @@ let S = 0, rects = [], base = null, hitFrame = null, work = null;
 Promise.all(TILES.map(([f]) => new Promise((ok) => { const im = new Image(); im.onload = () => { pics[f] = im; ok(); }; im.onerror = ok; im.src = `img/collage/${f}.jpg`; })))
   .then(buildCollage);
 function buildCollage() {
-  // pick a size so each dot is about 2 screen pixels: crisp on phones and big screens alike
+  // sharp on every screen: draw at the real pixel size of the screen (capped so phones stay fast)
   const css = col.getBoundingClientRect().width || 500;
-  const want = Math.round(Math.min(720, Math.max(380, css * (devicePixelRatio || 1) / 1.3)));
+  const want = Math.round(Math.min(1000, Math.max(320, css * Math.min(2, devicePixelRatio || 1))));
   if (base && Math.abs(want - S) < S * 0.12) return;
   S = want; col.width = col.height = S;
-  const gap = Math.max(3, Math.round(S / 110)), cell = (S - gap * 3) / 4;
-  cx.fillStyle = '#000'; cx.fillRect(0, 0, S, S);
-  const L = new Float32Array(S * S);
+  const u = S / 100, lift = 1.3 * u;   // photos on top stick out a little past their spot
+  cx.fillStyle = '#0b0b0b'; cx.fillRect(0, 0, S, S);
   rects = [];
-  for (const [f, c, r, w, h, fx, fy, trim] of TILES) {
-    const x = Math.round(c * (cell + gap)), y = Math.round(r * (cell + gap));
-    const tw = Math.min(S - x, Math.round(w * cell + (w - 1) * gap)), th = Math.min(S - y, Math.round(h * cell + (h - 1) * gap));
+  const tc = document.createElement('canvas'), tx = tc.getContext('2d', { willReadFrequently: true });
+  for (const [f, X, Y, W, H, fx, fy, trim, top, gain] of TILES) {
+    let x = Math.round(X * u), y = Math.round(Y * u), tw = Math.round((X + W) * u) - x, th = Math.round((Y + H) * u) - y;
+    if (top) { x = Math.round(x - lift); y = Math.round(y - lift); tw = Math.round(tw + lift * 2); th = Math.round(th + lift * 2); }
     rects.push({ x, y, w: tw, h: th });
     const im = pics[f]; if (!im) continue;
     // "cover" crop around the focus point
     const iw = im.naturalWidth * (1 - trim * 2), ih = im.naturalHeight * (1 - trim * 2), ox = im.naturalWidth * trim, oy = im.naturalHeight * trim;
     const scale = Math.max(tw / iw, th / ih), sw = tw / scale, sh = th / scale;
     const sx = ox + Math.min(iw - sw, Math.max(0, iw * fx - sw / 2)), sy = oy + Math.min(ih - sh, Math.max(0, ih * fy - sh / 2));
-    cx.filter = 'blur(0.4px)'; cx.drawImage(im, sx, sy, sw, sh, x, y, tw, th); cx.filter = 'none';
-    const t = stretch(lumOf(cx, x, y, tw, th), 0.9);   // each picture gets its own contrast, so dark ones still pop
-    for (let yy = 0; yy < th; yy++) L.set(t.subarray(yy * tw, yy * tw + tw), (y + yy) * S + x);
+    tc.width = tw; tc.height = th;
+    tx.drawImage(im, sx, sy, sw, sh, 0, 0, tw, th);
+    // grey, own contrast per photo, then a soft "matte print" tone: blacks lifted a bit, whites toned down
+    const L = stretch(lumOf(tx, 0, 0, tw, th), 1), img = tx.getImageData(0, 0, tw, th), d = img.data;
+    for (let i = 0; i < L.length; i++) { const v = Math.min(228, 16 + 196 * Math.pow(L[i] / 255, 1.18) * gain); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; }
+    tx.putImageData(img, 0, 0);
+    cx.save();
+    if (top) { cx.shadowColor = 'rgba(0,0,0,.8)'; cx.shadowBlur = 2.4 * u; cx.shadowOffsetY = 0.7 * u; }
+    cx.drawImage(tc, x, y);
+    cx.restore();
+    cx.strokeStyle = top ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.55)'; cx.lineWidth = Math.max(1, u * 0.25);
+    cx.strokeRect(x + cx.lineWidth / 2, y + cx.lineWidth / 2, tw - cx.lineWidth, th - cx.lineWidth);
   }
-  // light out of the dark: a soft spotlight on the middle
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const dx = x / S - 0.5, dy = y / S - 0.47; L[y * S + x] *= Math.max(0.62, 1 - (dx * dx + dy * dy) * 1.1);
+  // the whole board: darker toward the edges, plus film grain
+  const all = cx.getImageData(0, 0, S, S), d = all.data;
+  for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i += 4) {
+    const dx = x / S - 0.5, dy = y / S - 0.48, v = Math.max(0.55, 1 - (dx * dx + dy * dy) * 1.5), g = (Math.random() - 0.5) * 16;
+    d[i] = d[i + 1] = d[i + 2] = d[i] * v + g;
   }
-  base = dither(L, S, S, 128, cx.createImageData(S, S));
-  hitFrame = dither(L, S, S, 150, cx.createImageData(S, S));
-  // gaps pure black, and a thin white frame around every picture, like a contact sheet
-  const mask = new Uint8Array(S * S);   // 0 = gap, 1 = picture, 2 = frame line
-  for (const r of rects) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
-    mask[y * S + x] = (x === r.x || y === r.y || x === r.x + r.w - 1 || y === r.y + r.h - 1) ? 2 : 1;
-  }
-  for (const fr of [base, hitFrame]) for (let i = 0; i < S * S; i++) {
-    if (mask[i] !== 1) fr.data[i * 4] = fr.data[i * 4 + 1] = fr.data[i * 4 + 2] = mask[i] === 2 ? 255 : 0;
-  }
+  base = all;
+  // the beat frame: a quick lift in brightness
+  hitFrame = new ImageData(Uint8ClampedArray.from(d, (c, i) => (i & 3) === 3 ? c : c * 1.22 + 8), S, S);
   work = cx.createImageData(S, S);
   cx.putImageData(base, 0, 0);
 }
@@ -270,7 +275,8 @@ function glitchFrame() {
     return;
   }
   const src = base.data, d = work.data; d.set(src);
-  const tile = rects.find((r) => gx >= r.x && gx < r.x + r.w && gy >= r.y && gy < r.y + r.h) || { x: 0, y: 0, w: S, h: S };
+  let tile = { x: 0, y: 0, w: S, h: S };   // the photo under the pointer (the top one, if two overlap)
+  for (const r of rects) if (gx >= r.x && gx < r.x + r.w && gy >= r.y && gy < r.y + r.h) tile = r;
   const k = glitch, unit = S / 560;
   // 1. torn rows: bands near your pointer slide sideways inside that picture
   const bands = 2 + Math.round(k * 6);
@@ -283,18 +289,18 @@ function glitchFrame() {
       }
     }
   }
-  // 2. ghost: a white echo of the picture, offset to the right (the "colour bleed" of old tapes, in black and white)
+  // 2. ghost: a bright echo of the picture, offset to the right (the "colour bleed" of old tapes, in grey)
   if (Math.random() < 0.5 + k * 0.4) {
-    const off = Math.round(rand(3, 9) * unit);
+    const off = Math.round(rand(4, 12) * unit);
     for (let y = tile.y; y < tile.y + tile.h; y++) for (let x = tile.x + off; x < tile.x + tile.w; x++) {
-      const i = (y * S + x) * 4, j = (y * S + x - off) * 4; if (src[j] && Math.random() < 0.35) d[i] = d[i + 1] = d[i + 2] = 255;
+      const i = (y * S + x) * 4, j = (y * S + x - off) * 4; d[i] = d[i + 1] = d[i + 2] = Math.max(d[i], src[j] * 0.75 + 20);
     }
   }
   // 3. lost tracking: a band of white noise rolling across the picture
   if (k > 0.25) {
     const ty = tile.y + Math.round((beatN * 37 + performance.now() / 6) % tile.h), th = Math.round(rand(4, 12) * unit);
     for (let y = ty; y < Math.min(tile.y + tile.h, ty + th); y++) for (let x = tile.x; x < tile.x + tile.w; x++) {
-      const i = (y * S + x) * 4; d[i] = d[i + 1] = d[i + 2] = Math.random() < 0.5 ? 255 : 0;
+      const i = (y * S + x) * 4; d[i] = d[i + 1] = d[i + 2] = Math.random() * 255;
     }
   }
   // 4. a small block flips to negative
