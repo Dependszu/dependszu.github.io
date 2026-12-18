@@ -216,27 +216,46 @@ main { overflow-x: clip; }   /* tilted things never cause sideways scrolling on 
 .dc-acts img { width: 44px; height: 44px; flex: none; filter: grayscale(1) contrast(1.3); }
 .dc-acts .t { font-size: 12px; color: var(--dim); }
 
-/* holliday: 3 taps = honor lost. the only color on the whole site is this red. */
+/* holliday: 3 taps = honor lost. a grey X slashed across her in two hits, timed to the sound. */
 #holliday { cursor: pointer; touch-action: manipulation; }
 .hero-card.tap .card-in { animation: tap 160ms ease-out; }
 @keyframes tap { 50% { transform: scale(.975); } }
-.hero-card.shame .card-in { animation: shame 620ms cubic-bezier(.36,.07,.19,.97); }
-@keyframes shame { 10%, 90% { transform: translate(-2px, 1px) rotate(-.4deg); } 20%, 80% { transform: translate(4px, -1px) rotate(.6deg); }
-  30%, 50%, 70% { transform: translate(-7px, 2px) rotate(-1deg); } 40%, 60% { transform: translate(7px, -2px) rotate(1deg); } }
-.hl-art::after { content: ""; position: absolute; inset: 0; background: #b3121a; mix-blend-mode: multiply; opacity: 0; pointer-events: none; }
-.hero-card.shame .hl-art::after { animation: redflash 900ms ease-out; }
-@keyframes redflash { 0% { opacity: 0; } 12% { opacity: .85; } 100% { opacity: 0; } }
-.hero-card.dishonor #holliday-art, .hero-card.dishonor #holliday-bg { filter: brightness(.5) contrast(1.25); transition: filter 600ms; }
-.honor-x { position: absolute; inset: 6% 8%; width: 84%; height: 88%; pointer-events: none; overflow: visible;
-  filter: drop-shadow(0 0 6px rgba(200,16,24,.9)) drop-shadow(0 0 22px rgba(200,16,24,.55)); }
-.honor-x path { fill: none; stroke: #d0141c; stroke-width: 4; stroke-linecap: square;
-  stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 300ms ease-in; }
-.hero-card.dishonor .honor-x path { stroke-dashoffset: 0; transition: stroke-dashoffset 240ms cubic-bezier(.7,0,.3,1) 120ms; }
-.hero-card.dishonor .honor-x path:last-child { transition-delay: 330ms; }
-.honor-note { position: absolute; left: 0; right: 0; top: 13%; padding: 6px 0; background: rgba(0,0,0,.72); text-align: center; font-size: clamp(16px, 2.4vw, 22px); letter-spacing: 2px;
-  color: #ff2a32; text-shadow: 0 0 8px rgba(255,20,30,.9), 0 0 2px #000; opacity: 0; pointer-events: none; }
-.honor-note.show { animation: note 2200ms ease-out forwards; }
-@keyframes note { 0% { opacity: 0; transform: translateY(8px) scale(.9); } 12% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
+/* the card gets knocked by each slash: first toward bottom-right, then bottom-left */
+.hero-card.shame .card-in { animation: knock 820ms cubic-bezier(.2,.7,.2,1); }
+@keyframes knock { 0% { transform: none; } 17% { transform: translate(11px, 7px) rotate(1.6deg) scale(.985); } 28% { transform: translate(-2px, -1px) rotate(-.3deg); }
+  46% { transform: translate(-11px, 7px) rotate(-1.6deg) scale(.985); } 60% { transform: translate(3px, -2px) rotate(.4deg); } 78% { transform: translate(-1px, 0); } 100% { transform: none; } }
+/* a bright pop on the picture at each hit */
+.hl-art::after { content: ""; position: absolute; inset: 0; background: #fff; mix-blend-mode: overlay; opacity: 0; pointer-events: none; }
+.hero-card.shame .hl-art::after { animation: hitpop 820ms linear; }
+@keyframes hitpop { 0%, 15% { opacity: 0; } 18% { opacity: .9; } 30% { opacity: 0; } 44% { opacity: 0; } 47% { opacity: 1; } 70%, 100% { opacity: 0; } }
+/* after: she's drained dark, with static over her */
+.hero-card.dishonor #holliday-art, .hero-card.dishonor #holliday-bg { filter: brightness(.52) contrast(1.35); transition: filter 900ms 400ms; }
+.hl-noise { position: absolute; inset: -10%; width: 120%; height: 120%; mix-blend-mode: screen; opacity: 0; pointer-events: none; image-rendering: pixelated; transition: opacity 900ms 400ms; }
+.hero-card.dishonor .hl-noise { opacity: .2; animation: noise-jit 180ms steps(1) infinite; }
+@keyframes noise-jit { 0% { transform: translate(0, 0); } 25% { transform: translate(-4%, 3%); } 50% { transform: translate(3%, -2%); } 75% { transform: translate(-2%, -4%); } }
+/* the X: each line = black outline + grey body + white core, so it shows on dark and light parts alike */
+.honor-x { position: absolute; inset: 4% 6%; width: 88%; height: 92%; pointer-events: none; overflow: visible;
+  filter: drop-shadow(0 0 3px rgba(255,255,255,.55)) drop-shadow(0 0 18px rgba(255,255,255,.35)); }
+.honor-x path { fill: none; stroke-linecap: square; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 260ms ease-in; }
+.honor-x .o { stroke: #000; stroke-width: 15; }
+.honor-x .m { stroke: #9a9a9a; stroke-width: 10; }
+.honor-x .c { stroke: #f2f2f2; stroke-width: 2.6; }
+.hero-card.dishonor .honor-x .s1 path { stroke-dashoffset: 0; transition: stroke-dashoffset 140ms cubic-bezier(.8,0,.6,1); }
+.hero-card.dishonor .honor-x .s2 path { stroke-dashoffset: 0; transition: stroke-dashoffset 140ms cubic-bezier(.8,0,.6,1) 240ms; }
+.hero-card.dishonor .honor-x { animation: xpulse calc(var(--beat) * 2) ease-in-out 1s infinite; }
+@keyframes xpulse { 50% { opacity: .78; } }
+.honor-note { position: absolute; left: 0; right: 0; top: 11%; padding: 8px 0; background: rgba(0,0,0,.8); text-align: center;
+  font-size: clamp(18px, 2.8vw, 26px); letter-spacing: 2px; color: #eee; text-shadow: 0 0 6px #fff, 0 0 24px rgba(255,255,255,.6);
+  border-top: 1px solid #777; border-bottom: 1px solid #777; opacity: 0; pointer-events: none; }
+.honor-note.show { animation: note 2600ms cubic-bezier(.2,.8,.2,1) 380ms both; }
+@keyframes note { 0% { opacity: 0; letter-spacing: 14px; } 14% { opacity: 1; letter-spacing: 3px; } 78% { opacity: 1; } 100% { opacity: 0; letter-spacing: 5px; } }
+/* the whole screen takes the hits too: one grey flash and a short shake */
+#impact { position: fixed; inset: 0; z-index: 85; background: #cfcfcf; opacity: 0; pointer-events: none; }
+#impact.on { animation: impact 520ms linear; }
+@keyframes impact { 0%, 24% { opacity: 0; } 27% { opacity: .34; } 46% { opacity: 0; } 100% { opacity: 0; } }
+body.quake main { animation: quake 560ms linear 120ms; }
+@keyframes quake { 0%, 100% { translate: 0 0; } 10% { translate: 6px 4px; } 22% { translate: -4px -2px; } 34% { translate: 2px 1px; }
+  46% { translate: -6px 4px; } 58% { translate: 4px -2px; } 72% { translate: -2px 1px; } 86% { translate: 1px 0; } }
 
 /* 4. main: holliday gets her own section. big card + four small ability boxes, all tilting */
 .main { padding: 96px 0 40px; }

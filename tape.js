@@ -87,15 +87,24 @@ const sfx = (() => {
     // holliday tap 1 and 2: a knock that rises
     knock(n) { if (!ok('knock', 60)) return; const t = now();
       tone('sine', 110 + n * 40, t, 0.002, 0.45, 0.14, null, 70 + n * 20); noise(t, 0.04, 0.12, 'bandpass', 900 + n * 300, 2); },
-    // tap 3: "honor lost". a dark falling two-note sting with a bell and a long echo (made here, inspired by the feeling, not copied)
-    honorLost() { if (!ok('honor', 300)) return; const t = now(), lp = ac.createBiquadFilter();
-      lp.type = 'lowpass'; lp.frequency.setValueAtTime(1400, t); lp.frequency.exponentialRampToValueAtTime(380, t + 1.8); lp.connect(out); lp.connect(verb);
-      [[233.1, 0, 0.32], [174.6, 0.24, 1.5]].forEach(([f, d, len]) => {
-        tone('sawtooth', f, t + d, 0.012, 0.13, len, lp, f * 0.94); tone('square', f * 1.005, t + d, 0.012, 0.05, len, lp, f * 0.94);
-        tone('sine', f / 2, t + d, 0.01, 0.3, len, out, f / 2 * 0.9);
+    // tap 3: "honor lost". two blade swishes, each ending in a heavy hit as its line of the X lands,
+    // under a dark falling sting with a bell and a long echo (made here, inspired by the feeling, not copied)
+    honorLost() { if (!ok('honor', 300)) return; const t = now(), HITS = [0.14, 0.38];
+      HITS.forEach((h, i) => {
+        const sw = noise(t + h - 0.13, 0.13, 0.45, 'bandpass', 900, 1.6);             // the swish, rising
+        sw.frequency.setValueAtTime(700, t + h - 0.13); sw.frequency.exponentialRampToValueAtTime(5200, t + h);
+        tone('sine', 120 - i * 15, t + h, 0.002, 0.8 + i * 0.35, 0.55 + i * 0.3, out, 32);               // the hit: a deep body punch
+        tone('triangle', 70, t + h, 0.002, 0.35, 0.3, verb, 40);
+        noise(t + h, 0.09, 0.32 + i * 0.15, 'highpass', 2200);                                 // the crack on top
+        noise(t + h, 0.6, 0.12, 'lowpass', 300, 1, verb);                           // the room rumbling after
       });
-      [2.76, 5.4, 8.93].forEach((k, i) => tone('sine', 174.6 * k, t + 0.24, 0.002, 0.05 / (i + 1), 1.6 - i * 0.4, verb));
-      tone('sine', 55, t + 0.24, 0.005, 0.5, 0.9, out, 38); noise(t + 0.24, 0.5, 0.06, 'lowpass', 500); },
+      const lp = ac.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.setValueAtTime(1400, t); lp.frequency.exponentialRampToValueAtTime(320, t + 2.2); lp.connect(out); lp.connect(verb);
+      [[233.1, HITS[0], 0.3], [174.6, HITS[1], 1.8]].forEach(([f, d, len]) => {
+        tone('sawtooth', f, t + d, 0.012, 0.12, len, lp, f * 0.93); tone('square', f * 1.005, t + d, 0.012, 0.05, len, lp, f * 0.93);
+        tone('sine', f / 2, t + d, 0.01, 0.28, len, out, f / 2 * 0.9);
+      });
+      [2.76, 5.4, 8.93].forEach((k, i) => tone('sine', 174.6 * k, t + HITS[1], 0.002, 0.05 / (i + 1), 1.8 - i * 0.4, verb)); },
     // tapping 3 more times takes it back: a rising, brighter pair
     honorBack() { if (!ok('honor', 300)) return; const t = now();
       [[349.2, 0, 0.3], [523.3, 0.18, 0.9]].forEach(([f, d, len]) => { tone('triangle', f, t + d, 0.01, 0.12, len, out); tone('sine', f * 2, t + d, 0.005, 0.04, len, verb); }); },
@@ -596,7 +605,13 @@ if (!reduce) {
 
 // tap (or click) holliday 3 times: honor lost. a dark sting, the card shakes, a red X is drawn over her. 3 more taps undo it.
 let taps = 0, tapTimer = 0, lastHold = 0;
-const honorNote = $('#honor-note');
+const honorNote = $('#honor-note'), impactEl = $('#impact');
+// tv static that sits over her once she's lost her honor (drawn once, jiggled by css)
+(() => { const c = document.createElement('canvas'); c.className = 'hl-noise'; c.width = 90; c.height = 120; c.setAttribute('aria-hidden', 'true');
+  const g = c.getContext('2d'), im = g.createImageData(90, 120);
+  for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() < 0.5 ? 0 : Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+  g.putImageData(im, 0, 0); $('.hl-art').appendChild(c); })();
+const restart = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 hcard.addEventListener('click', () => {
   if (performance.now() - lastHold < 400) return;   // letting go of a phone "hold" isn't a tap
   clearTimeout(tapTimer); tapTimer = setTimeout(() => { taps = 0; }, 1200);   // the 3 taps must come within ~1 s of each other
@@ -609,7 +624,11 @@ hcard.addEventListener('click', () => {
   hcard.classList.remove('shame'); void hcard.offsetWidth; if (lost) hcard.classList.add('shame');
   honorNote.textContent = lost ? '▼ honor lost' : '▲ honor restored';
   honorNote.classList.remove('show'); void honorNote.offsetWidth; honorNote.classList.add('show');
-  if (lost) { sfx.honorLost(); if (navigator.vibrate) navigator.vibrate([30, 60, 90]); } else sfx.honorBack();
+  if (lost) {
+    sfx.honorLost();
+    if (!reduce) { restart(impactEl, 'on'); restart(document.body, 'quake'); setTimeout(() => document.body.classList.remove('quake'), 800); }
+    if (navigator.vibrate) navigator.vibrate([0, 140, 40, 60, 140, 90]);   // buzzes on the two hits
+  } else sfx.honorBack();
 });
 
 /* ---------- deadlock-style depth tilt ---------- */
