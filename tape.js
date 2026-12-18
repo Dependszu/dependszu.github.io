@@ -5,13 +5,13 @@
 // Don't let other sites wrap this page inside theirs.
 if (window.top !== window.self) { try { window.top.location = window.self.location.href; } catch (e) { document.documentElement.hidden = true; } }
 
-// The playlist. Each song sets the site's tempo (BPMs from songbpm.com; null = not listed there, keep the last tempo).
+// The playlist. Each song sets the site's tempo (BPMs from songbpm.com and hooktheory; null = unknown, keep the last tempo).
 const SONGS = [
   { id: 'SmTWi6kz3-k', title: 'pale flesh', artist: 'crystal castles', bpm: 140 },
   { id: '2dK3Tzf8KwA', title: 'air war', artist: 'crystal castles', bpm: 120 },
   { id: 'NBaM8eutHOg', title: 'child i will hurt you', artist: 'crystal castles', bpm: 130 },  // listed as 65; 130 is the same pulse counted twice
   { id: 'IffPAJC9G9Q', title: 'mercenary', artist: 'crystal castles', bpm: 127 },
-  { id: 'HIg0HJeLdJ8', title: 'back home', artist: 'yeat ft. joji', bpm: null },
+  { id: '35zyk6xCmAw', title: 'back homë', artist: 'yeat', bpm: 114 },   // aftërlyfe, 2023. bpm from hooktheory
 ];
 let song = 0;
 let BPM = 140;
