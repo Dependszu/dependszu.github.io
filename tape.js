@@ -317,7 +317,7 @@ const LINES = ['leave me alone.', "don't make me do it again.", 'i said leave me
 const WARN = ["don't make me do it again.", 'last warning.', 'you asked for it.'];
 const FAKE = ['https://www.████████.com', 'https://free-robux.████.net', 'https://totally-safe.link', 'https://your-ip-is.████', 'https://dependszu.github.io/?', 'https://▓▓▓▓▓▓▓▓.▓▓▓'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-function setFace(angry) { vAngry = angry; verity.classList.toggle('angry', angry); vImg.src = angry ? 'img/verity-angry.png' : 'img/verity.png';
+function setFace(angry) { vAngry = angry; verity.classList.toggle('angry', angry); vImg.src = angry ? 'img/verity-angry.png?v=2' : 'img/verity.png?v=2';
   verity.setAttribute('aria-label', angry ? 'verity. he looks angry' : 'verity, a smiling ball. click him');
   try { sessionStorage.setItem('verity', angry ? 'angry' : 'calm'); } catch (e) {} }
 async function say(text, mad = false) {
