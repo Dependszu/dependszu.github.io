@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- lock-down: this page may only load its own files, plus youtube (music) and spotify (playlist) -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.youtube.com https://s.ytimg.com; style-src 'self'; img-src 'self' data:; font-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://open.spotify.com; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
+<!-- lock-down: this page may only load its own files, plus youtube (music), spotify (playlist), lanyard + discord (live status) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.youtube.com https://s.ytimg.com; style-src 'self'; img-src 'self' data: https://cdn.discordapp.com https://media.discordapp.net https://i.scdn.co; font-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://open.spotify.com; connect-src 'self' https://api.lanyard.rest wss://api.lanyard.rest; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="robots" content="index, follow, noai, noimageai">
 <title>dependszu</title>
-<meta name="description" content="dependszu. edits, games taken apart, and a discord that runs in a vhs font.">
+<meta name="description" content="dependszu. 18, video editor, deadlock and cod. wait for drop...">
 <meta property="og:title" content="dependszu.vhs">
 <meta property="og:description" content="wait for drop...">
-<meta property="og:image" content="https://dependszu.github.io/img/hero.jpg">
+<meta property="og:image" content="https://dependszu.github.io/img/collage/2.jpg">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ccircle cx='8' cy='8' r='3' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/vcr-osd-mono.ttf" as="font" type="font/ttf" crossorigin>
@@ -20,7 +20,6 @@
 <body class="scan booting">
 <div class="grain" aria-hidden="true"></div>
 <div id="static" aria-hidden="true"></div>
-<div id="flash" aria-hidden="true"></div>
 
 <!-- 0. boot -->
 <div id="boot" role="button" tabindex="0" aria-label="enter the site (starts music)">
@@ -30,14 +29,15 @@
     <p class="boot-hint"><span class="touch-no">click or press any key</span><span class="touch-yes">tap anywhere</span> <span class="dim">· sound on</span></p>
   </div>
 </div>
+<div id="crt-line" aria-hidden="true"></div>
 
 <!-- VCR on-screen display -->
-<div class="osd tl" aria-hidden="true"><span id="state">stop ■</span></div>
+<div class="osd tl"><button id="autoplay" class="osd-btn" aria-label="play: scroll through the page by itself">► play</button></div>
 <div class="osd tr" aria-hidden="true"><span id="bpm">140</span> bpm <span class="beatdot" id="beatdot"></span></div>
 
 <!-- the tape deck: our own music controls -->
 <div class="deck" id="deck" role="region" aria-label="music player">
-  <button class="d-btn d-play" id="d-play" aria-label="play">►</button>
+  <button class="d-btn d-play" id="d-play" aria-label="play music">►</button>
   <div class="d-info">
     <p class="d-title"><span id="d-cue">pale flesh</span> <span class="dim">— crystal castles</span></p>
     <div class="d-seek">
@@ -51,16 +51,18 @@
 </div>
 
 <nav class="rail" aria-label="tape position">
-  <a href="#top" data-ch="00">00</a><a href="#about" data-ch="01">01</a><a href="#clips" data-ch="02">02</a><a href="#links" data-ch="03">03</a><a href="#end" data-ch="04">04</a>
+  <a href="#top" data-ch="00">00</a><a href="#about" data-ch="01">01</a><a href="#live" data-ch="02">02</a><a href="#clips" data-ch="03">03</a><a href="#links" data-ch="04">04</a><a href="#end" data-ch="05">05</a>
   <i id="head"></i>
 </nav>
 
 <main>
-  <!-- 1. hero -->
+  <!-- 1. the collage -->
   <section id="top" class="hero" data-ch="00">
     <figure class="hero-fig">
-      <canvas id="hero" width="320" height="320" role="img" aria-label="dependszu's picture, in black and white dots"></canvas>
-      <figcaption class="mark">dependszu</figcaption>
+      <div class="collage-wrap" id="collage-wrap">
+        <canvas id="collage" width="560" height="560" role="img" aria-label="a collage of 10 pictures, in black and white dots. hover or touch it to glitch it."></canvas>
+      </div>
+      <figcaption class="mark">dependszu <span class="dim">· hover / touch</span></figcaption>
     </figure>
   </section>
 
@@ -68,27 +70,69 @@
   <section id="about" class="about" data-ch="01">
     <p class="chapter">01 · about</p>
     <p class="subs" id="subs" aria-hidden="true"></p>
-    <p class="sr">dependszu. i cut edits on the beat. i take games apart and put them back better. my discord runs in a vhs font.</p>
+    <dl class="label" aria-label="about dependszu">
+      <div><dt>age</dt><dd>18</dd></div>
+      <div><dt>does</dt><dd>video edits, cut on the beat</dd></div>
+      <div><dt>now</dt><dd>building things with claude</dd></div>
+      <div><dt>learning</dt><dd>linux</dd></div>
+      <div><dt>headed for</dt><dd>electrical engineering</dd></div>
+      <div><dt>plays</dt><dd>call of duty · deadlock</dd></div>
+    </dl>
   </section>
 
-  <!-- 3. clips -->
-  <section id="clips" class="clips" data-ch="02">
-    <p class="chapter">02 · clips</p>
+  <!-- 3. live -->
+  <section id="live" class="live" data-ch="02">
+    <p class="chapter">02 · live</p>
+    <div class="cards">
+      <article class="card tilt discord" id="discord" aria-live="polite">
+        <div class="card-in">
+          <p class="card-top"><span>discord</span><span class="rec-live" id="dc-live">no signal</span></p>
+          <div class="dc-who">
+            <div class="dc-av" id="dc-av-wrap"><img id="dc-av" alt="" width="96" height="96" hidden><i class="dc-ring" id="dc-ring"></i></div>
+            <div>
+              <p class="dc-name">dependszu</p>
+              <p class="dc-status" id="dc-status">offline ○</p>
+            </div>
+          </div>
+          <p class="dc-custom" id="dc-custom"></p>
+          <ul class="dc-acts" id="dc-acts"><li class="dim">nothing playing right now.</li></ul>
+          <p class="card-foot dim">live from discord</p>
+        </div>
+        <i class="glare" aria-hidden="true"></i>
+      </article>
 
-    <article class="clip">
-      <div class="screen s-aura" aria-hidden="true"><span class="cross">+</span><span class="ratio">21:9</span><span class="hp"><b></b></span></div>
-      <div class="meta"><p class="tcode">00:00:12:04</p>
-        <h2>project aura</h2>
-        <p>a game with no source code left, only the finished build. so i take the code out, patch it, and put it back: 21:9 ultrawide, new play and pause menus, skins on character select, spawn fixes, aim sensitivity.</p>
-        <p class="tags">unity · c# · patching</p></div>
-    </article>
+      <article class="card tilt hero-card" id="holliday">
+        <div class="card-in">
+          <p class="card-top"><span>deadlock</span><span>main</span></p>
+          <canvas id="holliday-art" width="210" height="285" role="img" aria-label="holliday, a hero from deadlock, in black and white dots"></canvas>
+          <div class="hc-name">
+            <p class="hc-title">holliday</p>
+            <p class="hc-tags dim">crackshot · explosive · apprehender</p>
+          </div>
+        </div>
+        <i class="glare" aria-hidden="true"></i>
+      </article>
+    </div>
+  </section>
+
+  <!-- 4. clips -->
+  <section id="clips" class="clips" data-ch="03">
+    <p class="chapter">03 · clips</p>
 
     <article class="clip">
       <div class="screen s-ae" aria-hidden="true"><div class="tl-rows"><i></i><i></i><i></i></div><span class="ph"></span><span class="ae-tc">0;00;00;00</span></div>
-      <div class="meta"><p class="tcode">00:00:31:18</p>
-        <h2>motion · after effects</h2>
+      <div class="meta"><p class="tcode">00:00:12:04</p>
+        <h2>video edits · after effects</h2>
         <p>edits cut on the beat. the same rules as this page: two colors, crushed contrast, a flash on the drop, and nothing moves off the grid.</p>
         <p class="tags">after effects · effectcraft · photoshop</p></div>
+    </article>
+
+    <article class="clip">
+      <div class="screen s-aura" aria-hidden="true"><span class="cross">+</span><span class="ratio">21:9</span><span class="hp"><b></b></span></div>
+      <div class="meta"><p class="tcode">00:00:31:18</p>
+        <h2>project aura</h2>
+        <p>a game with no source code left, only the finished build. so i take the code out, patch it, and put it back: 21:9 ultrawide, new play and pause menus, skins on character select, spawn fixes, aim sensitivity.</p>
+        <p class="tags">unity · c# · patching</p></div>
     </article>
 
     <article class="clip">
@@ -110,17 +154,17 @@
     </article>
 
     <article class="clip">
-      <div class="screen s-font" aria-hidden="true"><span class="glyphs">Aa ►<br>01:44</span></div>
+      <div class="screen s-site" aria-hidden="true"><div class="bars" id="bars"><b></b><b></b><b></b><b></b></div><p><span id="site-bpm">140</span> bpm · 0 frameworks</p></div>
       <div class="meta"><p class="tcode">00:02:10:00</p>
-        <h2>discord, in vhs</h2>
-        <p>my whole discord runs in this font. the emoji didn't fit it, so i made my own icons and patched them in.</p>
-        <p class="tags">phoecord · fonts · icons</p></div>
+        <h2>this website</h2>
+        <p>built from nothing: no template, no framework. your browser turns every picture into dots, and the whole page moves on one clock at the song's tempo.</p>
+        <p class="tags">html · css · javascript</p></div>
     </article>
   </section>
 
-  <!-- 4. links -->
-  <section id="links" class="links" data-ch="03">
-    <p class="chapter">03 · side a</p>
+  <!-- 5. links -->
+  <section id="links" class="links" data-ch="04">
+    <p class="chapter">04 · side a</p>
     <ol class="tracks">
       <li><a href="https://steamcommunity.com/id/dependszu/" target="_blank" rel="noopener noreferrer"><span class="no">01</span><span>steam</span><span class="dots"></span><span>dependszu</span></a></li>
       <li><a href="https://discord.com/users/331643852383453184" target="_blank" rel="noopener noreferrer"><span class="no">02</span><span>discord</span><span class="dots"></span><span>add me</span></a></li>
@@ -136,11 +180,11 @@
   </section>
 </main>
 
-<!-- 5. end -->
-<section id="end" class="end" data-ch="04" aria-label="end of tape">
+<!-- 6. end -->
+<section id="end" class="end" data-ch="05" aria-label="end of tape">
   <i class="dot"></i>
   <a href="#top" id="rew">rewind ↺</a>
-  <p class="credit">© 2026 dependszu · all rights reserved<br>font: vcr osd mono by riciery leal · music: pale flesh by crystal castles</p>
+  <p class="credit">© 2026 dependszu · all rights reserved<br>font: vcr osd mono by riciery leal · music: pale flesh by crystal castles<br>holliday and deadlock belong to valve · art from the deadlock wiki</p>
 </section>
 
 <script src="tape.js"></script>
