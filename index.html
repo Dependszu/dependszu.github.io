@@ -15,7 +15,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ccircle cx='8' cy='8' r='3' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/vcr-osd-mono.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body class="scan booting">
 <div class="grain" aria-hidden="true"></div>
@@ -37,9 +37,11 @@
 
 <!-- the tape deck: our own music controls -->
 <div class="deck" id="deck" role="region" aria-label="music player">
+  <button class="d-btn d-skip" id="d-prev" aria-label="previous song">◄◄</button>
   <button class="d-btn d-play" id="d-play" aria-label="play music">►</button>
+  <button class="d-btn d-skip" id="d-next" aria-label="next song">►►</button>
   <div class="d-info">
-    <p class="d-title"><span id="d-cue">pale flesh</span> <span class="dim">— crystal castles</span></p>
+    <p class="d-title"><span class="dim d-track" id="d-track">1/5</span> <span id="d-cue">pale flesh</span> <span class="dim" id="d-artist">— crystal castles</span></p>
     <div class="d-seek">
       <span id="d-pos">0:00</span>
       <input type="range" id="d-seek" min="0" max="1000" value="0" step="1" aria-label="song position">
@@ -206,9 +208,9 @@
 <section id="end" class="end" data-ch="06" aria-label="end of tape">
   <i class="dot"></i>
   <a href="#top" id="rew">rewind ↺</a>
-  <p class="credit">© 2026 dependszu · all rights reserved<br>font: vcr osd mono by riciery leal · music: pale flesh by crystal castles<br>holliday and deadlock belong to valve · art from the deadlock wiki</p>
+  <p class="credit">© 2026 dependszu · all rights reserved<br>font: vcr osd mono by riciery leal · music: pale flesh, air war, child i will hurt you, mercenary by crystal castles · back home by yeat ft. joji<br>holliday and deadlock belong to valve · art from the deadlock wiki</p>
 </section>
 
-<script src="tape.js?v=9"></script>
+<script src="tape.js?v=10"></script>
 </body>
 </html>

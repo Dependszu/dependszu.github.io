@@ -5,17 +5,29 @@
 // Don't let other sites wrap this page inside theirs.
 if (window.top !== window.self) { try { window.top.location = window.self.location.href; } catch (e) { document.documentElement.hidden = true; } }
 
-const BPM = 140;               // pale flesh, crystal castles (songbpm.com)
-const BEAT = 60000 / BPM;      // ~429 ms
-const STEP = BEAT / 4;         // 1/16 note
-const VIDEO = 'SmTWi6kz3-k';   // crystal castles "pale flesh", official upload
+// The playlist. Each song sets the site's tempo (BPMs from songbpm.com; null = not listed there, keep the last tempo).
+const SONGS = [
+  { id: 'SmTWi6kz3-k', title: 'pale flesh', artist: 'crystal castles', bpm: 140 },
+  { id: '2dK3Tzf8KwA', title: 'air war', artist: 'crystal castles', bpm: 120 },
+  { id: 'NBaM8eutHOg', title: 'child i will hurt you', artist: 'crystal castles', bpm: 130 },  // listed as 65; 130 is the same pulse counted twice
+  { id: 'IffPAJC9G9Q', title: 'mercenary', artist: 'crystal castles', bpm: 127 },
+  { id: 'HIg0HJeLdJ8', title: 'back home', artist: 'yeat ft. joji', bpm: null },
+];
+let song = 0;
+let BPM = 140;
+let BEAT = 60000 / BPM;        // ~429 ms
+let STEP = BEAT / 4;           // 1/16 note
 const DISCORD_ID = '331643852383453184';
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s) => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
-document.documentElement.style.setProperty('--beat', BEAT + 'ms');
-$('#bpm').textContent = BPM;
-$('#site-bpm').textContent = BPM;
+function setTempo(bpm) {
+  if (bpm) { BPM = bpm; BEAT = 60000 / BPM; STEP = BEAT / 4; }
+  document.documentElement.style.setProperty('--beat', BEAT + 'ms');
+  $('#bpm').textContent = (bpm ? '' : '~') + BPM;
+  $('#site-bpm').textContent = BPM;
+}
+setTempo(BPM);
 
 /* ---------- 0. boot: wait for drop ---------- */
 const wave = $('#wave'), wx = wave.getContext('2d');
@@ -56,7 +68,7 @@ boot.focus();
 
 /* ---------- music: youtube player, driven by our own deck ---------- */
 const deck = $('#deck'), btnPlay = $('#d-play'), btnMute = $('#d-mute'), vol = $('#d-vol'), seek = $('#d-seek');
-const posEl = $('#d-pos'), durEl = $('#d-dur'), cue = $('#d-cue');
+const posEl = $('#d-pos'), durEl = $('#d-dur'), cue = $('#d-cue'), artistEl = $('#d-artist'), btnPrev = $('#d-prev'), btnNext = $('#d-next');
 const isIOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 if (isIOS) vol.hidden = true;  // iphones only allow the side buttons to change volume
 let yt = null, ready = false, wantPlay = false, playing = false, seeking = false;
@@ -70,15 +82,18 @@ fill(vol);
 window.onYouTubeIframeAPIReady = () => {
   yt = new YT.Player('yt', {
     host: 'https://www.youtube-nocookie.com',   // no tracking cookies until someone presses play
-    videoId: VIDEO,
+    videoId: SONGS[0].id,
     playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 1, origin: location.origin },
     events: {
       onReady: () => { ready = true; yt.setVolume(volume); if (wantPlay) play(); },
       onStateChange: (e) => {
         playing = e.data === YT.PlayerState.PLAYING;
-        if (e.data === YT.PlayerState.ENDED) { yt.seekTo(0, true); yt.playVideo(); }  // the tape loops
+        if (playing) fails = 0;
+        if (e.data === YT.PlayerState.ENDED) goTo(song + 1, true);   // next song; after the last one, back to the first
         render();
       },
+      // a video that won't play (removed, or blocked on other sites) is skipped, but never more than once round the list
+      onError: () => { if (++fails < SONGS.length) goTo(song + 1, true); },
     },
   });
 };
@@ -86,7 +101,23 @@ const api = document.createElement('script');
 api.src = 'https://www.youtube.com/iframe_api';
 document.head.appendChild(api);
 
+let fails = 0;
 function play() { if (!ready) { wantPlay = true; return; } wantPlay = false; yt.playVideo(); }
+// change song. autoplay = start it right away (true when it was already playing)
+function goTo(n, autoplay) {
+  song = (n + SONGS.length) % SONGS.length;
+  const s = SONGS[song];
+  setTempo(s.bpm);
+  posEl.textContent = '0:00'; seek.value = 0; fill(seek);
+  if (ready) autoplay ? yt.loadVideoById(s.id) : yt.cueVideoById(s.id);
+  render();
+}
+btnNext.addEventListener('click', () => goTo(song + 1, playing));
+// back: restart the song if it's more than 3 seconds in, otherwise go to the one before (like a normal music app)
+btnPrev.addEventListener('click', () => {
+  if (ready && (yt.getCurrentTime() || 0) > 3) { yt.seekTo(0, true); return; }
+  goTo(song - 1, playing);
+});
 function render() {
   btnPlay.textContent = playing ? '▮▮' : '►';
   btnPlay.setAttribute('aria-label', playing ? 'pause music' : 'play music');
@@ -98,7 +129,9 @@ function render() {
 function checkStarted() {
   const blocked = booted && !playing;
   deck.classList.toggle('nudge', blocked && !reduce);
-  cue.textContent = blocked ? '► press play' : 'pale flesh';
+  cue.textContent = blocked ? '► press play' : SONGS[song].title;
+  artistEl.textContent = '— ' + (blocked ? SONGS[song].title + ' · ' : '') + SONGS[song].artist;
+  $('#d-track').textContent = `${song + 1}/${SONGS.length}`;
 }
 btnPlay.addEventListener('click', () => { if (!ready) { wantPlay = true; return; } playing ? yt.pauseVideo() : yt.playVideo(); });
 btnMute.addEventListener('click', () => {
@@ -162,7 +195,8 @@ $('#rew').addEventListener('click', () => { setTimeout(() => setAuto(false), 50)
 const beatHandlers = [];
 const onBeat = (fn) => beatHandlers.push(fn);
 let beatN = 0;
-function startBeat() { setInterval(() => { beatN++; beatHandlers.forEach((fn) => fn(beatN)); }, BEAT); }
+// each beat schedules the next one, so a tempo change (new song) takes effect right away
+function startBeat() { (function tick() { beatN++; beatHandlers.forEach((fn) => fn(beatN)); setTimeout(tick, BEAT); })(); }
 const dot = $('#beatdot');
 onBeat(() => { dot.classList.add('on'); setTimeout(() => dot.classList.remove('on'), STEP); });
 
