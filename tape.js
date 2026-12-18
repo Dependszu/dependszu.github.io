@@ -89,6 +89,7 @@ window.onYouTubeIframeAPIReady = () => {
       onStateChange: (e) => {
         playing = e.data === YT.PlayerState.PLAYING;
         if (playing) fails = 0;
+        if (playing) starting = false;   // (youtube says "paused" for a moment while swapping songs, so only a real start counts)
         if (e.data === YT.PlayerState.ENDED) goTo(song + 1, true);   // next song; after the last one, back to the first
         render();
       },
@@ -101,15 +102,18 @@ const api = document.createElement('script');
 api.src = 'https://www.youtube.com/iframe_api';
 document.head.appendChild(api);
 
-let fails = 0;
-function play() { if (!ready) { wantPlay = true; return; } wantPlay = false; yt.playVideo(); }
+let fails = 0, starting = false, startT = 0;
+// "starting": we asked for a song and it hasn't begun yet (loading, or YouTube is showing an ad first). Gives up after 40 s.
+function startingNow(ms = 40000) { starting = true; clearTimeout(startT); startT = setTimeout(() => { starting = false; render(); }, ms); }
+// the drop screen's try: phones often block it, so after 4 s the play button starts blinking
+function play() { if (!ready) { wantPlay = true; return; } wantPlay = false; startingNow(4000); yt.playVideo(); }
 // change song. autoplay = start it right away (true when it was already playing)
 function goTo(n, autoplay) {
   song = (n + SONGS.length) % SONGS.length;
   const s = SONGS[song];
   setTempo(s.bpm);
   posEl.textContent = '0:00'; seek.value = 0; fill(seek);
-  if (ready) autoplay ? yt.loadVideoById(s.id) : yt.cueVideoById(s.id);
+  if (ready) { if (autoplay) { startingNow(); yt.loadVideoById(s.id); } else yt.cueVideoById(s.id); }
   render();
 }
 btnNext.addEventListener('click', () => goTo(song + 1, true));   // pressing skip always starts the song
@@ -127,13 +131,13 @@ function render() {
 }
 // Browsers only allow sound after a click. If the drop couldn't start it, the play button blinks on the beat.
 function checkStarted() {
-  const blocked = booted && !playing;
+  const blocked = booted && !playing && !starting;
   deck.classList.toggle('nudge', blocked && !reduce);
-  cue.textContent = blocked ? '► press play' : SONGS[song].title;
+  cue.textContent = blocked ? '► press play' : starting && !playing ? 'starting… ' + SONGS[song].title : SONGS[song].title;
   artistEl.textContent = '— ' + (blocked ? SONGS[song].title + ' · ' : '') + SONGS[song].artist;
   $('#d-track').textContent = `${song + 1}/${SONGS.length}`;
 }
-btnPlay.addEventListener('click', () => { if (!ready) { wantPlay = true; return; } playing ? yt.pauseVideo() : yt.playVideo(); });
+btnPlay.addEventListener('click', () => { if (!ready) { wantPlay = true; return; } if (playing) { starting = false; yt.pauseVideo(); } else { startingNow(); yt.playVideo(); } render(); });
 btnMute.addEventListener('click', () => {
   if (!ready) return;
   muted = !muted; muted ? yt.mute() : yt.unMute(); render();
