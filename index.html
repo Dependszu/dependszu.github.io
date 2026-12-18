@@ -15,7 +15,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ccircle cx='8' cy='8' r='3' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/vcr-osd-mono.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body class="scan booting">
 <div class="grain" aria-hidden="true"></div>
@@ -32,7 +32,8 @@
 <div id="crt-line" aria-hidden="true"></div>
 
 <!-- VCR on-screen display -->
-<div class="osd tl"><button id="autoplay" class="osd-btn" aria-label="play: scroll through the page by itself">► play</button></div>
+<div class="osd tl"><button id="autoplay" class="osd-btn" aria-label="play: scroll through the page by itself">► play</button>
+  <div class="speeds" id="speeds" role="group" aria-label="scroll speed" hidden><button data-x="1" aria-pressed="true">1x</button><button data-x="2" aria-pressed="false">2x</button><button data-x="3" aria-pressed="false">3x</button><button data-x="4" aria-pressed="false">4x</button></div></div>
 <div class="osd tr" aria-hidden="true"><span id="bpm">140</span> bpm <span class="beatdot" id="beatdot"></span></div>
 
 <!-- the tape deck: our own music controls -->
@@ -48,6 +49,7 @@
       <span id="d-dur">3:00</span>
     </div>
   </div>
+  <button class="d-btn d-mute" id="d-sfx" aria-label="sound effects">sfx</button>
   <button class="d-btn d-mute" id="d-mute" aria-label="mute">vol</button>
   <input type="range" id="d-vol" class="d-vol" min="0" max="100" value="70" step="1" aria-label="volume">
 </div>
@@ -119,6 +121,8 @@
             <canvas id="holliday-bg" width="280" height="380" aria-hidden="true"></canvas>
             <canvas id="holliday-art" width="280" height="380" role="img" aria-label="holliday, a hero from deadlock, in black and white dots"></canvas>
             <i class="t-sweep" aria-hidden="true"></i>
+            <svg class="honor-x" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M12 10 L88 90"/><path pathLength="1" d="M88 10 L12 90"/></svg>
+            <p class="honor-note" id="honor-note" aria-live="polite"></p>
           </div>
           <div class="hc-name">
             <p class="hc-title">holliday</p>
@@ -211,6 +215,6 @@
   <p class="credit">© 2026 dependszu · all rights reserved<br>font: vcr osd mono by riciery leal · music: pale flesh, air war, child i will hurt you, mercenary by crystal castles · back homë by yeat<br>holliday and deadlock belong to valve · art from the deadlock wiki</p>
 </section>
 
-<script src="tape.js?v=13"></script>
+<script src="tape.js?v=14"></script>
 </body>
 </html>

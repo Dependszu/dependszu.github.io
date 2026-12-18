@@ -29,6 +29,79 @@ function setTempo(bpm) {
 }
 setTempo(BPM);
 
+/* ---------- sound effects ---------- */
+// Every sound is made live by the browser (Web Audio): no sound files, nothing copied from anyone.
+// They follow the music volume and the mute button, and the "sfx" button turns them off.
+const sfx = (() => {
+  let ac = null, out = null, verb = null, on = true;
+  const last = {};
+  try { on = localStorage.getItem('sfx') !== 'off'; } catch (e) {}
+  const now = () => ac.currentTime;
+  function init() {                       // must run inside a click or key press (the drop screen)
+    if (ac) return;
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}   // iphone: play even on silent, like the music
+    ac = new C(); out = ac.createGain(); out.connect(ac.destination);
+    // a small room echo, made from fading noise
+    verb = ac.createConvolver(); const len = ac.sampleRate * 2.4, ir = ac.createBuffer(2, len, ac.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
+    verb.buffer = ir; const wet = ac.createGain(); wet.gain.value = 0.5; verb.connect(wet).connect(out);
+    addEventListener('pointerdown', () => { if (ac.state === 'suspended') ac.resume(); }, { passive: true });
+  }
+  const ok = (name, gap) => {             // never the same sound twice within `gap` ms
+    if (!ac || !on || muted || volume === 0) return false;
+    const t = performance.now(); if (last[name] && t - last[name] < gap) return false; last[name] = t;
+    out.gain.value = Math.pow(volume / 100, 1.5) * 0.9; return true;
+  };
+  function env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
+  function tone(type, f, t, a, peak, d, dest, f2) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + a + d);
+    env(g, t, a, peak, d); o.connect(g).connect(dest || out); o.start(t); o.stop(t + a + d + 0.05); return g;
+  }
+  function noise(t, dur, peak, type, freq, q, dest) {
+    const b = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = b; f.type = type; f.frequency.value = freq; f.Q.value = q || 1; env(g, t, 0.004, peak, dur);
+    src.connect(f).connect(g).connect(dest || out); src.start(t); return f;
+  }
+  const SCALE = [220, 261.6, 293.7, 329.6, 392, 440, 523.3, 587.3, 659.3, 784];   // a minor pentatonic
+  return {
+    init,
+    get on() { return on; },
+    set on(v) { on = v; try { localStorage.setItem('sfx', v ? 'on' : 'off'); } catch (e) {} },
+    // hovering a photo: a soft note (each photo has its own) with a tape click
+    tick(i) { if (!ok('tick', 45)) return; const t = now();
+      tone('triangle', SCALE[i % SCALE.length], t, 0.004, 0.09, 0.16); tone('sine', SCALE[i % SCALE.length] * 2, t, 0.002, 0.03, 0.08, verb);
+      noise(t, 0.025, 0.05, 'highpass', 4500); },
+    // landing on a card: a low thump, like a heavy button
+    thock(p = 1) { if (!ok('thock', 90)) return; const t = now();
+      tone('sine', 150 * p, t, 0.003, 0.35, 0.16, null, 60 * p); noise(t, 0.03, 0.08, 'lowpass', 1800); },
+    // buttons and links
+    blip(f = 1200) { if (!ok('blip', 40)) return; const t = now();
+      const g = tone('square', f, t, 0.002, 0.035, 0.04); noise(t, 0.015, 0.03, 'highpass', 6000); return g; },
+    // tv static: glitches and section changes
+    hiss(level = 1) { if (!ok('hiss', 220)) return; const t = now();
+      const f = noise(t, 0.22, 0.08 * level, 'bandpass', 2500, 0.8); f.frequency.exponentialRampToValueAtTime(600, t + 0.22); },
+    // holliday tap 1 and 2: a knock that rises
+    knock(n) { if (!ok('knock', 60)) return; const t = now();
+      tone('sine', 110 + n * 40, t, 0.002, 0.45, 0.14, null, 70 + n * 20); noise(t, 0.04, 0.12, 'bandpass', 900 + n * 300, 2); },
+    // tap 3: "honor lost". a dark falling two-note sting with a bell and a long echo (made here, inspired by the feeling, not copied)
+    honorLost() { if (!ok('honor', 300)) return; const t = now(), lp = ac.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.setValueAtTime(1400, t); lp.frequency.exponentialRampToValueAtTime(380, t + 1.8); lp.connect(out); lp.connect(verb);
+      [[233.1, 0, 0.32], [174.6, 0.24, 1.5]].forEach(([f, d, len]) => {
+        tone('sawtooth', f, t + d, 0.012, 0.13, len, lp, f * 0.94); tone('square', f * 1.005, t + d, 0.012, 0.05, len, lp, f * 0.94);
+        tone('sine', f / 2, t + d, 0.01, 0.3, len, out, f / 2 * 0.9);
+      });
+      [2.76, 5.4, 8.93].forEach((k, i) => tone('sine', 174.6 * k, t + 0.24, 0.002, 0.05 / (i + 1), 1.6 - i * 0.4, verb));
+      tone('sine', 55, t + 0.24, 0.005, 0.5, 0.9, out, 38); noise(t + 0.24, 0.5, 0.06, 'lowpass', 500); },
+    // tapping 3 more times takes it back: a rising, brighter pair
+    honorBack() { if (!ok('honor', 300)) return; const t = now();
+      [[349.2, 0, 0.3], [523.3, 0.18, 0.9]].forEach(([f, d, len]) => { tone('triangle', f, t + d, 0.01, 0.12, len, out); tone('sine', f * 2, t + d, 0.005, 0.04, len, verb); }); },
+  };
+})();
+
 /* ---------- 0. boot: wait for drop ---------- */
 const wave = $('#wave'), wx = wave.getContext('2d');
 const bars = Array.from({ length: 240 }, (_, i) =>
@@ -49,6 +122,7 @@ function drop() {
   if (booted) return;
   booted = true;
   play();                                  // must happen right inside the click, or browsers block the sound
+  sfx.init();
   startBeat();
   setTimeout(checkStarted, 2000);
   if (reduce) { boot.remove(); document.body.classList.remove('booting'); return; }
@@ -167,7 +241,8 @@ addEventListener('keydown', (e) => {
 /* ---------- the play button, top left: the tape plays itself (auto-scroll) ---------- */
 // Scrolls the page slowly from where you are to the end. Scroll, swipe or press a key yourself and it pauses.
 const autoBtn = $('#autoplay');
-let auto = false, autoY = 0, lastT = 0;
+let auto = false, autoY = 0, lastT = 0, speedX = 1;
+const speedsEl = $('#speeds');
 const maxY = () => document.documentElement.scrollHeight - innerHeight;
 function setAuto(on) {
   auto = on;
@@ -178,22 +253,40 @@ function setAuto(on) {
   const atEnd = scrollY >= maxY() - 2;
   autoBtn.textContent = on ? '▮▮ pause' : (atEnd ? '↺ rewind' : '► play');
   autoBtn.setAttribute('aria-pressed', String(on));
+  speedsEl.hidden = !on;   // 1x 2x 3x 4x only while it's scrolling
   autoBtn.setAttribute('aria-label', on ? 'pause: stop scrolling' : 'play: scroll through the page by itself');
 }
 function autoStep(t) {
   if (!auto) return;
   const speed = Math.min(90, Math.max(38, maxY() / 150));   // the whole page in about 2.5 minutes
-  autoY += speed * Math.min(0.1, (t - lastT) / 1000); lastT = t;
+  autoY += speed * speedX * Math.min(0.1, (t - lastT) / 1000); lastT = t;
   scrollTo({ top: autoY, behavior: 'instant' });
   if (autoY >= maxY()) { setAuto(false); return; }
   requestAnimationFrame(autoStep);
 }
 autoBtn.addEventListener('click', () => { if (booted) setAuto(!auto); });
+speedsEl.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+  speedX = +b.dataset.x;
+  speedsEl.querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+  sfx.blip(600 + speedX * 300);
+}));
 ['wheel', 'touchstart'].forEach((ev) => addEventListener(ev, (e) => {
   if (auto && !(e.target.closest && e.target.closest('.deck, .osd'))) setAuto(false);
 }, { passive: true }));
 addEventListener('keydown', (e) => { if (auto && /Arrow|Page|Home|End/.test(e.key)) setAuto(false); });
 $('#rew').addEventListener('click', () => { setTimeout(() => setAuto(false), 50); });
+
+// small sounds for links and buttons
+addEventListener('pointerover', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  const el = e.target.closest && e.target.closest('a, .osd-btn, .d-btn, .speeds button');
+  if (el && !el.contains(e.relatedTarget)) sfx.blip(el.matches('a') ? 1600 : 1100);
+});
+addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.d-btn, .osd-btn, .rail a')) sfx.blip(800); });
+const btnSfx = $('#d-sfx');
+function renderSfx() { btnSfx.textContent = sfx.on ? 'sfx' : 'sfx ×'; btnSfx.setAttribute('aria-pressed', String(!sfx.on)); btnSfx.setAttribute('aria-label', sfx.on ? 'sound effects on: turn off' : 'sound effects off: turn on'); }
+btnSfx.addEventListener('click', () => { sfx.on = !sfx.on; renderSfx(); });
+renderSfx();
 
 /* ---------- the beat ---------- */
 const beatHandlers = [];
@@ -340,7 +433,7 @@ function focusTileAt(x, y) {
     if (focused) { focused.classList.remove('on'); ['--tx', '--ty', '--try', '--trx'].forEach((v) => focused.style.setProperty(v, 0)); }
     focused = t;
     wrap.classList.toggle('focus', !!t);
-    if (t) { t.classList.add('on'); t.classList.remove('reveal'); void t.offsetWidth; t.classList.add('reveal'); }
+    if (t) { t.classList.add('on'); t.classList.remove('reveal'); void t.offsetWidth; t.classList.add('reveal'); sfx.tick(layers.findIndex((l) => l.el === t)); }
   }
   if (!t) return;
   const r = t.getBoundingClientRect(), px = Math.max(-1, Math.min(1, (x - r.left) / r.width * 2 - 1)), py = Math.max(-1, Math.min(1, (y - r.top) / r.height * 2 - 1));
@@ -365,7 +458,7 @@ wrap.addEventListener('pointermove', (e) => {
   startGlitch();
 });
 wrap.addEventListener('pointerdown', (e) => {
-  if (!base) return; [gx, gy] = toCanvas(e); hovering = e.pointerType === 'mouse'; glitch = 1; startGlitch();
+  if (!base) return; [gx, gy] = toCanvas(e); hovering = e.pointerType === 'mouse'; glitch = 1; startGlitch(); sfx.hiss(1);
   // a quick tap on a phone shows that photo for a moment
   if (e.pointerType !== 'mouse' && !reduce) { focusTileAt(e.clientX, e.clientY); clearTimeout(tapT); tapT = setTimeout(() => { if (!wrap.classList.contains('held')) unfocusTiles(); }, 1100); }
 });
@@ -452,6 +545,7 @@ document.querySelectorAll('.tilt').forEach((card) => {
     card.style.setProperty('--rx', ((0.5 - py) * 14).toFixed(2) + 'deg');
     card.style.setProperty('--gx', (px * 100).toFixed(1) + '%');
     card.style.setProperty('--gy', (py * 100).toFixed(1) + '%');
+    if (!card.classList.contains('hover')) sfx.thock(card.classList.contains('ab') ? 1.3 : 1);
     card.classList.add('hover');
   };
   const leave = () => { card.classList.remove('hover'); card.style.setProperty('--rx', '0deg'); card.style.setProperty('--ry', '0deg'); };
@@ -489,7 +583,7 @@ document.querySelectorAll('.tilt').forEach((card) => {
 const hcard = $('#holliday');
 function lightHolliday(x, y) {
   const r = hcard.getBoundingClientRect(), inside = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
-  if (inside && !hcard.classList.contains('hover')) { hcard.classList.add('hover', 'reveal'); }
+  if (inside && !hcard.classList.contains('hover')) { hcard.classList.add('hover', 'reveal'); sfx.thock(0.75); }
   if (!inside) { hcard.classList.remove('hover'); return; }
   hcard.style.setProperty('--gx', ((x - r.left) / r.width * 100).toFixed(1) + '%');
   hcard.style.setProperty('--gy', ((y - r.top) / r.height * 100).toFixed(1) + '%');
@@ -499,6 +593,24 @@ if (!reduce) {
   hcard.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') lightHolliday(-1, -1); });
   hcard.querySelector('.t-sweep').addEventListener('animationend', () => hcard.classList.remove('reveal'));
 }
+
+// tap (or click) holliday 3 times: honor lost. a dark sting, the card shakes, a red X is drawn over her. 3 more taps undo it.
+let taps = 0, tapTimer = 0, lastHold = 0;
+const honorNote = $('#honor-note');
+hcard.addEventListener('click', () => {
+  if (performance.now() - lastHold < 400) return;   // letting go of a phone "hold" isn't a tap
+  clearTimeout(tapTimer); tapTimer = setTimeout(() => { taps = 0; }, 1200);   // the 3 taps must come within ~1 s of each other
+  taps++;
+  hcard.classList.remove('tap'); void hcard.offsetWidth; hcard.classList.add('tap');
+  if (taps < 3) { sfx.knock(taps); return; }
+  taps = 0;
+  const lost = !hcard.classList.contains('dishonor');
+  hcard.classList.toggle('dishonor', lost);
+  hcard.classList.remove('shame'); void hcard.offsetWidth; if (lost) hcard.classList.add('shame');
+  honorNote.textContent = lost ? '▼ honor lost' : '▲ honor restored';
+  honorNote.classList.remove('show'); void honorNote.offsetWidth; honorNote.classList.add('show');
+  if (lost) { sfx.honorLost(); if (navigator.vibrate) navigator.vibrate([30, 60, 90]); } else sfx.honorBack();
+});
 
 /* ---------- deadlock-style depth tilt ---------- */
 // Desktop: the thing turns toward your cursor. Phone: press and hold, then move your finger.
@@ -537,7 +649,7 @@ function depthTilt(el, zone, maxDeg, onHold = () => {}, onRelease = () => {}) {
 }
 if (!reduce) {
   depthTilt(wrap, wrap.closest('figure'), 5, focusTileAt, unfocusTiles);   // the board turns gently; each photo does the big move
-  depthTilt($('#hero-grid'), $('#main'), 7, (x, y) => lightHolliday(x, y), () => lightHolliday(-1, -1));
+  depthTilt($('#hero-grid'), $('#main'), 7, (x, y) => lightHolliday(x, y), () => { lightHolliday(-1, -1); lastHold = performance.now(); });
 }
 
 // live discord status, through lanyard (a free service that shares discord presence with websites)
@@ -597,7 +709,7 @@ let lastHit = 0;
 document.querySelectorAll('.clip').forEach((c) => c.addEventListener('pointerenter', (e) => {
   const now = performance.now();
   if (reduce || e.pointerType !== 'mouse' || now - lastHit < BEAT) return;
-  lastHit = now; c.classList.add('hit'); setTimeout(() => c.classList.remove('hit'), STEP);
+  lastHit = now; c.classList.add('hit'); setTimeout(() => c.classList.remove('hit'), STEP); sfx.hiss(0.6);
 }));
 const aura = $('.s-aura'), ae = $('.s-ae'), aeTc = $('.ae-tc'), siteBars = [...document.querySelectorAll('#bars b')];
 let aePos = 0;
@@ -646,7 +758,7 @@ function onScroll() {
     current = ch;
     Object.values(railLinks).forEach((a) => a.classList.toggle('on', a.dataset.ch === ch));
     const now = performance.now();
-    if (booted && !reduce && now - lastStatic > BEAT) { lastStatic = now; staticEl.classList.add('on'); setTimeout(() => staticEl.classList.remove('on'), STEP * 2); }
+    if (booted && !reduce && now - lastStatic > BEAT) { lastStatic = now; staticEl.classList.add('on'); setTimeout(() => staticEl.classList.remove('on'), STEP * 2); sfx.hiss(0.5); }
   }
   if (!auto && booted) { const atEnd = scrollY >= M - 2; const want = atEnd ? '↺ rewind' : '► play'; if (autoBtn.textContent !== want) autoBtn.textContent = want; }
 }
