@@ -135,6 +135,12 @@ const sfx = (() => {
       play(2.6, (t, x, i) => { if (i % 40 === 0) v = rnd(); return (Math.sin(o(55 + 10 * Math.sin(TAU * 6 * t))) * 0.6 + v * 0.3) * Math.sin(Math.PI * x); }, { bits: 5, hold: 2, gain: 0.35 }); },
     chime() { if (!ok('chime', 800)) return; const a = osc(), b = osc(), c = osc();
       play(1.4, (t, x) => (Math.sin(a(370)) + Math.sin(b(466)) + Math.sin(c(554))) / 3 * Math.min(1, t / 0.01) * Math.pow(1 - x, 2), { bits: 6, gain: 0.3 }); },
+    revive() { if (!ok('revive', 500)) return; const o = osc(), w = osc();
+      play(1.4, (t) => {
+        const b1 = t < 0.14 ? Math.sin(o(52 + 70 * Math.exp(-t * 30))) * Math.exp(-t * 22) : 0;
+        const b2 = t > 0.2 && t < 0.36 ? Math.sin(o(50 + 60 * Math.exp(-(t - 0.2) * 30))) * Math.exp(-(t - 0.2) * 22) * 0.85 : 0;
+        const k = (t - 0.3) / 1.1, sweep = k > 0 ? sq(w(180 * Math.pow(9, k))) * Math.sin(Math.PI * Math.min(1, k)) * 0.3 : 0;
+        return Math.tanh((b1 + b2) * 4) * 0.9 + sweep; }, { bits: 5, hold: 2, gain: 0.45 }); },
     // 3 more taps: a rising crushed "system restore" arpeggio
     honorBack() { if (!ok('honor', 300)) return; const o = osc(), N = [220, 330, 440, 660, 880, 1320, 1760];
       play(0.42, (t, x) => sq(o(N[Math.min(6, Math.floor(t / 0.045))])) * (1 - x * x), { bits: 4, hold: 2, gain: 0.2 }); },
@@ -671,27 +677,39 @@ document.querySelectorAll('.tilt').forEach((card) => {
   card.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') setTimeout(leave, 400); });
 });
 
-// holliday's portrait in two layers: a dotted spotlight behind, and her in front (they slide apart when tilted)
+// holliday's portrait in two layers: a dotted spotlight behind, and her in front (they slide apart when tilted).
+// three faces, all drawn in dots ahead of time so they swap instantly: default, critical (no honor), gloat (honor back).
+const PORTRAITS = {}; let portraitNow = 'default';
+function setPortrait(name) {
+  const c = $('#holliday-art'); if (!PORTRAITS[name]) return;
+  c.getContext('2d').putImageData(PORTRAITS[name], 0, 0); portraitNow = name;
+}
 (() => {
   const c = $('#holliday-art'), x = c.getContext('2d', { willReadFrequently: true }), W = c.width, H = c.height;
   const bg = $('#holliday-bg').getContext('2d', { willReadFrequently: true });
-  const im = new Image();
-  im.onload = () => {
-    const glow = (ctx) => { const g = ctx.createRadialGradient(W * 0.5, H * 0.42, 4, W * 0.5, H * 0.45, W * 0.72);
-      g.addColorStop(0, '#9a9a9a'); g.addColorStop(1, '#000'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); };
-    const s = Math.min(W / im.naturalWidth, H / im.naturalHeight) * 1.02, dw = im.naturalWidth * s, dh = im.naturalHeight * s;
-    // her outline (where the picture isn't see-through)
-    x.drawImage(im, (W - dw) / 2, H - dh, dw, dh);
-    const alpha = x.getImageData(0, 0, W, H).data;
-    // back layer: just the spotlight, in dots
-    glow(bg); bg.putImageData(dither(stretch(lumOf(bg, 0, 0, W, H), 0.95), W, H, 128, bg.createImageData(W, H)), 0, 0);
-    // front layer: her on the spotlight, in dots, then cut out along her outline
-    x.clearRect(0, 0, W, H); glow(x); x.drawImage(im, (W - dw) / 2, H - dh, dw, dh);
-    const out = dither(stretch(lumOf(x, 0, 0, W, H), 0.95), W, H, 128, x.createImageData(W, H));
-    for (let i = 3; i < out.data.length; i += 4) out.data[i] = alpha[i] > 110 ? 255 : 0;
-    x.clearRect(0, 0, W, H); x.putImageData(out, 0, 0);
-  };
-  im.src = 'img/holliday.png';
+  const glow = (ctx) => { const g = ctx.createRadialGradient(W * 0.5, H * 0.42, 4, W * 0.5, H * 0.45, W * 0.72);
+    g.addColorStop(0, '#9a9a9a'); g.addColorStop(1, '#000'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); };
+  // back layer: just the spotlight, in dots
+  glow(bg); bg.putImageData(dither(stretch(lumOf(bg, 0, 0, W, H), 0.95), W, H, 128, bg.createImageData(W, H)), 0, 0);
+  const off = document.createElement('canvas'); off.width = W; off.height = H;
+  const o = off.getContext('2d', { willReadFrequently: true });
+  function bake(name, src) {
+    const im = new Image();
+    im.onload = () => {
+      const s = Math.min(W / im.naturalWidth, H / im.naturalHeight) * 1.02, dw = im.naturalWidth * s, dh = im.naturalHeight * s;
+      o.clearRect(0, 0, W, H); o.drawImage(im, (W - dw) / 2, H - dh, dw, dh);
+      const alpha = o.getImageData(0, 0, W, H).data;                  // her outline (where the picture isn't see-through)
+      o.clearRect(0, 0, W, H); glow(o); o.drawImage(im, (W - dw) / 2, H - dh, dw, dh);
+      const out = dither(stretch(lumOf(o, 0, 0, W, H), 0.95), W, H, 128, o.createImageData(W, H));
+      for (let i = 3; i < out.data.length; i += 4) out.data[i] = alpha[i] > 110 ? 255 : 0;
+      PORTRAITS[name] = out;
+      if (name === portraitNow) x.putImageData(out, 0, 0);
+    };
+    im.src = src;
+  }
+  bake('default', 'img/holliday.png');
+  bake('critical', 'img/holliday-critical.png');
+  bake('gloat', 'img/holliday-gloat.png');
 })();
 
 // holliday's card gets the same reveal + moving light as the photos
@@ -713,7 +731,30 @@ if (!reduce) {
 // 1) hard cut: the screen goes white, then black with a huge glitching "honor lost" and the honor bar draining (her sound hits here)
 // 2) cut back: her picture tears into glitch slices, a grey X is slashed over her in two hits, the screen shakes, the edges go dark
 // 3 more taps undo it.
-let taps = 0, tapTimer = 0, lastHold = 0, honorBusy = 0;
+let taps = 0, tapTimer = 0, lastHold = 0, honorBusy = 0, reviveT = 0;
+// she comes back: heartbeat, a beam of light sweeps up through her, sparks rise, she glows and gloats for 3 seconds, then she's herself again
+function revive(note) {
+  clearTimeout(reviveT);
+  hcard.classList.remove('dishonor', 'shame'); restart(hcard, 'revive');
+  const flatB = hcard.querySelector('.flat b'); if (flatB) flatB.textContent = 'revived';
+  sfx.revive(); setTimeout(() => sfx.honorBack(), 900);
+  if (navigator.vibrate) navigator.vibrate([60, 120, 60]);
+  if (!reduce) {
+    const beam = document.createElement('i'); beam.className = 'hl-rise'; hlArt.insertBefore(beam, hlX); setTimeout(() => beam.remove(), 1000);
+    for (let i = 0; i < 22; i++) {
+      const m = document.createElement('i'); m.className = 'mote';
+      m.style.left = (8 + Math.random() * 84) + '%'; m.style.animationDelay = (150 + Math.random() * 900) + 'ms';
+      m.style.animationDuration = (1100 + Math.random() * 900) + 'ms'; const z = 2 + Math.random() * 3; m.style.width = m.style.height = z + 'px';
+      hlArt.insertBefore(m, hlX); setTimeout(() => m.remove(), 2400);
+    }
+  }
+  setTimeout(() => { if (!reduce) tearArt(180); setPortrait('gloat'); }, 120);
+  honorNote.textContent = note; restart(honorNote, 'show');
+  reviveT = setTimeout(() => {
+    if (!reduce) tearArt(220); setPortrait('default');
+    hcard.classList.remove('revive'); if (flatB) flatB.textContent = 'flatlined';
+  }, 3200);
+}
 const honorNote = $('#honor-note'), impactEl = $('#impact'), cutEl = $('#cut'), hlArt = $('.hl-art'), hlX = $('.honor-x');
 const restart = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 // tv static that sits over her once she's lost her honor (drawn once, jiggled by css)
@@ -750,18 +791,14 @@ hcard.addEventListener('click', () => {
   if (taps < 3) { sfx.knock(taps); return; }
   taps = 0;
   const lost = !hcard.classList.contains('dishonor');
-  if (!lost) {
-    honorBusy = t0 + 500;
-    hcard.classList.remove('dishonor', 'shame'); sfx.honorBack(); if (!reduce) tearArt(260);
-    honorNote.textContent = '▲ honor restored'; restart(honorNote, 'show');
-    return;
-  }
+  if (!lost) { honorBusy = t0 + 3400; revive('▲ honor restored'); return; }
   honorBusy = t0 + 1700;
   sfx.honorLost(); egg('honor');
   if (navigator.vibrate) navigator.vibrate([140, 560, 70, 170, 110]);   // the cut, then the two slashes
   const CUT = reduce ? 0 : 560;
   if (!reduce) { restart(cutEl, 'on'); setTimeout(() => cutEl.classList.remove('on'), CUT); }
   setTimeout(() => {
+    clearTimeout(reviveT); hcard.classList.remove('revive'); setPortrait('critical');
     hcard.classList.add('dishonor'); restart(hcard, 'shame');
     honorNote.textContent = '▼ honor lost'; restart(honorNote, 'show');
     setTimeout(() => sfx.slash(0), 140); setTimeout(() => sfx.slash(1), 380);   // the moments each line of the X lands
@@ -992,8 +1029,8 @@ async function eggKeg() {
 function eggHolliday() {
   hcard.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
   setTimeout(() => {
-    hcard.classList.remove('dishonor', 'shame'); restart(hcard, 'spin'); sfx.honorBack();
-    honorNote.textContent = '★ howdy'; restart(honorNote, 'show');
+    if (hcard.classList.contains('dishonor')) { revive('★ howdy'); return; }
+    restart(hcard, 'spin'); sfx.honorBack(); honorNote.textContent = '★ howdy'; restart(honorNote, 'show');
   }, 700);
 }
 let phonkBusy = false;
