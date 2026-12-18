@@ -221,9 +221,6 @@ main { overflow-x: clip; }   /* tilted things never cause sideways scrolling on 
 .hero-card.tap .card-in { animation: tap 160ms ease-out; }
 @keyframes tap { 50% { transform: scale(.975); } }
 /* the card gets knocked by each slash: first toward bottom-right, then bottom-left */
-.hero-card.shame .card-in { animation: knock 820ms cubic-bezier(.2,.7,.2,1); }
-@keyframes knock { 0% { transform: none; } 17% { transform: translate(11px, 7px) rotate(1.6deg) scale(.985); } 28% { transform: translate(-2px, -1px) rotate(-.3deg); }
-  46% { transform: translate(-11px, 7px) rotate(-1.6deg) scale(.985); } 60% { transform: translate(3px, -2px) rotate(.4deg); } 78% { transform: translate(-1px, 0); } 100% { transform: none; } }
 /* a bright pop on the picture at each hit */
 .hl-art::after { content: ""; position: absolute; inset: 0; background: #fff; mix-blend-mode: overlay; opacity: 0; pointer-events: none; }
 .hero-card.shame .hl-art::after { animation: hitpop 820ms linear; }
@@ -256,6 +253,49 @@ main { overflow-x: clip; }   /* tilted things never cause sideways scrolling on 
 body.quake main { animation: quake 560ms linear 120ms; }
 @keyframes quake { 0%, 100% { translate: 0 0; } 10% { translate: 6px 4px; } 22% { translate: -4px -2px; } 34% { translate: 2px 1px; }
   46% { translate: -6px 4px; } 58% { translate: 4px -2px; } 72% { translate: -2px 1px; } 86% { translate: 1px 0; } }
+
+/* the hard cut on tap 3: full screen, white flash, then black with huge glitching text and the honor bar draining */
+.hl-glitch { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; image-rendering: pixelated; }
+#cut { position: fixed; inset: 0; z-index: 9000; display: none; place-content: center; justify-items: center; gap: 4vh; background: #000;
+  pointer-events: none; overflow: hidden; }
+#cut.on { display: grid; animation: cut-bg 560ms steps(1) both; }
+@keyframes cut-bg { 0% { background: #fff; } 9% { background: #000; } 40% { background: #0a0a0a; } 46% { background: #000; } }
+#cut::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.55) 0 2px, transparent 2px 4px); }
+#cut b { position: relative; font-weight: normal; font-size: clamp(64px, 17vw, 240px); line-height: .82; letter-spacing: -.04em; text-align: center;
+  color: #fff; text-shadow: 0 0 24px rgba(255,255,255,.55); animation: cut-text 560ms steps(1) both; }
+@media (max-aspect-ratio: 1/1) { #cut b { width: min-content; font-size: 28vw; line-height: .9; } }   /* tall screens: "honor" over "lost", huge */
+#cut b::before, #cut b::after { content: attr(data-t); position: absolute; inset: 0; color: #fff; }
+#cut b::before { clip-path: inset(8% 0 64% 0); animation: slice-a 560ms steps(1) both; }
+#cut b::after { clip-path: inset(56% 0 20% 0); mix-blend-mode: difference; animation: slice-b 560ms steps(1) both; }
+@keyframes cut-text { 0% { opacity: 0; } 9% { opacity: 1; transform: scale(1.3); } 18% { transform: translate(-8px, 3px) scale(1.05); }
+  30% { transform: translate(6px, -4px) skewX(-10deg); } 42% { transform: none; filter: invert(1); } 50% { filter: none; transform: scale(1.02); }
+  66% { transform: translate(-4px, 0) skewX(6deg); } 80% { transform: scale(.98); } 92% { opacity: 1; } 96% { opacity: 0; } }
+@keyframes slice-a { 0% { transform: translateX(-24px); } 22% { transform: translateX(30px); } 44% { transform: translateX(-12px); } 70% { transform: translateX(40px); } 88% { transform: translateX(-6px); } }
+@keyframes slice-b { 0% { transform: translateX(28px); } 26% { transform: translateX(-36px); } 52% { transform: translateX(14px); } 76% { transform: translateX(-22px); } }
+#cut .meter { position: relative; display: flex; align-items: center; gap: 5px; font-size: clamp(14px, 2.4vw, 22px); letter-spacing: 2px; color: #ddd; }
+#cut .meter i { font-style: normal; margin-right: 8px; }
+#cut .meter s { width: clamp(14px, 2.6vw, 26px); height: clamp(12px, 2vw, 20px); background: #fff; box-shadow: 0 0 10px rgba(255,255,255,.6); }
+#cut.on .meter s { animation: drain 1ms steps(1) both; }
+@keyframes drain { to { background: transparent; box-shadow: inset 0 0 0 1px #555; } }
+#cut.on .meter s:nth-of-type(10) { animation-delay: 90ms; }
+#cut.on .meter s:nth-of-type(9) { animation-delay: 124ms; }
+#cut.on .meter s:nth-of-type(8) { animation-delay: 158ms; }
+#cut.on .meter s:nth-of-type(7) { animation-delay: 192ms; }
+#cut.on .meter s:nth-of-type(6) { animation-delay: 226ms; }
+#cut.on .meter s:nth-of-type(5) { animation-delay: 260ms; }
+#cut.on .meter s:nth-of-type(4) { animation-delay: 294ms; }
+#cut.on .meter s:nth-of-type(3) { animation-delay: 328ms; }
+#cut.on .meter s:nth-of-type(2) { animation-delay: 362ms; }
+#cut.on .meter s:nth-of-type(1) { animation-delay: 396ms; }
+/* the edges of the screen go dark around her for a moment */
+#vign { position: fixed; inset: 0; z-index: 84; pointer-events: none; opacity: 0; transition: opacity 1100ms;
+  background: radial-gradient(ellipse at center, transparent 28%, rgba(0,0,0,.88) 100%); }
+body.dim #vign { opacity: 1; transition: opacity 120ms; }
+/* the card slams back in from close up when the cut ends */
+.hero-card.shame .card-in { animation: slam 900ms cubic-bezier(.2,.7,.2,1); }
+@keyframes slam { 0% { transform: scale(1.14); } 12% { transform: scale(.97); } 17% { transform: translate(11px, 7px) rotate(1.6deg) scale(.985); }
+  28% { transform: translate(-2px, -1px) rotate(-.3deg); } 46% { transform: translate(-11px, 7px) rotate(-1.6deg) scale(.985); }
+  60% { transform: translate(3px, -2px) rotate(.4deg); } 78% { transform: translate(-1px, 0); } 100% { transform: none; } }
 
 /* 4. main: holliday gets her own section. big card + four small ability boxes, all tilting */
 .main { padding: 96px 0 40px; }

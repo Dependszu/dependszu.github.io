@@ -30,84 +30,79 @@ function setTempo(bpm) {
 setTempo(BPM);
 
 /* ---------- sound effects ---------- */
-// Every sound is made live by the browser (Web Audio): no sound files, nothing copied from anyone.
-// They follow the music volume and the mute button, and the "sfx" button turns them off.
+// Harsh, digital, cyberpunk. Each sound is built sample by sample, then "crushed": every value is held for a few
+// samples (a lower, grittier sample rate) and snapped to a few volume steps (fewer bits). That's the broken-machine sound.
+// They follow the music volume and mute. The honor sound is dependszu's own recording (honor.mp3).
 const sfx = (() => {
-  let ac = null, out = null, verb = null, on = true;
-  const last = {};
-  try { on = localStorage.getItem('sfx') !== 'off'; } catch (e) {}
-  const now = () => ac.currentTime;
+  let ac = null, out = null, honorBuf = null;
+  const last = {}, TAU = Math.PI * 2;
+  const rnd = () => Math.random() * 2 - 1;
   function init() {                       // must run inside a click or key press (the drop screen)
     if (ac) return;
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}   // iphone: play even on silent, like the music
-    ac = new C(); out = ac.createGain(); out.connect(ac.destination);
-    // a small room echo, made from fading noise
-    verb = ac.createConvolver(); const len = ac.sampleRate * 2.4, ir = ac.createBuffer(2, len, ac.sampleRate);
-    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
-    verb.buffer = ir; const wet = ac.createGain(); wet.gain.value = 0.5; verb.connect(wet).connect(out);
+    ac = new C(); out = ac.createGain();
+    const comp = ac.createDynamicsCompressor();            // squashes the loud ones so they crunch instead of clipping
+    comp.threshold.value = -12; comp.ratio.value = 12; comp.attack.value = 0.001; comp.release.value = 0.09;
+    out.connect(comp).connect(ac.destination);
+    fetch('honor.mp3').then((r) => r.arrayBuffer())
+      .then((b) => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).then((b) => { honorBuf = b; }).catch(() => {});
     addEventListener('pointerdown', () => { if (ac.state === 'suspended') ac.resume(); }, { passive: true });
   }
   const ok = (name, gap) => {             // never the same sound twice within `gap` ms
-    if (!ac || !on || muted || volume === 0) return false;
+    if (!ac || muted || volume === 0) return false;
     const t = performance.now(); if (last[name] && t - last[name] < gap) return false; last[name] = t;
-    out.gain.value = Math.pow(volume / 100, 1.5) * 0.9; return true;
+    out.gain.value = Math.pow(volume / 100, 1.5); return true;
   };
-  function env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
-  function tone(type, f, t, a, peak, d, dest, f2) {
-    const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t);
-    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + a + d);
-    env(g, t, a, peak, d); o.connect(g).connect(dest || out); o.start(t); o.stop(t + a + d + 0.05); return g;
+  // fn(t, x, i) gives one sample (t = seconds, x = 0..1 through the sound). hold = keep each value this many samples. bits = volume steps.
+  function play(dur, fn, { bits = 8, hold = 1, gain = 1 } = {}) {
+    const sr = ac.sampleRate, n = Math.ceil(dur * sr), buf = ac.createBuffer(1, n, sr), d = buf.getChannelData(0), q = Math.pow(2, bits - 1);
+    let held = 0;
+    for (let i = 0; i < n; i++) {
+      const v = fn(i / sr, i / n, i);                        // always computed, so oscillators keep their phase
+      if (i % hold === 0) held = Math.round(Math.max(-1, Math.min(1, v)) * q) / q;
+      d[i] = held * gain * (i > n - 96 ? (n - i) / 96 : 1);   // a tiny fade at the very end
+    }
+    const src = ac.createBufferSource(); src.buffer = buf; src.connect(out); src.start(); return src;
   }
-  function noise(t, dur, peak, type, freq, q, dest) {
-    const b = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-    src.buffer = b; f.type = type; f.frequency.value = freq; f.Q.value = q || 1; env(g, t, 0.004, peak, dur);
-    src.connect(f).connect(g).connect(dest || out); src.start(t); return f;
-  }
-  const SCALE = [220, 261.6, 293.7, 329.6, 392, 440, 523.3, 587.3, 659.3, 784];   // a minor pentatonic
+  const osc = () => { let ph = 0; return (f) => { ph += TAU * f / ac.sampleRate; return ph; }; };   // phase that follows a moving pitch
+  const sq = (ph) => (Math.sin(ph) >= 0 ? 1 : -1);
+  const TICKS = [880, 932, 1245, 1319, 1661, 1760, 1976, 2093, 2489, 2637];   // clashing, on purpose
   return {
     init,
-    get on() { return on; },
-    set on(v) { on = v; try { localStorage.setItem('sfx', v ? 'on' : 'off'); } catch (e) {} },
-    // hovering a photo: a soft note (each photo has its own) with a tape click
-    tick(i) { if (!ok('tick', 45)) return; const t = now();
-      tone('triangle', SCALE[i % SCALE.length], t, 0.004, 0.09, 0.16); tone('sine', SCALE[i % SCALE.length] * 2, t, 0.002, 0.03, 0.08, verb);
-      noise(t, 0.025, 0.05, 'highpass', 4500); },
-    // landing on a card: a low thump, like a heavy button
-    thock(p = 1) { if (!ok('thock', 90)) return; const t = now();
-      tone('sine', 150 * p, t, 0.003, 0.35, 0.16, null, 60 * p); noise(t, 0.03, 0.08, 'lowpass', 1800); },
-    // buttons and links
-    blip(f = 1200) { if (!ok('blip', 40)) return; const t = now();
-      const g = tone('square', f, t, 0.002, 0.035, 0.04); noise(t, 0.015, 0.03, 'highpass', 6000); return g; },
-    // tv static: glitches and section changes
-    hiss(level = 1) { if (!ok('hiss', 220)) return; const t = now();
-      const f = noise(t, 0.22, 0.08 * level, 'bandpass', 2500, 0.8); f.frequency.exponentialRampToValueAtTime(600, t + 0.22); },
-    // holliday tap 1 and 2: a knock that rises
-    knock(n) { if (!ok('knock', 60)) return; const t = now();
-      tone('sine', 110 + n * 40, t, 0.002, 0.45, 0.14, null, 70 + n * 20); noise(t, 0.04, 0.12, 'bandpass', 900 + n * 300, 2); },
-    // tap 3: "honor lost". two blade swishes, each ending in a heavy hit as its line of the X lands,
-    // under a dark falling sting with a bell and a long echo (made here, inspired by the feeling, not copied)
-    honorLost() { if (!ok('honor', 300)) return; const t = now(), HITS = [0.14, 0.38];
-      HITS.forEach((h, i) => {
-        const sw = noise(t + h - 0.13, 0.13, 0.45, 'bandpass', 900, 1.6);             // the swish, rising
-        sw.frequency.setValueAtTime(700, t + h - 0.13); sw.frequency.exponentialRampToValueAtTime(5200, t + h);
-        tone('sine', 120 - i * 15, t + h, 0.002, 0.8 + i * 0.35, 0.55 + i * 0.3, out, 32);               // the hit: a deep body punch
-        tone('triangle', 70, t + h, 0.002, 0.35, 0.3, verb, 40);
-        noise(t + h, 0.09, 0.32 + i * 0.15, 'highpass', 2200);                                 // the crack on top
-        noise(t + h, 0.6, 0.12, 'lowpass', 300, 1, verb);                           // the room rumbling after
-      });
-      const lp = ac.createBiquadFilter();
-      lp.type = 'lowpass'; lp.frequency.setValueAtTime(1400, t); lp.frequency.exponentialRampToValueAtTime(320, t + 2.2); lp.connect(out); lp.connect(verb);
-      [[233.1, HITS[0], 0.3], [174.6, HITS[1], 1.8]].forEach(([f, d, len]) => {
-        tone('sawtooth', f, t + d, 0.012, 0.12, len, lp, f * 0.93); tone('square', f * 1.005, t + d, 0.012, 0.05, len, lp, f * 0.93);
-        tone('sine', f / 2, t + d, 0.01, 0.28, len, out, f / 2 * 0.9);
-      });
-      [2.76, 5.4, 8.93].forEach((k, i) => tone('sine', 174.6 * k, t + HITS[1], 0.002, 0.05 / (i + 1), 1.8 - i * 0.4, verb)); },
-    // tapping 3 more times takes it back: a rising, brighter pair
-    honorBack() { if (!ok('honor', 300)) return; const t = now();
-      [[349.2, 0, 0.3], [523.3, 0.18, 0.9]].forEach(([f, d, len]) => { tone('triangle', f, t + d, 0.01, 0.12, len, out); tone('sine', f * 2, t + d, 0.005, 0.04, len, verb); }); },
+    // hovering a photo: a 3-step data chirp, each photo its own pitch
+    tick(i) { if (!ok('tick', 45)) return; const f0 = TICKS[i % TICKS.length], o = osc();
+      play(0.07, (t, x) => { const step = [1, 1.5, 0.5][Math.floor(t / 0.018) % 3]; return (t < 0.002 ? rnd() : sq(o(f0 * step))) * Math.exp(-t * 38); },
+        { bits: 4, hold: 3, gain: 0.2 }); },
+    // landing on a card: a driven sub thump with a metallic zap on top
+    thock(p = 1) { if (!ok('thock', 90)) return; const o = osc();
+      play(0.2, (t) => Math.tanh(Math.sin(o(48 + 190 * p * Math.exp(-t * 34))) * 4) * Math.exp(-t * 17)
+        + Math.sin(TAU * 1370 * p * t) * Math.sin(TAU * 2290 * t) * Math.exp(-t * 55) * 0.55, { bits: 6, hold: 2, gain: 0.42 }); },
+    // buttons and links: a tiny harsh chirp up
+    blip(f = 1200) { if (!ok('blip', 40)) return; const o = osc();
+      play(0.035, (t, x) => sq(o(f * (1 + x))) * (1 - x), { bits: 3, hold: 4, gain: 0.1 }); },
+    // glitches and section changes: data corruption. noise in stuttered chunks, each at a different broken sample rate
+    hiss(level = 1) { if (!ok('hiss', 220)) return; const H = [2, 9, 26, 4, 44, 6, 17, 3], G = [1, 0, 1, 1, 0, 1, 1, 0]; let v = 0;
+      play(0.16, (t, x, i) => { const c = Math.floor(t / 0.02) % 8; if (i % H[c] === 0) v = rnd(); return v * G[c] * (1 - x); },
+        { bits: 4, gain: 0.16 * level }); },
+    // holliday taps 1 and 2: a distorted kick and a stutter, harder each time
+    knock(n) { if (!ok('knock', 60)) return; const o = osc();
+      play(0.24, (t) => Math.tanh(Math.sin(o(45 + 20 * n + 260 * Math.exp(-t * 30))) * (3 + n * 2)) * Math.exp(-t * 13)
+        + (t > 0.05 && Math.floor(t / 0.012) % 2 ? rnd() * 0.5 * Math.exp(-(t - 0.05) * 22) : 0), { bits: 5, hold: 2, gain: 0.5 }); },
+    // each line of the X landing: noise falling apart into lower and lower sample rates, over a sub drop and a metal ring
+    slash(k = 0) { if (!ok('slash' + k, 100)) return; const o = osc(); let v = 0;
+      play(0.38, (t, x, i) => { if (i % (1 + Math.floor(x * 46)) === 0) v = rnd();
+        return v * Math.exp(-t * 11) * 0.7 + Math.tanh(Math.sin(o(36 + 130 * Math.exp(-t * 20))) * 5) * Math.exp(-t * 8)
+          + Math.sin(TAU * 3020 * t) * Math.sin(TAU * 4270 * t) * Math.exp(-t * 30) * 0.4; },
+        { bits: 5, gain: 0.48 + k * 0.14 }); },
+    // tap 3: dependszu's own honor sound. the first 0.42 s of the file is silence, so it starts after that, turned up.
+    honorLost() { if (!ok('honor', 300)) return;
+      if (!honorBuf) { this.slash(1); return; }
+      const src = ac.createBufferSource(), g = ac.createGain(); g.gain.value = 3.4;
+      src.buffer = honorBuf; src.connect(g).connect(out); src.start(0, 0.42); },
+    // 3 more taps: a rising crushed "system restore" arpeggio
+    honorBack() { if (!ok('honor', 300)) return; const o = osc(), N = [220, 330, 440, 660, 880, 1320, 1760];
+      play(0.42, (t, x) => sq(o(N[Math.min(6, Math.floor(t / 0.045))])) * (1 - x * x), { bits: 4, hold: 2, gain: 0.2 }); },
   };
 })();
 
@@ -292,10 +287,6 @@ addEventListener('pointerover', (e) => {
   if (el && !el.contains(e.relatedTarget)) sfx.blip(el.matches('a') ? 1600 : 1100);
 });
 addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.d-btn, .osd-btn, .rail a')) sfx.blip(800); });
-const btnSfx = $('#d-sfx');
-function renderSfx() { btnSfx.textContent = sfx.on ? 'sfx' : 'sfx ×'; btnSfx.setAttribute('aria-pressed', String(!sfx.on)); btnSfx.setAttribute('aria-label', sfx.on ? 'sound effects on: turn off' : 'sound effects off: turn on'); }
-btnSfx.addEventListener('click', () => { sfx.on = !sfx.on; renderSfx(); });
-renderSfx();
 
 /* ---------- the beat ---------- */
 const beatHandlers = [];
@@ -603,32 +594,69 @@ if (!reduce) {
   hcard.querySelector('.t-sweep').addEventListener('animationend', () => hcard.classList.remove('reveal'));
 }
 
-// tap (or click) holliday 3 times: honor lost. a dark sting, the card shakes, a red X is drawn over her. 3 more taps undo it.
-let taps = 0, tapTimer = 0, lastHold = 0;
-const honorNote = $('#honor-note'), impactEl = $('#impact');
+// tap (or click) holliday 3 times: honor lost.
+// 1) hard cut: the screen goes white, then black with a huge glitching "honor lost" and the honor bar draining (her sound hits here)
+// 2) cut back: her picture tears into glitch slices, a grey X is slashed over her in two hits, the screen shakes, the edges go dark
+// 3 more taps undo it.
+let taps = 0, tapTimer = 0, lastHold = 0, honorBusy = 0;
+const honorNote = $('#honor-note'), impactEl = $('#impact'), cutEl = $('#cut'), hlArt = $('.hl-art'), hlX = $('.honor-x');
+const restart = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 // tv static that sits over her once she's lost her honor (drawn once, jiggled by css)
 (() => { const c = document.createElement('canvas'); c.className = 'hl-noise'; c.width = 90; c.height = 120; c.setAttribute('aria-hidden', 'true');
   const g = c.getContext('2d'), im = g.createImageData(90, 120);
   for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() < 0.5 ? 0 : Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
-  g.putImageData(im, 0, 0); $('.hl-art').appendChild(c); })();
-const restart = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+  g.putImageData(im, 0, 0); hlArt.insertBefore(c, hlX); })();
+// glitch slices: copies strips of her picture, shoved sideways, some flipped to negative
+const artC = $('#holliday-art'), glC = document.createElement('canvas'), glX = glC.getContext('2d');
+glC.className = 'hl-glitch'; glC.width = artC.width; glC.height = artC.height; glC.setAttribute('aria-hidden', 'true'); hlArt.insertBefore(glC, hlX);
+function tearArt(ms) {
+  const end = performance.now() + ms, W = glC.width, H = glC.height; let lastF = 0;
+  (function f(t) {
+    if (t > end) { glX.clearRect(0, 0, W, H); return; }
+    if (t - lastF > 48) {
+      lastF = t; glX.clearRect(0, 0, W, H);
+      for (let k = 4 + (Math.random() * 7 | 0); k--;) {
+        const y = Math.random() * H | 0, h = 3 + (Math.random() * 46 | 0), dx = (Math.random() * 2 - 1) * W * 0.2;
+        glX.drawImage(artC, 0, y, W, h, dx, y, W, h);
+        if (Math.random() < 0.35) { glX.globalCompositeOperation = 'difference'; glX.fillStyle = '#fff'; glX.fillRect(0, y, W, h); glX.globalCompositeOperation = 'source-over'; }
+      }
+      if (Math.random() < 0.6) { glX.fillStyle = '#fff'; glX.fillRect(0, Math.random() * H | 0, W, 2); }
+    }
+    requestAnimationFrame(f);
+  })(performance.now());
+}
 hcard.addEventListener('click', () => {
-  if (performance.now() - lastHold < 400) return;   // letting go of a phone "hold" isn't a tap
+  const t0 = performance.now();
+  if (t0 - lastHold < 400 || t0 < honorBusy) return;   // letting go of a phone "hold" isn't a tap; and let the moment finish
   clearTimeout(tapTimer); tapTimer = setTimeout(() => { taps = 0; }, 1200);   // the 3 taps must come within ~1 s of each other
   taps++;
-  hcard.classList.remove('tap'); void hcard.offsetWidth; hcard.classList.add('tap');
+  restart(hcard, 'tap');
+  if (!reduce && taps < 3) tearArt(90);
   if (taps < 3) { sfx.knock(taps); return; }
   taps = 0;
   const lost = !hcard.classList.contains('dishonor');
-  hcard.classList.toggle('dishonor', lost);
-  hcard.classList.remove('shame'); void hcard.offsetWidth; if (lost) hcard.classList.add('shame');
-  honorNote.textContent = lost ? '▼ honor lost' : '▲ honor restored';
-  honorNote.classList.remove('show'); void honorNote.offsetWidth; honorNote.classList.add('show');
-  if (lost) {
-    sfx.honorLost();
-    if (!reduce) { restart(impactEl, 'on'); restart(document.body, 'quake'); setTimeout(() => document.body.classList.remove('quake'), 800); }
-    if (navigator.vibrate) navigator.vibrate([0, 140, 40, 60, 140, 90]);   // buzzes on the two hits
-  } else sfx.honorBack();
+  if (!lost) {
+    honorBusy = t0 + 500;
+    hcard.classList.remove('dishonor', 'shame'); sfx.honorBack(); if (!reduce) tearArt(260);
+    honorNote.textContent = '▲ honor restored'; restart(honorNote, 'show');
+    return;
+  }
+  honorBusy = t0 + 1700;
+  sfx.honorLost();
+  if (navigator.vibrate) navigator.vibrate([140, 560, 70, 170, 110]);   // the cut, then the two slashes
+  const CUT = reduce ? 0 : 560;
+  if (!reduce) { restart(cutEl, 'on'); setTimeout(() => cutEl.classList.remove('on'), CUT); }
+  setTimeout(() => {
+    hcard.classList.add('dishonor'); restart(hcard, 'shame');
+    honorNote.textContent = '▼ honor lost'; restart(honorNote, 'show');
+    setTimeout(() => sfx.slash(0), 140); setTimeout(() => sfx.slash(1), 380);   // the moments each line of the X lands
+    if (!reduce) {
+      tearArt(800); restart(impactEl, 'on');
+      restart(document.body, 'quake'); document.body.classList.add('dim');
+      setTimeout(() => document.body.classList.remove('quake'), 800);
+      setTimeout(() => document.body.classList.remove('dim'), 1500);
+    }
+  }, CUT);
 });
 
 /* ---------- deadlock-style depth tilt ---------- */
