@@ -13,8 +13,10 @@ const SONGS = [
   { id: 'IffPAJC9G9Q', title: 'mercenary', artist: 'crystal castles', bpm: 127 },
   { id: '35zyk6xCmAw', title: 'back homë', artist: 'yeat', bpm: 114 },   // aftërlyfe, 2023. bpm from hooktheory
 ];
+// shuffled on every visit (Fisher-Yates: each order is equally likely). skip and back follow this order.
+for (let i = SONGS.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [SONGS[i], SONGS[j]] = [SONGS[j], SONGS[i]]; }
 let song = 0;
-let BPM = 140;
+let BPM = SONGS[0].bpm || 140;
 let BEAT = 60000 / BPM;        // ~429 ms
 let STEP = BEAT / 4;           // 1/16 note
 const DISCORD_ID = '331643852383453184';
@@ -28,6 +30,8 @@ function setTempo(bpm) {
   $('#site-bpm').textContent = BPM;
 }
 setTempo(BPM);
+document.getElementById('d-cue').textContent = SONGS[0].title;          // the deck shows the first song of this visit's order
+document.getElementById('d-artist').textContent = '— ' + SONGS[0].artist;
 
 /* ---------- sound effects ---------- */
 // Harsh, digital, cyberpunk. Each sound is built sample by sample, then "crushed": every value is held for a few
@@ -310,7 +314,6 @@ addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.d-
 const verity = $('#verity'), vImg = verity.querySelector('img'), vBox = $('#v-box'), vText = $('#v-text'),
   vAct = $('#v-act'), vLoad = $('#v-load'), vUrl = $('#v-url'), vBar = $('#v-bar'), scareEl = $('#scare'), scareText = $('#scare-text');
 let vAngry = false, vBusy = false, vPokes = 0, vTyping = 0, vHide = 0;
-try { vAngry = sessionStorage.getItem('verity') === 'angry'; } catch (e) {}   // he stays mad for the rest of your visit
 const LINES = ['leave me alone.', "don't make me do it again.", 'i said leave me alone.', "you clicked yes. that's on you.", 'stop touching me.',
   'i can see your cursor, you know.', 'go look at the collage or something.', 'why are you still here.', "i'm not a toy.", 'one more time. i dare you.',
   "i'm not mad. i'm just going to remember this.", 'you think this is funny?'];
@@ -318,8 +321,7 @@ const WARN = ["don't make me do it again.", 'last warning.', 'you asked for it.'
 const FAKE = ['https://www.████████.com', 'https://free-robux.████.net', 'https://totally-safe.link', 'https://your-ip-is.████', 'https://dependszu.github.io/?', 'https://▓▓▓▓▓▓▓▓.▓▓▓'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 function setFace(angry) { vAngry = angry; verity.classList.toggle('angry', angry); vImg.src = angry ? 'img/verity-angry.png?v=2' : 'img/verity.png?v=2';
-  verity.setAttribute('aria-label', angry ? 'verity. he looks angry' : 'verity, a smiling ball. click him');
-  try { sessionStorage.setItem('verity', angry ? 'angry' : 'calm'); } catch (e) {} }
+  verity.setAttribute('aria-label', angry ? 'verity. he looks angry' : 'verity, a smiling ball. click him'); }
 async function say(text, mad = false) {
   const my = ++vTyping; clearTimeout(vHide);
   vBox.hidden = false; vBox.classList.toggle('mad', mad); if (mad) { vBox.classList.remove('mad'); void vBox.offsetWidth; vBox.classList.add('mad'); }
@@ -384,7 +386,6 @@ $('#v-yes').addEventListener('click', async () => {
   jumpscare(false);
 });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !vBusy) vBox.hidden = true; });
-if (vAngry) setFace(true);
 
 /* ---------- the beat ---------- */
 const beatHandlers = [];
