@@ -191,13 +191,38 @@ function stretch(L, gamma) {   // darkest 2% -> black, brightest 1% -> white
 
 /* ---------- 1. the collage ---------- */
 // Laid out like a moodboard: photos of different sizes packed edge to edge, a few lying on top of the others.
-// Positions are in a 100 x 100 square. [file, x, y, width, height, focus x, focus y, trim, on top?, brightness]
-const TILES = [
-  [4, 0, 0, 24, 36, .5, .3, 0, 0, 1],   [8, 54, 0, 46, 40, .5, .35, 0, 0, 1],
-  [0, 0, 36, 24, 28, .3, .35, 0, 0, .8], [6, 24, 40, 34, 24, .5, .4, 0, 0, 1],
-  [1, 0, 64, 30, 36, .45, .35, 0, 0, 1], [5, 58, 72, 22, 28, .5, .4, 0, 0, 1], [3, 80, 72, 20, 28, .74, .36, 0, 0, 1],
-  [2, 24, 0, 30, 40, .45, .4, 0, 1, 1.05], [9, 30, 64, 28, 36, .5, .45, .08, 1, 1], [7, 58, 40, 42, 32, .5, .27, 0, 1, 1.05],
+// Every visit shuffles which photo goes in which spot, and sometimes mirrors the whole layout.
+// Spots, in a 100 x 100 square: [x, y, width, height, on top?]. The "on top" ones come last so they're drawn over the rest.
+const SLOTS = [
+  [0, 0, 24, 36, 0], [54, 0, 46, 40, 0], [0, 36, 24, 28, 0], [24, 40, 34, 24, 0],
+  [0, 64, 30, 36, 0], [58, 72, 22, 28, 0], [80, 72, 20, 28, 0],
+  [24, 0, 30, 40, 1], [30, 64, 28, 36, 1], [58, 40, 42, 32, 1],
 ];
+// How each photo is cropped, whatever spot it gets: [focus x, focus y, trim, brightness, tall spots only?]
+const LOOK = {
+  0: [.3, .35, 0, .8, 0], 1: [.45, .35, 0, 1, 0], 2: [.45, .4, 0, 1.05, 0], 3: [.74, .36, 0, 1, 1],   // 3: a tall crop hides the sword
+  4: [.5, .3, 0, 1, 0], 5: [.5, .4, 0, 1, 0], 6: [.5, .4, 0, 1, 0], 7: [.5, .27, 0, 1.05, 0],
+  8: [.5, .35, 0, 1, 0], 9: [.5, .45, .08, 1, 0],
+};
+function shuffleTiles() {
+  const files = Object.keys(LOOK).map(Number);
+  for (let i = files.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [files[i], files[j]] = [files[j], files[i]]; }
+  // a "tall spots only" photo that landed in a wide spot swaps with a photo in a random tall spot
+  const tall = (n) => SLOTS[n][2] / SLOTS[n][3] <= 0.9;
+  files.forEach((f, n) => {
+    if (!LOOK[f][4] || tall(n)) return;
+    const options = SLOTS.map((_, m) => m).filter((m) => tall(m) && !LOOK[files[m]][4]);
+    const m = options[Math.floor(Math.random() * options.length)];
+    [files[n], files[m]] = [files[m], files[n]];
+  });
+  const flipX = Math.random() < 0.5, flipY = Math.random() < 0.5;
+  return SLOTS.map(([x, y, w, h, top], n) => {
+    const f = files[n], [fx, fy, trim, gain] = LOOK[f];
+    return [f, flipX ? 100 - x - w : x, flipY ? 100 - y - h : y, w, h, fx, fy, trim, top, gain];
+  });
+}
+// [file, x, y, width, height, focus x, focus y, trim, on top?, brightness]
+const TILES = shuffleTiles();
 const col = $('#collage'), cx = col.getContext('2d', { willReadFrequently: true }), wrap = $('#collage-wrap');
 const pics = {};
 let S = 0, rects = [], base = null, hitFrame = null, work = null;
