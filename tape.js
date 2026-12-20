@@ -1285,17 +1285,27 @@ const STICKER_URL = 'https://clemenstime.github.io/';
 (() => {
   const url = (() => { try { const x = new URL(STICKER_URL); return x.protocol === 'https:' ? x.href : null; } catch (e) { return null; } })();
   let going = false;
+  const tag = $('#stk-tag');
+  function showTag(b) {                       // "simurgh / clemen's oc" just under the sticker (above it if there's no room below)
+    const r = b.getBoundingClientRect(), below = r.bottom + 60 < innerHeight;
+    tag.style.left = (r.left + r.width / 2) + 'px'; tag.style.top = (below ? r.bottom + 12 : r.top - 58) + 'px';
+    restart(tag, 'on');
+  }
+  function hideTag() { if (!going) tag.classList.remove('on'); }
+  addEventListener('scroll', () => { if (!going) tag.classList.remove('on'); }, { passive: true });
   document.querySelectorAll('.ti-stk').forEach((b) => {
     b.addEventListener('pointerdown', (e) => e.stopPropagation());          // don't tilt or recolor the card underneath
-    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') sfx.blip(400); });
+    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { sfx.blip(400); showTag(b); } });
+    b.addEventListener('pointerleave', hideTag);
+    b.addEventListener('focus', () => showTag(b)); b.addEventListener('blur', hideTag);
     b.addEventListener('click', (e) => {
       e.stopPropagation(); egg('sticker');
       if (!url) { sfx.blip(300); restart(b, 'nope'); return; }                // no link yet: a little wiggle, nowhere to go
       if (going) return; going = true;
-      sfx.peel(); if (navigator.vibrate) navigator.vibrate(30);
+      showTag(b); sfx.peel(); if (navigator.vibrate) navigator.vibrate(30);
       if (!reduce) { const st = $('#static'); st.classList.add('burst'); }
-      setTimeout(() => { location.href = url; }, reduce ? 0 : 380);
+      setTimeout(() => { location.href = url; }, reduce ? 300 : 750);
     });
   });
-  addEventListener('pageshow', () => { going = false; $('#static').classList.remove('burst'); });   // coming back with the back button
+  addEventListener('pageshow', () => { going = false; tag.classList.remove('on'); $('#static').classList.remove('burst'); });   // coming back with the back button
 })();

@@ -655,3 +655,10 @@ body.late .verity img { transition: transform 300ms; }
   50% { box-shadow: 0 0 0 3px #fff, 0 0 24px 6px rgba(255,255,255,1), 0 0 70px 16px rgba(255,255,255,.5); } }
 .ti-stk.nope { animation: nope 360ms steps(6); }
 @keyframes nope { 0%, 100% { transform: translate(-50%, -50%); } 25% { transform: translate(-58%, -50%) rotate(-8deg); } 75% { transform: translate(-42%, -50%) rotate(8deg); } }
+/* the label under the sticker: whose oc it is */
+.stk-tag { position: fixed; z-index: 9050; left: 0; top: 0; margin: 0; pointer-events: none; text-align: center; white-space: nowrap; opacity: 0;
+  transform: translate(-50%, 6px); transition: opacity 200ms, transform 200ms; }
+.stk-tag.on { opacity: 1; transform: translate(-50%, 0); }
+.stk-tag b { display: block; font-weight: normal; font-size: 20px; letter-spacing: 4px; text-shadow: 0 0 6px #fff, 0 0 18px rgba(255,255,255,.8); }
+.stk-tag span { display: block; margin-top: 2px; font-size: 12px; letter-spacing: 2px; color: var(--dim); }
+.stk-tag.on b { animation: monitor 1.2s steps(1) 1; }
