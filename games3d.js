@@ -17,6 +17,7 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NAMES = ['pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
 // the same timeline as tape.js (ms after the merge starts)
 const CROUCH = 160, ARRIVE = 900, FUSE = 2050, DARK = 2300, FORM = 2600, FORMED = 3050, HANG = 3450, IMPACT = 3650, LINES = 4350, POP = 95;
+const BOXES = IMPACT + 950;   // the white outlines rise once the thrown floor has landed (tape.js plays their sound then)
 const KING_SCALE = 2.0, GLOW = 0x3ff0c2, MINT = 0xb4ffe9;   // GLOW: solomon's teal-green
 const H0 = 2.3, R0 = 1.8;
 // the shockwave rings: when each starts (ms after the crash), how high it lifts the floor (squares), how far it runs (squares)
@@ -497,7 +498,7 @@ function start() {
       }
       // ---- the white squares: they pop up out of the floor around her, then settle into the board as glowing outlines ----
       slabs.forEach((sb, i) => {
-        const u = reduce ? 1 : (t - IMPACT - 350 - (Math.abs(sb.x) + Math.abs(sb.z)) * 60) / 500;
+        const u = reduce ? 1 : (t - BOXES - (Math.abs(sb.x) + Math.abs(sb.z) - 1) * 60) / 500;
         sb.m.visible = u > 0; if (!sb.m.visible) return;
         const e = ease(Math.min(1, u)), pop = bump(Math.min(1, u));
         sb.m.position.set(cpos.x + sb.x * T, sb.tile.y + T * 0.02 + pop * T * 0.4, cpos.z + sb.z * T);

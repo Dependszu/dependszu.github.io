@@ -40,7 +40,8 @@ document.getElementById('d-artist').textContent = '— ' + SONGS[0].artist;
 // how loud the sound effects are overall (1 = full). the music has its own slider.
 const SFX_LEVEL = 0.45;
 const sfx = (() => {
-  let ac = null, out = null, clear = null, honorBuf = null;   // clear: skips the muffling filter (the ult's bright crackle and chime)
+  let ac = null, out = null, clear = null, honorBuf = null;
+  const files = {};   // solomon's own ult sounds (placeholders, ok'd by jordan): loaded once, played by name   // clear: skips the muffling filter (the ult's bright crackle and chime)
   const last = {}, TAU = Math.PI * 2;
   const rnd = () => Math.random() * 2 - 1;
   function init() {                       // must run inside a click or key press (the start screen)
@@ -56,6 +57,8 @@ const sfx = (() => {
     room.buffer = ir; const wet = ac.createGain(); wet.gain.value = 0.55;
     clear = ac.createGain(); clear.connect(comp); clear.connect(room);
     out.connect(dull); dull.connect(comp); dull.connect(room); room.connect(wet).connect(comp); const level = ac.createGain(); level.gain.value = SFX_LEVEL; comp.connect(level).connect(ac.destination);
+    for (const n of ['ult-boxes', 'ult-cast', 'ult-impact']) fetch(`sounds/${n}.mp3`).then((r) => r.arrayBuffer())
+      .then((b) => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).then((b) => { files[n] = b; }).catch(() => {});
     fetch('honor.mp3').then((r) => r.arrayBuffer())
       .then((b) => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).then((b) => { honorBuf = b; }).catch(() => {});
     addEventListener('pointerdown', () => { if (ac.state === 'suspended') ac.resume(); }, { passive: true });
@@ -144,9 +147,15 @@ const sfx = (() => {
         if (i % (6 + Math.floor(t * 40)) === 0) h = rnd();
         return Math.tanh(thud(o, t, 140, 34, 10, 1.6) * 2.5) * 0.9 + n(rnd()) * 3 * Math.exp(-t * 1.4) * (0.7 + 0.3 * Math.sin(TAU * 9 * t))
           + c(h) * Math.exp(-t * 7) * 1.1 + Math.sin(sb(42)) * Math.exp(-t * 1.8) * 0.5 * Math.min(1, t * 30);
-      }, 0.75, true); },
+      }, 0.5, true); },
     ultPop(k = 0) { if (!ok('ultPop', 40)) return; const o = osc(), c = lp(0.5); let h = 0;   // a square going off along a line: a punchy thump with a little crackle
       play(0.35, (t, x, i) => { if (i % 9 === 0) h = rnd(); return Math.tanh(thud(o, t, 120 - k * 6, 45, 30, 11) * 2) * 0.8 + c(h) * Math.exp(-t * 25) * 0.6; }, 0.5, true); },
+    // play one of the loaded sound files (quieter: they're mixed loud). if it isn't loaded, `fallback` plays instead.
+    // `at`: start that many seconds from now, on the audio clock (exact). `cut`: stop it that many seconds after it starts, with a tiny fade
+    file(n, level = 0.55, fallback, at = 0, cut = 0) { if (!ok('file-' + n, 300)) return; const b = files[n];
+      if (!b) { if (fallback) setTimeout(fallback, at * 1000); return; }
+      const src = ac.createBufferSource(), g = ac.createGain(), t0 = ac.currentTime + at; g.gain.value = level; src.buffer = b; src.connect(g).connect(clear); src.start(t0);
+      if (cut) { g.gain.setValueAtTime(level, t0 + cut - 0.025); g.gain.linearRampToValueAtTime(0, t0 + cut + 0.005); src.stop(t0 + cut + 0.02); } },
     // a secret found: two low, eerie notes, like a music box in the dark
     found() { if (!ok('found', 300)) return; const a = osc(), b = osc();
       play(1.2, (t) => Math.sin(a(392)) * Math.exp(-t * 6) * 0.6 + (t > 0.18 ? Math.sin(b(370)) * Math.exp(-(t - 0.18) * 4) * 0.6 : 0), 0.22); },
@@ -1435,7 +1444,7 @@ const KING_URL = '';
     }, i * 180);
   }
   // the timeline (ms after the 4th piece). games3d.js draws the same moments.
-  const ARRIVE = 900, FUSE = 2050, FORM = 2600, IMPACT = 3650, LINES = 4350, POP = 95, MATE = LINES + 3 * POP + 250;
+  const ARRIVE = 900, FUSE = 2050, FORM = 2600, IMPACT = 3650, LINES = 4350, POP = 95, MATE = LINES + 3 * POP + 250, BOXES = IMPACT + 950;
   const later = (ms, fn) => setTimeout(fn, reduce ? 0 : ms);
   function merge() {
     busy = true;
@@ -1446,14 +1455,18 @@ const KING_URL = '';
     later(ARRIVE - 200, () => sfx.ultSwirl());                                               // they spiral in, pulling the ghost smoke
     later(FUSE, () => { restart(flash, 'on'); sfx.ultMelt(); });              // they melt into one ghost light
     later(FUSE + 250, () => setSay(''));                                                     // the lights dim
-    later(FORM, () => sfx.ultCrystal());                                                          // the crystal queen grows inside it
+    later(FORM, () => sfx.ultCrystal());                                                     // the crystal queen grows inside it
+    later(IMPACT - 1000, () => {   // she's about to come down: solomon's cast sound, cut off the instant she hits the ground, where his impact sound takes over
+      sfx.file('ult-cast', 0.35, null, 0, 1.0); sfx.file('ult-impact', 0.42, () => sfx.ultCrash(), 1.0);
+    });
     later(IMPACT, () => {                                                                    // she crashes down
-      restart(flash, 'on'); sfx.ultCrash();
+      restart(flash, 'on');                                                                  // she hits the ground (her impact sound is scheduled with the cast, above)
       if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate([80, 40, 160]);
       const st = $('#static'); st.classList.add('burst'); setTimeout(() => st.classList.remove('burst'), 380);
       restart(document.body, 'quake'); setTimeout(() => document.body.classList.remove('quake'), 800);
       board.classList.add('crowned');
     });
+    later(BOXES + 80, () => sfx.file('ult-boxes', 0.4));                                       // the white outlines come up around her (just as they start to show)
     for (const [ms, v] of [[200, 0.55], [420, 0.4], [680, 0.28]]) later(IMPACT + ms, () => sfx.thock(v));   // the shockwave's rings, one after another
     for (let k = 0; k < 4; k++) later(LINES + k * POP, () => sfx.ultPop(k));                // squares heave up along the lines
     later(MATE, () => { setSay('checkmate.', true); spark(9); });
