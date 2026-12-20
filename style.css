@@ -798,3 +798,6 @@ body.late .verity img { transition: transform 300ms; }
 .piece.has3d:not(.on):hover, .piece.has3d:not(.on):focus-visible { filter: brightness(.95); }
 .king.has3d { width: 32%; }
 .board-say { z-index: 7; }
+
+/* the play button is just an icon now: a square-ish box */
+#autoplay { min-width: 34px; text-align: center; letter-spacing: 0; }

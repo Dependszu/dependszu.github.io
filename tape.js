@@ -289,6 +289,9 @@ const autoBtn = $('#autoplay');
 let auto = false, autoY = 0, lastT = 0, speedX = 1;
 const speedsEl = $('#speeds');
 const maxY = () => document.documentElement.scrollHeight - innerHeight;
+// the button is just an icon: play, pause, or rewind at the end of the tape
+const BTN = { play: ['►', 'play: scroll through the page by itself'], pause: ['▮▮', 'pause the scrolling'], rewind: ['↺', 'rewind to the top and play'] };
+function setBtn(k) { if (autoBtn.dataset.s === k) return; autoBtn.dataset.s = k; autoBtn.textContent = BTN[k][0]; autoBtn.setAttribute('aria-label', BTN[k][1]); }
 function setAuto(on) {
   auto = on;
   if (on) {
@@ -296,14 +299,14 @@ function setAuto(on) {
     autoY = scrollY; lastT = performance.now(); requestAnimationFrame(autoStep);
   }
   const atEnd = scrollY >= maxY() - 2;
-  autoBtn.textContent = on ? '▮▮ pause' : (atEnd ? '↺ rewind' : '► play');
+  setBtn(on ? 'pause' : (atEnd ? 'rewind' : 'play'));
   autoBtn.setAttribute('aria-pressed', String(on));
   speedsEl.hidden = !on;   // 1x 2x 3x 4x only while it's scrolling
   autoBtn.setAttribute('aria-label', on ? 'pause: stop scrolling' : 'play: scroll through the page by itself');
 }
 function autoStep(t) {
   if (!auto) return;
-  const speed = Math.min(90, Math.max(38, maxY() / 150));   // the whole page in about 2.5 minutes
+  const speed = Math.min(180, Math.max(76, maxY() / 75));   // the whole page in about 75 seconds
   autoY += speed * speedX * Math.min(0.1, (t - lastT) / 1000); lastT = t;
   scrollTo({ top: autoY, behavior: 'instant' });
   if (autoY >= maxY()) { setAuto(false); return; }
@@ -1022,7 +1025,7 @@ function onScroll() {
     const now = performance.now();
     if (booted && !reduce && now - lastStatic > BEAT) { lastStatic = now; staticEl.classList.add('on'); setTimeout(() => staticEl.classList.remove('on'), STEP * 2); sfx.hiss(0.5); }
   }
-  if (!auto && booted) { const atEnd = scrollY >= M - 2; const want = atEnd ? '↺ rewind' : '► play'; if (autoBtn.textContent !== want) autoBtn.textContent = want; }
+  if (!auto && booted) { setBtn(scrollY >= M - 2 ? 'rewind' : 'play'); }
 }
 addEventListener('scroll', onScroll, { passive: true });
 // re-measure whenever the page changes size (screen turned, pictures or fonts loaded)
