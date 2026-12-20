@@ -466,6 +466,7 @@ function start() {
       orbLight.position.copy(oc);
       orbLight.intensity = reduce ? 0 : t > FUSE && t < IMPACT ? 40 * T * T * (1 - 0.3 * fade(t, FORM, HANG)) : t >= IMPACT ? Math.max(0, 1 - (t - IMPACT) / 900) * 200 * T * T : charge * 15 * T * T;
       if (t >= IMPACT) orbLight.position.copy(cpos).setY(T * 1.5);
+      if (done || reduce) orbLight.intensity = Math.max(orbLight.intensity, (overKing ? 45 : 32) * T * T * (1 + Math.sin(s * 3) * 0.15));   // she lights the board green around her
 
       // ---- green ghost smoke spiraling into the middle ----
       const vp = vortex.geometry.attributes.position, vk = reduce ? 0 : fade(t, ARRIVE - 300, ARRIVE + 200) * (1 - fade(t, FORMED, HANG));
@@ -487,12 +488,12 @@ function start() {
         const lift = t >= IMPACT ? Math.max(...MID.map(([f, r]) => tiles[r - 1][f].y)) : 0; kp.y += lift;
         king.visible = true; king.position.copy(kp); king.rotation.set(0, kr, 0);
         const S = KING_SCALE * ks; king.scale.set(S / Math.sqrt(sq), S * sq, S / Math.sqrt(sq));
-        if (done || reduce) kg = (overKing ? 0.7 : 0.4) + Math.sin(s * 3) * 0.12;   // after the ult: she stays and glows bright
+        if (done || reduce) kg = (overKing ? 1.5 : 1.15) + Math.sin(s * 3) * 0.2;   // after the ult: she stays and glows bright
         king.userData.mat.emissiveIntensity = kg; king.userData.mat.opacity = ko;
         kingGlow.position.set(kp.x, T * 0.05 + lift, kp.z);
-        kingGlow.material.opacity = t >= IMPACT || reduce ? (done ? 0.35 : 0.9) : t >= HANG ? 0.5 * fade(t, HANG, IMPACT) : 0;
+        kingGlow.material.opacity = t >= IMPACT || reduce ? (done ? 0.75 + Math.sin(s * 3) * 0.1 : 0.9) : t >= HANG ? 0.5 * fade(t, HANG, IMPACT) : 0;
         kingAura.position.set(kp.x, kp.y + T * KING_SCALE * 0.55, kp.z); kingAura.scale.set(T * 3.6, T * 5, 1); kingAura.material.rotation = s * 0.4;
-        kingAura.material.opacity = done || reduce ? (overKing ? 0.28 : 0.16) + Math.sin(s * 3) * 0.05 : t >= IMPACT ? 0.6 : t >= FORM ? 0.4 * (1 - fade(t, FORMED, HANG)) : 0;
+        kingAura.material.opacity = done || reduce ? (overKing ? 0.5 : 0.36) + Math.sin(s * 3) * 0.08 : t >= IMPACT ? 0.6 : t >= FORM ? 0.4 * (1 - fade(t, FORMED, HANG)) : 0;
       }
       // ---- the white squares: they pop up out of the floor around her, then settle into the board as glowing outlines ----
       slabs.forEach((sb, i) => {
