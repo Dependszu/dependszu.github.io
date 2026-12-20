@@ -982,12 +982,45 @@ const EGG_N = Object.keys(EGGS).length + Object.keys(VAULT).length;
 let found = {};
 try { found = JSON.parse(localStorage.getItem('eggs') || '{}') || {}; } catch (e) {}
 const secretsEl = $('#secrets'), toastEl = $('#toast'), fx = $('#fx');
-function renderSecrets() { const n = Object.keys(found).filter((k) => EGGS[k] || VAULT[k]).length; secretsEl.hidden = n === 0; secretsEl.textContent = `secrets ${n}/${EGG_N}`; return n; }
+// where to look. hints only: never the phrases themselves
+const HINTS = { honor: 'holliday has her pride. knock on her card.', offer: "verity has a deal for you. don't stop poking him.",
+  terminal: 'keep time with the bpm counter, up in the corner.', idle: 'leave the tape running. hands off.',
+  away: 'leave. then come back.', late: 'visit at the strangest hour of the night.', shake: 'on a phone: shake things up.',
+  sticker: "tiana's cheek has company." };
+const PHRASE_HINT = 'a phrase. 15 letters. type it anywhere, or find the terminal.';
+let names = {};
+try { names = JSON.parse(localStorage.getItem('eggnames') || '{}') || {}; } catch (e) {}
+const secList = $('#sec-list'), secItems = $('#sec-items');
+function renderSecrets() {
+  const n = Object.keys(found).filter((k) => EGGS[k] || VAULT[k]).length;
+  secretsEl.textContent = `secrets ${n}/${EGG_N}`; secretsEl.classList.toggle('none', n === 0); secretsEl.classList.toggle('all', n === EGG_N);
+  $('#sec-n').textContent = `${n}/${EGG_N}`;
+  secItems.textContent = '';
+  [...Object.keys(EGGS), ...Object.keys(VAULT)].forEach((k, i) => {
+    const li = document.createElement('li'), got = !!found[k];
+    li.className = got ? 'got' : 'hid';
+    const name = got ? (EGGS[k] || names[k] || 'a phrase') : '???';
+    li.innerHTML = '<b></b><span></span><em></em>';
+    li.children[0].textContent = String(i + 1).padStart(2, '0');
+    li.children[1].textContent = name;
+    li.children[2].textContent = got ? 'found' : (EGGS[k] ? HINTS[k] : PHRASE_HINT);
+    if (!got) { li.tabIndex = 0; li.setAttribute('role', 'button'); li.setAttribute('aria-label', `secret ${i + 1}, not found. show hint`); }
+    secItems.appendChild(li);
+  });
+  return n;
+}
+function openSecrets(on) { secList.hidden = !on; secretsEl.setAttribute('aria-expanded', on); if (on) sfx.blip(500); }
+secretsEl.addEventListener('click', (e) => { e.stopPropagation(); openSecrets(secList.hidden); });
+secItems.addEventListener('click', (e) => { const li = e.target.closest('li.hid'); if (li) { li.classList.toggle('show'); sfx.tick(); } });
+secItems.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('li.hid')) { e.preventDefault(); e.target.click(); } });
+addEventListener('pointerdown', (e) => { if (!secList.hidden && !(e.target.closest && e.target.closest('#sec-list, #secrets'))) openSecrets(false); }, { passive: true });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !secList.hidden) openSecrets(false); });
 let toastT = 0;
 function toast(msg, ms = 2600) { toastEl.textContent = msg; toastEl.hidden = false; restart(toastEl, 'show'); clearTimeout(toastT); toastT = setTimeout(() => { toastEl.hidden = true; }, ms); }
 function egg(id, name = EGGS[id]) {
   if (found[id] || !name) return;
   found[id] = 1; try { localStorage.setItem('eggs', JSON.stringify(found)); } catch (e) {}
+  if (!EGGS[id]) { names[id] = name; try { localStorage.setItem('eggnames', JSON.stringify(names)); } catch (e) {} }
   const n = renderSecrets(); restart(secretsEl, 'bump');
   setTimeout(() => { sfx.found(); toast(n === EGG_N ? `all ${EGG_N} secrets found. verity is proud of you.` : `secret found: ${name} · ${n}/${EGG_N}`, n === EGG_N ? 5000 : 2600); }, 300);
 }

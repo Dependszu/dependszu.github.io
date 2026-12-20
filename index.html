@@ -23,7 +23,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ccircle cx='8' cy='8' r='3' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/vcr-osd-mono.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=31">
+<link rel="stylesheet" href="style.css?v=32">
 </head>
 <body class="scan booting">
 <div class="grain" aria-hidden="true"></div>
@@ -54,7 +54,12 @@
 <div class="osd tl"><button id="autoplay" class="osd-btn" aria-label="play: scroll through the page by itself">► play</button>
   <div class="speeds" id="speeds" role="group" aria-label="scroll speed" hidden><button data-x="1" aria-pressed="true">1x</button><button data-x="2" aria-pressed="false">2x</button><button data-x="3" aria-pressed="false">3x</button><button data-x="4" aria-pressed="false">4x</button></div></div>
 <div class="osd tr" aria-hidden="true"><span id="bpm">140</span> bpm <span class="beatdot" id="beatdot"></span></div>
-<div class="osd secrets" id="secrets" hidden></div>
+<button class="osd secrets" id="secrets" type="button" aria-expanded="false" aria-controls="sec-list">secrets 0/15</button>
+<div class="sec-list" id="sec-list" hidden role="dialog" aria-label="secrets">
+  <p class="sec-head"><span>secrets</span><span id="sec-n">0/15</span></p>
+  <ol id="sec-items"></ol>
+  <p class="sec-foot">tap a ??? for a hint.</p>
+</div>
 <div class="term" id="term" hidden><label for="term-in">&gt;</label><input id="term-in" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="24" aria-label="secret terminal"><p id="term-out"></p></div>
 <div class="toast" id="toast" role="status" hidden></div>
 <div id="fx" aria-hidden="true"></div>
@@ -280,6 +285,6 @@
 
 <p class="stk-tag" id="stk-tag" aria-hidden="true"><b>simurgh</b><span>clemen's oc</span></p>
 
-<script src="tape.js?v=32"></script>
+<script src="tape.js?v=33"></script>
 </body>
 </html>
