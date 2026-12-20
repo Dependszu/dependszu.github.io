@@ -1389,8 +1389,8 @@ const STICKER_URL = 'https://clemenstime.github.io/';
   onBeat(() => restart(bg, 'beat'));
 })();
 
-/* ---------- games: light all four pieces. they spin together and make a king, and the king takes you somewhere ---------- */
-// put the link here when it's ready (https only): clicking the glowing king after the ult opens it. empty = the king says it isn't open yet.
+/* ---------- games: light all four pieces. they spin into the middle and become solomon's crystal queen, and she takes you somewhere ---------- */
+// put the link here when it's ready (https only): clicking the glowing queen after the ult opens it. empty = she says it isn't open yet.
 const KING_URL = '';
 (() => {
   const board = $('#board'); if (!board) return;
@@ -1401,7 +1401,7 @@ const KING_URL = '';
   const lit = () => pieces.filter((p) => p.classList.contains('on')).length;
   function setSay(t, big) { say.textContent = t; say.classList.toggle('big', !!big); }
   function reset() {
-    busy = false; board.classList.remove('merge', 'crowned', 'done'); kingBtn.hidden = true; pieces.forEach((p) => { p.classList.remove('on'); p.setAttribute('aria-pressed', 'false'); p.style.removeProperty('--dx'); });
+    busy = false; board.classList.remove('merge', 'crowned', 'done', 'ult'); kingBtn.hidden = true; pieces.forEach((p) => { p.classList.remove('on'); p.setAttribute('aria-pressed', 'false'); p.style.removeProperty('--dx'); });
     count.textContent = '0/4'; setSay(SAY[0]);
   }
   function spark(n) {
@@ -1412,27 +1412,32 @@ const KING_URL = '';
     }, i * 180);
   }
   // the timeline (ms after the 4th piece). games3d.js draws the same moments.
-  const HOP = 320, GATHER = 1340, IMPACT = 2850, LINES = 3550, POP = 110, MATE = LINES + 4 * POP;
+  const ARRIVE = 900, FUSE = 2050, FORM = 2600, IMPACT = 3650, LINES = 4350, POP = 95, MATE = LINES + 3 * POP + 250;
   const later = (ms, fn) => setTimeout(fn, reduce ? 0 : ms);
   function merge() {
     busy = true;
     setSay('…');
-    board.classList.add('merge');
+    board.classList.add('merge', 'ult');   // ult: the green shows even while the board is grey
     if (reduce) { board.classList.add('crowned', 'done'); setSay('checkmate.', true); kingBtn.hidden = false; return; }
-    for (let i = 0; i < 4; i++) later(i * HOP + 380, () => sfx.thock(0.45 + i * 0.12));   // each piece lands on the king's square
-    later(GATHER, () => sfx.hiss(0.8));                                                   // the king rises
-    later(IMPACT, () => {                                                                 // the king crashes down
+    later(120, () => sfx.hiss(0.6));                                                         // all four launch
+    for (let i = 0; i < 9; i++) later(ARRIVE + i * 120, () => sfx.blip(260 + i * 85));      // they orbit, faster: charging up
+    later(FUSE, () => { restart(flash, 'on'); sfx.slash(1); sfx.thock(0.8); });              // they melt into one ghost light
+    later(FUSE + 250, () => setSay(''));                                                     // the lights dim
+    later(FORM, () => sfx.hiss(1));                                                          // the crystal queen grows inside it
+    later(IMPACT, () => {                                                                    // she crashes down
       restart(flash, 'on'); sfx.thock(1); sfx.slash(1);
-      if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate([60, 40, 120]);
+      if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate([80, 40, 160]);
       const st = $('#static'); st.classList.add('burst'); setTimeout(() => st.classList.remove('burst'), 380);
       restart(document.body, 'quake'); setTimeout(() => document.body.classList.remove('quake'), 800);
       board.classList.add('crowned');
     });
-    for (let k = 0; k < 7; k++) later(LINES + k * POP, () => sfx.thock(0.3));                // squares explode along the lines
-    later(MATE, () => { setSay('checkmate.', true); spark(7); });
-    later(MATE + 900, () => { board.classList.add('done'); kingBtn.hidden = false; });      // the king stays, glowing: click it
+    for (const [ms, v] of [[200, 0.55], [420, 0.4], [680, 0.28]]) later(IMPACT + ms, () => sfx.thock(v));   // the shockwave's rings, one after another
+    for (let k = 0; k < 7; k++) later(LINES + k * POP, () => sfx.thock(0.35));                // squares heave up along the lines
+    later(MATE, () => { setSay('checkmate.', true); spark(9); });
+    later(MATE + 900, () => { board.classList.add('done'); kingBtn.hidden = false; });      // the queen stays, glowing: click it
+    later(MATE + 2200, () => board.classList.remove('ult'));                                 // back to grey (hover brings the color)
   }
-  // the king, once he's down: a button. the link isn't ready yet, so for now he just says so.
+  // the queen, once she's down: a button. the link isn't ready yet, so for now she just says so.
   const kingBtn = $('#king-btn');
   kingBtn.addEventListener('click', () => {
     if (!board.classList.contains('done')) return;
