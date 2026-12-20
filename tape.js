@@ -1499,7 +1499,7 @@ const KING_URL = 'https://cory-chess.pages.dev/';
     .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
     .then((d) => {
       if (typeof d.value !== 'number') return;
-      num.textContent = d.value.toLocaleString('en-US'); el.hidden = false; place();
+      num.textContent = d.value.toLocaleString('en-US'); el.lastChild.textContent = d.value === 1 ? ' view' : ' views'; el.hidden = false; place();
     })
     .catch(() => {});   // if the counter is down, nothing shows
   addEventListener('resize', place);
