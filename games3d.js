@@ -6,7 +6,7 @@
 //   then "develop queen": she rises, the green square warning shows, she crashes down: a dome-shaped
 //   shockwave, the 7x7 area's squares and pieces are thrown into the air tumbling, the whole floor lights up
 //   in a mint-and-teal checkerboard, and squares heave up one by one along 8 lines in puffs of green smoke,
-//   knocking over every black piece they reach. checkmate. the queen stays, glowing; clicking her is in tape.js.
+//   knocking over every black piece they reach. "develop queen." the queen stays, glowing; clicking her is in tape.js.
 // the scene is drawn bigger than the board, so things fly out past its frame.
 // tape.js runs the rules and sounds; this file only draws. if 3D can't run, the flat chrome pieces stay.
 import * as THREE from './lib/three/three.module.js';

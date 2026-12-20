@@ -1419,7 +1419,7 @@ const STICKER_URL = 'https://clemenstime.github.io/';
 
 /* ---------- games: light all four pieces. they spin into the middle and become solomon's crystal queen, and she takes you somewhere ---------- */
 // put the link here when it's ready (https only): clicking the glowing queen after the ult opens it. empty = she says it isn't open yet.
-const KING_URL = '';
+const KING_URL = 'https://cory-chess.pages.dev/';
 (() => {
   const board = $('#board'); if (!board) return;
   const pieces = [...board.querySelectorAll('.piece')], say = $('#board-say'), count = $('#board-n'), flash = $('#board-flash');
@@ -1446,7 +1446,7 @@ const KING_URL = '';
     busy = true;
     setSay('…');
     board.classList.add('merge', 'ult');   // ult: the green shows even while the board is grey
-    if (reduce) { board.classList.add('crowned', 'done'); setSay('checkmate.', true); kingBtn.hidden = false; return; }
+    if (reduce) { board.classList.add('crowned', 'done'); setSay('develop queen.', true); kingBtn.hidden = false; return; }
     later(120, () => sfx.ultCast());                                                         // all four launch
     later(ARRIVE - 200, () => sfx.ultSwirl());                                               // they spiral in, pulling the ghost smoke
     later(FUSE, () => { restart(flash, 'on'); sfx.ultMelt(); });              // they melt into one ghost light
@@ -1465,7 +1465,7 @@ const KING_URL = '';
     later(BOXES + 80, () => sfx.file('ult-boxes', 0.4));                                       // the white outlines come up around her (just as they start to show)
     for (const [ms, v] of [[200, 0.55], [420, 0.4], [680, 0.28]]) later(IMPACT + ms, () => sfx.thock(v));   // the shockwave's rings, one after another
     for (let k = 0; k < 4; k++) later(LINES + k * POP, () => sfx.ultPop(k));                // squares heave up along the lines
-    later(MATE, () => { setSay('checkmate.', true); spark(9); });
+    later(MATE, () => { setSay('develop queen.', true); spark(9); });
     later(MATE + 900, () => { board.classList.add('done'); kingBtn.hidden = false; });      // the queen stays, glowing: click it
     later(MATE + 2200, () => board.classList.remove('ult'));                                 // back to grey (hover brings the color)
   }
@@ -1474,7 +1474,7 @@ const KING_URL = '';
   kingBtn.addEventListener('click', () => {
     if (!board.classList.contains('done')) return;
     if (url) { sfx.peel(); const st = $('#static'); st.classList.add('burst'); setTimeout(() => { location.href = url; }, reduce ? 0 : 450); return; }
-    sfx.blip(300); setSay('not open yet.'); clearTimeout(kingBtn.t); kingBtn.t = setTimeout(() => setSay('checkmate.', true), 1600);
+    sfx.blip(300); setSay('not open yet.'); clearTimeout(kingBtn.t); kingBtn.t = setTimeout(() => setSay('develop queen.', true), 1600);
   });
   pieces.forEach((p, i) => p.addEventListener('click', () => {
     if (busy || p.classList.contains('on')) return;
