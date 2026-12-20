@@ -1385,3 +1385,52 @@ const STICKER_URL = 'https://clemenstime.github.io/';
   }, 620);
   onBeat(() => restart(bg, 'beat'));
 })();
+
+/* ---------- games: light all four pieces. they spin together and make a king, and the king takes you somewhere ---------- */
+// put the link here when it's ready (https only). until then the king just stands there for a moment.
+const KING_URL = '';
+(() => {
+  const board = $('#board'); if (!board) return;
+  const pieces = [...board.querySelectorAll('.piece')], say = $('#board-say'), count = $('#board-n'), flash = $('#board-flash');
+  const SAY = ['light all four.', 'three to go.', 'two to go.', 'one more.'];
+  const url = (() => { try { const u = new URL(KING_URL); return u.protocol === 'https:' ? u.href : null; } catch (e) { return null; } })();
+  let busy = false;
+  const lit = () => pieces.filter((p) => p.classList.contains('on')).length;
+  function setSay(t, big) { say.textContent = t; say.classList.toggle('big', !!big); }
+  function reset() {
+    busy = false; board.classList.remove('merge', 'crowned'); pieces.forEach((p) => { p.classList.remove('on'); p.setAttribute('aria-pressed', 'false'); p.style.removeProperty('--dx'); });
+    count.textContent = '0/4'; setSay(SAY[0]);
+  }
+  function spark(n) {
+    for (let i = 0; i < n; i++) setTimeout(() => {
+      const s = document.createElement('i'); s.className = 'bg-spark';
+      s.style.left = rand(32, 68) + '%'; s.style.top = rand(22, 72) + '%'; s.style.setProperty('--s', Math.round(rand(22, 54)) + 'px');
+      s.addEventListener('animationend', () => s.remove()); board.appendChild(s);
+    }, i * 180);
+  }
+  function merge() {
+    busy = true;
+    const b = board.getBoundingClientRect(), mid = b.left + b.width / 2;
+    pieces.forEach((p) => { const r = p.getBoundingClientRect(); p.style.setProperty('--dx', (mid - (r.left + r.width / 2)) + 'px'); });
+    setSay('…'); sfx.hiss(0.8);
+    board.classList.add('merge');
+    setTimeout(() => {
+      restart(flash, 'on'); sfx.thock(1); sfx.slash(1); if (navigator.vibrate) navigator.vibrate([60, 40, 120]);
+      if (!reduce) { const st = $('#static'); st.classList.add('burst'); setTimeout(() => st.classList.remove('burst'), 380);
+        restart(document.body, 'quake'); setTimeout(() => document.body.classList.remove('quake'), 800); }
+      board.classList.add('crowned'); setSay('checkmate.', true); spark(reduce ? 0 : 7);
+    }, reduce ? 200 : 950);
+    setTimeout(() => {
+      if (url) { sfx.peel(); const st = $('#static'); st.classList.add('burst'); setTimeout(() => { location.href = url; }, reduce ? 0 : 450); return; }
+      setSay("the king's board isn't ready yet.");
+      setTimeout(reset, 2600);
+    }, reduce ? 1400 : 2700);
+  }
+  pieces.forEach((p, i) => p.addEventListener('click', () => {
+    if (busy || p.classList.contains('on')) return;
+    p.classList.add('on'); p.setAttribute('aria-pressed', 'true');
+    const n = lit(); count.textContent = `${n}/4`; sfx.blip(260 + n * 110); sfx.thock(0.25);
+    if (n < 4) setSay(SAY[n]); else { busy = true; setTimeout(merge, 420); }
+  }));
+  addEventListener('pageshow', (e) => { if (e.persisted) reset(); });   // back button: the board is fresh again
+})();

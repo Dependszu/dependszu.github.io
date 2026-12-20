@@ -738,3 +738,53 @@ body.late .verity img { transition: transform 300ms; }
 @keyframes spark { 0% { transform: scale(0) rotate(-30deg); opacity: 0; } 25% { opacity: 1; } 45% { transform: scale(1) rotate(0); opacity: 1; } 100% { transform: scale(0) rotate(25deg); opacity: 0; } }
 @media (max-width: 760px) { .bg-art { width: 150vw; } .bg-logo { opacity: .2; } }
 @media (prefers-reduced-motion: reduce) { .bg-float { animation: none; } }
+
+/* ---------- games: four chess pieces on a dark board. light all four and they become a king ---------- */
+.gm-grid { display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: clamp(24px, 5vw, 64px); align-items: center; max-width: 900px; }
+.board { position: relative; aspect-ratio: 1 / .92; border: 1px solid var(--light); overflow: hidden; background: radial-gradient(ellipse 70% 45% at 50% 82%, rgba(255,255,255,.07), transparent 70%), #040404;
+  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
+  box-shadow: inset 0 0 60px rgba(0,0,0,.9); -webkit-tap-highlight-color: transparent; }
+.pc-defs { position: absolute; }
+/* the floor: a checkerboard tipped back into the dark */
+.board::before { content: ""; position: absolute; left: -30%; right: -30%; bottom: -6%; height: 62%; transform: perspective(420px) rotateX(60deg); transform-origin: 50% 100%;
+  background: repeating-conic-gradient(#1d1d1d 0 25%, #070707 0 50%) 0 0 / 12.5% 16.66%;
+  -webkit-mask: linear-gradient(transparent, #000 55%); mask: linear-gradient(transparent, #000 55%); }
+.board-top { position: absolute; left: 22px; right: 22px; top: 14px; display: flex; justify-content: space-between; font-size: 12px; color: var(--dim); letter-spacing: 1px; z-index: 3; }
+.pieces { position: absolute; left: 7%; right: 7%; bottom: 15%; display: flex; justify-content: space-between; align-items: flex-end; z-index: 2; }
+.piece { position: relative; width: 20%; aspect-ratio: 60 / 100; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  filter: brightness(.5) contrast(1.1); transition: transform 320ms cubic-bezier(.2,1.6,.4,1), filter 320ms; }
+.pc-art { display: block; width: 100%; height: 100%; overflow: visible; }
+.pc-art path, .pc-art circle, .pc-art ellipse { fill: url(#pc-chrome); stroke: #000; stroke-width: 1.2; }
+.pc-art .pc-dark { fill: #000; } .pc-art .pc-line { fill: none; stroke: #111; stroke-width: 2.2; }
+.piece:hover, .piece:focus-visible { outline: none; filter: brightness(.8); transform: translateY(-4px); }
+.piece.on { filter: brightness(1.2) drop-shadow(0 0 4px #fff) drop-shadow(0 0 16px rgba(255,255,255,.6)); transform: translateY(-12px); animation: pc-bob 1.8s ease-in-out infinite; }
+.piece.on:nth-child(2) { animation-delay: -.45s; } .piece.on:nth-child(3) { animation-delay: -.9s; } .piece.on:nth-child(4) { animation-delay: -1.35s; }
+@keyframes pc-bob { 50% { transform: translateY(-17px); } }
+.pc-pool { position: absolute; left: -35%; right: -35%; bottom: -14%; height: 16%; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity 320ms;
+  background: radial-gradient(closest-side, rgba(255,255,255,.6), transparent); }
+.piece.on .pc-pool { opacity: 1; }
+.board-say { position: absolute; left: 0; right: 0; bottom: 4.5%; text-align: center; font-size: 13px; letter-spacing: 2px; color: var(--dim); z-index: 3; }
+.board-say.big { font-size: clamp(20px, 4vw, 28px); color: var(--light); text-shadow: var(--glow); animation: monitor 1.2s steps(1) 1; }
+/* the merge: all four spin into the middle, the board charges up, a flash, and a king rises */
+.board.merge { animation: b-charge 950ms ease-in forwards; }
+@keyframes b-charge { to { box-shadow: inset 0 0 60px rgba(0,0,0,.9), inset 0 0 90px rgba(255,255,255,.35), 0 0 40px rgba(255,255,255,.35); } }
+.board.merge .piece { animation: none; transition: transform 900ms cubic-bezier(.65,0,.35,1), opacity 200ms 780ms, filter 900ms;
+  transform: translate(var(--dx), -38%) rotateY(900deg) scale(.45); opacity: 0; filter: brightness(2.2) drop-shadow(0 0 10px #fff) drop-shadow(0 0 30px #fff); }
+.board-flash { position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 60%, #fff, rgba(255,255,255,.85) 35%, rgba(255,255,255,.4)); }
+.board-flash.on { animation: b-flash 800ms ease-out forwards; }
+@keyframes b-flash { 0% { opacity: 1; } 100% { opacity: 0; } }
+.king { position: absolute; left: 50%; bottom: 13%; width: 30%; aspect-ratio: 60 / 100; z-index: 4; pointer-events: none; opacity: 0; transform: translateX(-50%) scale(.2); }
+.board.crowned .king { opacity: 1; animation: king-rise 1.1s cubic-bezier(.2,1.5,.4,1) forwards, king-glow 1.6s ease-in-out 1.1s infinite;
+  filter: brightness(1.25) drop-shadow(0 0 6px #fff) drop-shadow(0 0 26px rgba(255,255,255,.75)); }
+@keyframes king-rise { 0% { transform: translateX(-50%) translateY(25%) scale(.2); } 60% { transform: translateX(-50%) translateY(-8%) scale(1.1); } 100% { transform: translateX(-50%) scale(1); } }
+@keyframes king-glow { 50% { filter: brightness(1.45) drop-shadow(0 0 10px #fff) drop-shadow(0 0 40px rgba(255,255,255,.95)); } }
+.king-ring { position: absolute; left: 50%; bottom: -4%; width: 260%; aspect-ratio: 3 / 1; transform: translateX(-50%) scale(.1); border: 2px solid #fff; border-radius: 50%; opacity: 0; }
+.board.crowned .king-ring { animation: k-ring 1.1s ease-out forwards; }
+@keyframes k-ring { 0% { opacity: 1; transform: translateX(-50%) scale(.1); } 100% { opacity: 0; transform: translateX(-50%) scale(1.6); } }
+.board .bg-spark { z-index: 6; }
+.gm-bio { line-height: 1.7; margin-bottom: 22px; max-width: 42ch; }
+.gm-list { list-style: none; max-width: 420px; }
+.gm-list li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 6px; border-bottom: 1px solid var(--line); }
+.gm-list li:first-child { border-top: 1px solid var(--line); }
+@media (max-width: 760px) { .gm-grid { grid-template-columns: 1fr; max-width: 440px; } }
+@media (prefers-reduced-motion: reduce) { .board.merge .piece { transition: opacity 200ms; transform: none; } .piece.on { animation: none; } }
