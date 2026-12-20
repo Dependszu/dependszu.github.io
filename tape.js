@@ -34,21 +34,25 @@ document.getElementById('d-cue').textContent = SONGS[0].title;          // the d
 document.getElementById('d-artist').textContent = '— ' + SONGS[0].artist;
 
 /* ---------- sound effects ---------- */
-// Harsh, digital, cyberpunk. Each sound is built sample by sample, then "crushed": every value is held for a few
-// samples (a lower, grittier sample rate) and snapped to a few volume steps (fewer bits). That's the broken-machine sound.
-// They follow the music volume and mute. The honor sound is dependszu's own recording (honor.mp3).
+// Dull, dark and muffled, like a tape deck in a basement. Everything is low and soft, nothing bright:
+// each sound is built sample by sample, then all of it goes through a low-pass filter (cuts the highs) and a dark
+// echo room. They follow the music volume and mute. The honor sound is dependszu's own recording (honor.mp3).
 const sfx = (() => {
   let ac = null, out = null, honorBuf = null;
   const last = {}, TAU = Math.PI * 2;
   const rnd = () => Math.random() * 2 - 1;
-  function init() {                       // must run inside a click or key press (the drop screen)
+  function init() {                       // must run inside a click or key press (the start screen)
     if (ac) return;
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}   // iphone: play even on silent, like the music
     ac = new C(); out = ac.createGain();
-    const comp = ac.createDynamicsCompressor();            // squashes the loud ones so they crunch instead of clipping
-    comp.threshold.value = -12; comp.ratio.value = 12; comp.attack.value = 0.001; comp.release.value = 0.09;
-    out.connect(comp).connect(ac.destination);
+    const dull = ac.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = 1900; dull.Q.value = 0.5;
+    const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.25;
+    // the room: a dark, 2.4 second echo made from fading noise
+    const room = ac.createConvolver(), sr = ac.sampleRate, n = Math.floor(sr * 2.4), ir = ac.createBuffer(2, n, sr);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0; for (let i = 0; i < n; i++) { y += 0.08 * (rnd() - y); d[i] = y * Math.pow(1 - i / n, 3); } }
+    room.buffer = ir; const wet = ac.createGain(); wet.gain.value = 0.55;
+    out.connect(dull); dull.connect(comp); dull.connect(room); room.connect(wet).connect(comp); comp.connect(ac.destination);
     fetch('honor.mp3').then((r) => r.arrayBuffer())
       .then((b) => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).then((b) => { honorBuf = b; }).catch(() => {});
     addEventListener('pointerdown', () => { if (ac.state === 'suspended') ac.resume(); }, { passive: true });
@@ -58,128 +62,116 @@ const sfx = (() => {
     const t = performance.now(); if (last[name] && t - last[name] < gap) return false; last[name] = t;
     out.gain.value = Math.pow(volume / 100, 1.5); return true;
   };
-  // fn(t, x, i) gives one sample (t = seconds, x = 0..1 through the sound). hold = keep each value this many samples. bits = volume steps.
-  function play(dur, fn, { bits = 8, hold = 1, gain = 1 } = {}) {
-    const sr = ac.sampleRate, n = Math.ceil(dur * sr), buf = ac.createBuffer(1, n, sr), d = buf.getChannelData(0), q = Math.pow(2, bits - 1);
-    let held = 0;
-    for (let i = 0; i < n; i++) {
-      const v = fn(i / sr, i / n, i);                        // always computed, so oscillators keep their phase
-      if (i % hold === 0) held = Math.round(Math.max(-1, Math.min(1, v)) * q) / q;
-      d[i] = held * gain * (i > n - 96 ? (n - i) / 96 : 1);   // a tiny fade at the very end
-    }
+  // fn(t, x, i) gives one sample (t = seconds, x = 0..1 through the sound)
+  function play(dur, fn, gain = 1) {
+    const sr = ac.sampleRate, n = Math.ceil(dur * sr), buf = ac.createBuffer(1, n, sr), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.max(-1, Math.min(1, fn(i / sr, i / n, i))) * gain * (i > n - 256 ? (n - i) / 256 : 1);
     const src = ac.createBufferSource(); src.buffer = buf; src.connect(out); src.start(); return src;
   }
   const osc = () => { let ph = 0; return (f) => { ph += TAU * f / ac.sampleRate; return ph; }; };   // phase that follows a moving pitch
-  const sq = (ph) => (Math.sin(ph) >= 0 ? 1 : -1);
-  const TICKS = [880, 932, 1245, 1319, 1661, 1760, 1976, 2093, 2489, 2637];   // clashing, on purpose
+  const lp = (k) => { let y = 0; return (v) => (y += k * (v - y)); };                                // soft noise: a one-pole low-pass
+  const thud = (o, t, f0, f1, fall, dec) => Math.sin(o(f1 + (f0 - f1) * Math.exp(-t * fall))) * Math.exp(-t * dec);
+  const LOW = [98, 110, 117, 131, 147, 156, 175, 196, 208, 233];   // a dark minor scale, low
   return {
     init,
-    // hovering a photo: a 3-step data chirp, each photo its own pitch
-    tick(i) { if (!ok('tick', 45)) return; const f0 = TICKS[i % TICKS.length], o = osc();
-      play(0.07, (t, x) => { const step = [1, 1.5, 0.5][Math.floor(t / 0.018) % 3]; return (t < 0.002 ? rnd() : sq(o(f0 * step))) * Math.exp(-t * 38); },
-        { bits: 4, hold: 3, gain: 0.2 }); },
-    // landing on a card: a driven sub thump with a metallic zap on top
-    thock(p = 1) { if (!ok('thock', 90)) return; const o = osc();
-      play(0.2, (t) => Math.tanh(Math.sin(o(48 + 190 * p * Math.exp(-t * 34))) * 4) * Math.exp(-t * 17)
-        + Math.sin(TAU * 1370 * p * t) * Math.sin(TAU * 2290 * t) * Math.exp(-t * 55) * 0.55, { bits: 6, hold: 2, gain: 0.42 }); },
-    // buttons and links: a tiny harsh chirp up
-    blip(f = 1200) { if (!ok('blip', 40)) return; const o = osc();
-      play(0.035, (t, x) => sq(o(f * (1 + x))) * (1 - x), { bits: 3, hold: 4, gain: 0.1 }); },
-    // glitches and section changes: data corruption. noise in stuttered chunks, each at a different broken sample rate
-    hiss(level = 1) { if (!ok('hiss', 220)) return; const H = [2, 9, 26, 4, 44, 6, 17, 3], G = [1, 0, 1, 1, 0, 1, 1, 0]; let v = 0;
-      play(0.16, (t, x, i) => { const c = Math.floor(t / 0.02) % 8; if (i % H[c] === 0) v = rnd(); return v * G[c] * (1 - x); },
-        { bits: 4, gain: 0.16 * level }); },
-    // holliday taps 1 and 2: a distorted kick and a stutter, harder each time
-    knock(n) { if (!ok('knock', 60)) return; const o = osc();
-      play(0.24, (t) => Math.tanh(Math.sin(o(45 + 20 * n + 260 * Math.exp(-t * 30))) * (3 + n * 2)) * Math.exp(-t * 13)
-        + (t > 0.05 && Math.floor(t / 0.012) % 2 ? rnd() * 0.5 * Math.exp(-(t - 0.05) * 22) : 0), { bits: 5, hold: 2, gain: 0.5 }); },
-    // each line of the X landing: noise falling apart into lower and lower sample rates, over a sub drop and a metal ring
-    slash(k = 0) { if (!ok('slash' + k, 100)) return; const o = osc(); let v = 0;
-      play(0.38, (t, x, i) => { if (i % (1 + Math.floor(x * 46)) === 0) v = rnd();
-        return v * Math.exp(-t * 11) * 0.7 + Math.tanh(Math.sin(o(36 + 130 * Math.exp(-t * 20))) * 5) * Math.exp(-t * 8)
-          + Math.sin(TAU * 3020 * t) * Math.sin(TAU * 4270 * t) * Math.exp(-t * 30) * 0.4; },
-        { bits: 5, gain: 0.48 + k * 0.14 }); },
+    // the start screen: a tape pushed in (two clunks), then the motor spins up
+    tape() { if (!ok('tape', 800)) return; const a = osc(), b = osc(), m = osc(), n1 = lp(0.05), n2 = lp(0.02);
+      play(1.5, (t) => thud(a, t, 160, 55, 40, 26) * 0.9 + n1(rnd()) * 1.6 * Math.exp(-t * 30)
+        + (t > 0.22 ? thud(b, t - 0.22, 120, 45, 40, 20) * 0.8 + n1(rnd()) * Math.exp(-(t - 0.22) * 30) : 0)
+        + (t > 0.35 ? (Math.sin(m(48 + 12 * Math.min(1, (t - 0.35) * 2))) * 0.25 + n2(rnd()) * 1.4) * Math.min(1, (t - 0.35) * 4) * Math.max(0, 1 - (t - 0.35) / 1.15) : 0), 0.7); },
+    // hovering a photo: a soft, low wooden tap, each photo its own note
+    tick(i) { if (!ok('tick', 60)) return; const o = osc(), f = LOW[i % LOW.length] * 2, n = lp(0.15);
+      play(0.18, (t) => Math.sin(o(f)) * Math.exp(-t * 30) + n(rnd()) * Math.exp(-t * 90) * 0.8, 0.3); },
+    // landing on a card: a deep, soft thud
+    thock(p = 1) { if (!ok('thock', 90)) return; const o = osc(), n = lp(0.06);
+      play(0.35, (t) => thud(o, t, 90 * p, 42, 25, 12) + n(rnd()) * Math.exp(-t * 60), 0.55); },
+    // buttons and links: a dull click, like a tape-deck button
+    blip(f = 1200) { if (!ok('blip', 40)) return; const o = osc(), n = lp(0.25), p = 80 + f / 10;
+      play(0.08, (t) => Math.sin(o(p)) * Math.exp(-t * 60) * 0.7 + n(rnd()) * Math.exp(-t * 160), 0.3); },
+    // glitches and section changes: tape hiss swelling in and out, with a slow wobble
+    hiss(level = 1) { if (!ok('hiss', 220)) return; const n = lp(0.07), o = osc();
+      play(0.45, (t, x) => (n(rnd()) * 2.2 + Math.sin(o(60 + 8 * Math.sin(TAU * 3 * t))) * 0.15) * Math.sin(Math.PI * x), 0.2 * level); },
+    // holliday taps 1 and 2: a muffled knock, deeper each time
+    knock(n) { if (!ok('knock', 60)) return; const o = osc(), s = lp(0.1);
+      play(0.4, (t) => thud(o, t, 140 - n * 25, 50, 35, 14) + s(rnd()) * 1.4 * Math.exp(-t * 50), 0.6); },
+    // each line of the X: a heavy low hit that hangs in the room
+    slash(k = 0) { if (!ok('slash' + k, 100)) return; const o = osc(), n = lp(0.04);
+      play(1.1, (t) => Math.tanh(thud(o, t, 110, 32, 14, 4) * 2) * 0.8 + n(rnd()) * 2.5 * Math.exp(-t * 7), 0.55 + k * 0.12); },
     // tap 3: dependszu's own honor sound. the first 0.42 s of the file is silence, so it starts after that, turned up.
     honorLost() { if (!ok('honor', 300)) return;
       if (!honorBuf) { this.slash(1); return; }
       const src = ac.createBufferSource(), g = ac.createGain(); g.gain.value = 3.4;
       src.buffer = honorBuf; src.connect(g).connect(out); src.start(0, 0.42); },
-    // a heart monitor flatlining: one long crushed beep
+    // a heart monitor flatlining, far away in another room
     flatline() { if (!ok('flat', 1000)) return; const o = osc();
-      play(1.7, (t, x) => Math.sin(o(988)) * (x < 0.85 ? 1 : (1 - x) / 0.15), { bits: 5, hold: 2, gain: 0.11 }); },
-    // verity talking: a tiny crushed click per letter
-    type(c = 0) { if (!ok('type', 26)) return; const o = osc(), f = 300 + (c % 7) * 55;
-      play(0.03, (t, x) => sq(o(f)) * (1 - x), { bits: 3, hold: 6, gain: 0.07 }); },
-    // the jumpscare: a sub slam, then a wobbling, detuned, distorted scream torn apart by noise. long = the second, worse one
-    scream(long = false) { if (!ok('scream', 400)) return; const a = osc(), b = osc(), c = osc(), sub = osc(), L = long ? 2.1 : 1.45; let v = 0;
-      play(L, (t, x, i) => {
-        const f = (long ? 330 : 430) * (1 - x * 0.35) + 160 * Math.sin(TAU * (9 + x * 14) * t);
-        const saw = (ph) => ((ph / TAU) % 1) * 2 - 1;
-        if (i % (2 + Math.floor(x * 9)) === 0) v = rnd();
-        const body = (saw(a(f)) + saw(b(f * 1.013)) + saw(c(f * 0.497))) / 3 * (0.6 + 0.4 * v) * Math.sin(TAU * 1730 * t);
-        const env = Math.min(1, t / 0.006) * (x < 0.75 ? 1 : (1 - x) / 0.25);
-        return Math.tanh((body + v * 0.35) * 7) * env * 0.85 + Math.tanh(Math.sin(sub(40 + 140 * Math.exp(-t * 9))) * 6) * Math.exp(-t * 3);
-      }, { bits: 4, hold: 3, gain: 0.85 }); },
-    found() { if (!ok('found', 300)) return; const o = osc();
-      play(0.28, (t) => sq(o([660, 990, 1320, 1760][Math.min(3, Math.floor(t / 0.06))])) * Math.exp(-(t % 0.06) * 20) * (1 - t / 0.28), { bits: 4, hold: 2, gain: 0.16 }); },
-    e1() { if (!ok('e1', 70)) return; const o = osc(); let v = 0;
-      play(0.3, (t, x, i) => { if (i % (1 + Math.floor(x * 20)) === 0) v = rnd(); return v * Math.exp(-t * 22) + Math.tanh(Math.sin(o(60 + 200 * Math.exp(-t * 40))) * 5) * Math.exp(-t * 14); }, { bits: 4, gain: 0.5 }); },
-    e2() { if (!ok('e2', 500)) return; let v = 0;
-      play(1.1, (t, x, i) => { if (i % 3 === 0) v = Math.random() < 0.08 ? rnd() : v * 0.6; return v * (0.4 + x * 0.6); }, { bits: 5, gain: 0.3 }); },
-    e3() { if (!ok('e3', 500)) return; const o = osc(); let v = 0;
-      play(1.6, (t, x, i) => { if (i % (1 + Math.floor(x * 60)) === 0) v = rnd(); return v * Math.exp(-t * 3) * 0.8 + Math.tanh(Math.sin(o(30 + 90 * Math.exp(-t * 6))) * 6) * Math.exp(-t * 2.2); }, { bits: 4, gain: 0.8 }); },
+      play(1.9, (t, x) => Math.sin(o(523)) * Math.min(1, t / 0.02) * (x < 0.8 ? 1 : (1 - x) / 0.2), 0.08); },
+    // verity talking: a tiny low tick per letter
+    type(c = 0) { if (!ok('type', 26)) return; const o = osc(), f = 140 + (c % 7) * 18;
+      play(0.05, (t) => Math.sin(o(f)) * Math.exp(-t * 90), 0.18); },
+    // the jumpscare: a low, distorted, clashing roar with a slam under it. long = the second, worse one
+    scream(long = false) { if (!ok('scream', 400)) return; const a = osc(), b = osc(), c = osc(), sub = osc(), n = lp(0.12), L = long ? 2.3 : 1.6;
+      play(L, (t, x) => {
+        const saw = (ph) => ((ph / TAU) % 1) * 2 - 1, f = (long ? 82 : 98) * (1 - x * 0.25) + 6 * Math.sin(TAU * 7 * t);
+        const body = (saw(a(f)) + saw(b(f * 1.06)) + saw(c(f * 1.5 * 0.995))) / 3 + n(rnd()) * 1.5;
+        const env = Math.min(1, t / 0.01) * (x < 0.7 ? 1 : (1 - x) / 0.3);
+        return Math.tanh(body * 5) * env * 0.75 + Math.tanh(thud(sub, t, 120, 30, 8, 2.5) * 3) * 0.8;
+      }, 0.9); },
+    // a secret found: two low, eerie notes, like a music box in the dark
+    found() { if (!ok('found', 300)) return; const a = osc(), b = osc();
+      play(1.2, (t) => Math.sin(a(392)) * Math.exp(-t * 6) * 0.6 + (t > 0.18 ? Math.sin(b(370)) * Math.exp(-(t - 0.18) * 4) * 0.6 : 0), 0.22); },
+    e1() { if (!ok('e1', 70)) return; const o = osc(), n = lp(0.2);
+      play(0.6, (t) => n(rnd()) * 2 * Math.exp(-t * 25) + Math.tanh(thud(o, t, 150, 45, 40, 10) * 3) * 0.7, 0.55); },
+    e2() { if (!ok('e2', 500)) return; const n = lp(0.1); let v = 0;
+      play(1.1, (t, x, i) => { if (i % 4 === 0) v = Math.random() < 0.05 ? rnd() : v * 0.7; return (n(rnd()) * 0.8 + v) * (0.4 + x * 0.6); }, 0.3); },
+    e3() { if (!ok('e3', 500)) return; const o = osc(), n = lp(0.02);
+      play(2.4, (t) => n(rnd()) * 6 * Math.exp(-t * 1.8) + Math.tanh(thud(o, t, 90, 24, 5, 1.6) * 3), 0.75); },
     e4(k = 0) { if (!ok('e4', 40)) return; const a = osc(), b = osc(), p = k % 4 === 3 ? 1.12 : 1;
-      play(0.22, (t) => (sq(a(587 * p)) + sq(b(845 * p))) * 0.5 * Math.exp(-t * 16), { bits: 5, hold: 2, gain: 0.32 }); },
-    e5() { if (!ok('e5', 1000)) return; const o = osc(); let v = 0;
-      play(2.6, (t, x, i) => { if (i % 40 === 0) v = rnd(); return (Math.sin(o(55 + 10 * Math.sin(TAU * 6 * t))) * 0.6 + v * 0.3) * Math.sin(Math.PI * x); }, { bits: 5, hold: 2, gain: 0.35 }); },
+      play(0.3, (t) => (Math.sin(a(400 * p)) + Math.sin(b(578 * p)) * 0.7) * Math.exp(-t * 14), 0.3); },
+    e5() { if (!ok('e5', 1000)) return; const o = osc(), n = lp(0.03);
+      play(2.6, (t, x) => (Math.sin(o(45 + 6 * Math.sin(TAU * 5 * t))) * 0.6 + n(rnd()) * 2) * Math.sin(Math.PI * x), 0.4); },
     e6() { if (!ok('e6', 800)) return; const a = osc(), b = osc(), c = osc();
-      play(1.4, (t, x) => (Math.sin(a(370)) + Math.sin(b(466)) + Math.sin(c(554))) / 3 * Math.min(1, t / 0.01) * Math.pow(1 - x, 2), { bits: 6, gain: 0.3 }); },
-    revive() { if (!ok('revive', 500)) return; const o = osc(), w = osc();
-      play(1.4, (t) => {
-        const b1 = t < 0.14 ? Math.sin(o(52 + 70 * Math.exp(-t * 30))) * Math.exp(-t * 22) : 0;
-        const b2 = t > 0.2 && t < 0.36 ? Math.sin(o(50 + 60 * Math.exp(-(t - 0.2) * 30))) * Math.exp(-(t - 0.2) * 22) * 0.85 : 0;
-        const k = (t - 0.3) / 1.1, sweep = k > 0 ? sq(w(180 * Math.pow(9, k))) * Math.sin(Math.PI * Math.min(1, k)) * 0.3 : 0;
-        return Math.tanh((b1 + b2) * 4) * 0.9 + sweep; }, { bits: 5, hold: 2, gain: 0.45 }); },
-    // 3 more taps: a rising crushed "system restore" arpeggio
-    honorBack() { if (!ok('honor', 300)) return; const o = osc(), N = [220, 330, 440, 660, 880, 1320, 1760];
-      play(0.42, (t, x) => sq(o(N[Math.min(6, Math.floor(t / 0.045))])) * (1 - x * x), { bits: 4, hold: 2, gain: 0.2 }); },
+      play(2.2, (t) => (Math.sin(a(196)) + Math.sin(b(233)) + Math.sin(c(294))) / 3 * Math.min(1, t / 0.03) * Math.exp(-t * 1.8), 0.32); },
+    // honor back: a heartbeat, then a slow dark swell rising out of it
+    revive() { if (!ok('revive', 500)) return; const o = osc(), w = osc(), v = osc();
+      play(2.2, (t) => {
+        const beats = thud(o, t, 75, 40, 30, 18) + (t > 0.24 ? thud(o, t - 0.24, 70, 38, 30, 18) * 0.85 : 0);
+        const k = Math.max(0, (t - 0.4) / 1.8), swell = k > 0 ? (Math.sin(w(110 * Math.pow(2, k))) + Math.sin(v(165 * Math.pow(2, k))) * 0.5) * Math.sin(Math.PI * Math.min(1, k)) * 0.3 : 0;
+        return Math.tanh(beats * 2) * 0.9 + swell; }, 0.5); },
+    // 3 more taps: four low notes rising, in minor
+    honorBack() { if (!ok('honor', 300)) return; const o = osc(), N = [147, 175, 220, 294];
+      play(1.0, (t) => { const s = Math.min(3, Math.floor(t / 0.11)), u = t - s * 0.11; return Math.sin(o(N[s])) * Math.exp(-u * (s === 3 ? 4 : 14)); }, 0.25); },
   };
 })();
 
-/* ---------- 0. boot: wait for drop ---------- */
-const wave = $('#wave'), wx = wave.getContext('2d');
-const bars = Array.from({ length: 240 }, (_, i) =>
-  0.15 + Math.abs(Math.sin(i * 0.31) * Math.sin(i * 0.07)) * 0.85 * (0.6 + Math.random() * 0.4));
-let waveOff = 0, booted = false;
-(function drawWave() {
-  if (booted) return;
-  wx.clearRect(0, 0, 1440, 200);
-  wx.fillStyle = '#fff'; wx.shadowColor = '#fff'; wx.shadowBlur = 10;
-  wx.fillRect(0, 52, 1440, 6);
-  for (let i = 0; i < 240; i++) { const h = bars[(i + waveOff) % 240] * 50; wx.fillRect(i * 6, 130 - h, 4, h * 2); }
-  waveOff++;
-  setTimeout(() => requestAnimationFrame(drawWave), STEP);
+/* ---------- 0. boot: an old vcr, waiting for a tape ---------- */
+// faint static, a breathing name, a tape counter. tap: "play", a tracking band rolls down, the site fades in from the dark.
+// only opacity and movement are animated (no blur, no stretching the page), so phones stay smooth.
+const snow = $('#snow'), sx = snow.getContext('2d'), snowImg = sx.createImageData(snow.width, snow.height);
+const vcrMode = $('#vcr-mode'), vcrClock = $('#vcr-clock'), bootT0 = performance.now();
+let booted = false;
+(function drawSnow() {
+  if (!snow.isConnected) return;
+  const d = snowImg.data;
+  for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+  sx.putImageData(snowImg, 0, 0);
+  if (!booted) { const s = Math.floor((performance.now() - bootT0) / 1000); vcrClock.textContent = `0:${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
+  setTimeout(() => requestAnimationFrame(drawSnow), 70);
 })();
 
-const boot = $('#boot'), crt = $('#crt-line');
+const boot = $('#boot');
 function drop() {
   if (booted) return;
   booted = true;
   play();                                  // must happen right inside the click, or browsers block the sound
-  sfx.init();
+  sfx.init(); sfx.tape();
   if (!isIOS) askMotion();
   startBeat();
   setTimeout(checkStarted, 2000);
   if (reduce) { boot.remove(); document.body.classList.remove('booting'); return; }
-  // the smooth way in: squash the wave into a line, flare it, then open the screen from that line
-  boot.classList.add('squash');
-  crt.classList.add('on');
-  setTimeout(() => {
-    boot.classList.add('open');
-    document.body.classList.remove('booting');
-    document.body.classList.add('power-on');
-  }, 200);
-  setTimeout(() => { boot.remove(); crt.remove(); document.body.classList.remove('power-on'); }, 1150);
+  vcrMode.textContent = '▶ play';
+  boot.classList.add('play');
+  setTimeout(() => { boot.classList.add('out'); document.body.classList.remove('booting'); }, 700);
+  setTimeout(() => boot.remove(), 1700);
 }
 boot.addEventListener('click', drop);
 addEventListener('keydown', (e) => { if (!booted && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); drop(); } });
@@ -1186,7 +1178,7 @@ function eggShake() {
     setTimeout(() => { verity.classList.remove('fall'); vBusy = false; }, 2600); }
 }
 // some browsers need permission before they report motion. on iphone that's a popup, so we only ask when someone taps verity.
-// everywhere else it's silent, so we ask at the "wait for drop" tap.
+// everywhere else it's silent, so we ask at the start tap.
 let motionAsked = false;
 function askMotion() {
   if (motionAsked) return; motionAsked = true;

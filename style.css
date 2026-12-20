@@ -35,28 +35,33 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='s'><feTurbulence type='fractalNoise' baseFrequency='1.6' numOctaves='1'/><feColorMatrix values='0 0 0 1 0  0 0 0 1 0  0 0 0 1 0  0 0 0 0 1'/></filter><rect width='100%' height='100%' filter='url(%23s)'/></svg>"); }
 #static.on { opacity: .22; }
 
-/* 0. boot, and the smooth way in: the sound wave squashes into one line, then the screen opens from that line like an old tv */
-#boot { position: fixed; inset: 0; z-index: 90; background: var(--ink); display: grid; place-items: center; cursor: pointer;
-  clip-path: inset(0 0 0 0); transition: clip-path 720ms cubic-bezier(.16,.84,.24,1); }
-.boot-wrap { width: min(760px, 88vw); transition: transform 200ms cubic-bezier(.7,0,.3,1), opacity 200ms ease; }
-.boot-title { text-align: center; font-size: clamp(18px, 4vw, 24px); margin-bottom: 16px; text-shadow: var(--glow); }
-#wave { width: 100%; height: clamp(60px, 14vw, 100px); display: block; }
-.boot-hint { text-align: center; color: var(--dim); font-size: 14px; margin-top: 20px; }
+/* 0. boot: an old vcr waiting for a tape. the way in only fades and slides things (no blur or stretching), so phones stay smooth */
+#boot { position: fixed; inset: 0; z-index: 90; background: var(--ink); display: grid; place-items: center; cursor: pointer; overflow: hidden;
+  transition: opacity 900ms ease; }
+#boot.out { opacity: 0; pointer-events: none; }
+#snow { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; opacity: .06; }
+#boot.play #snow { animation: snow-up 700ms steps(5) forwards; }
+@keyframes snow-up { to { opacity: .3; } }
+#boot::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.85) 100%), repeating-linear-gradient(0deg, rgba(0,0,0,.35) 0 2px, transparent 2px 4px); }
+.vcr { position: absolute; z-index: 1; margin: 0; font-size: clamp(15px, 4vw, 20px); letter-spacing: 2px; text-shadow: var(--glow); }
+.vcr-tl { top: max(18px, env(safe-area-inset-top)); left: max(20px, env(safe-area-inset-left)); }
+.vcr-br { bottom: max(22px, env(safe-area-inset-bottom)); right: max(20px, env(safe-area-inset-right)); color: var(--dim); text-shadow: none; }
+#boot.play .vcr-tl { animation: monitor 260ms steps(1) 2; }
+.boot-wrap { position: relative; z-index: 1; width: min(760px, 88vw); text-align: center; }
+.boot-title { font-size: clamp(30px, 10vw, 68px); letter-spacing: .22em; padding-left: .22em; text-shadow: var(--glow); animation: breathe 4.5s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { opacity: .8; } 50% { opacity: .35; } }
+.boot-sub { margin-top: 18px; font-size: clamp(14px, 3.6vw, 18px); letter-spacing: 3px; color: var(--dim); animation: monitor 1.6s steps(1) infinite; }
+.boot-hint { color: var(--dim); font-size: 13px; margin-top: 40px; opacity: .7; }
 .touch-yes { display: none; }
 @media (hover: none) { .touch-yes { display: inline; } .touch-no { display: none; } }
-#boot.squash .boot-wrap { transform: scaleY(.015); opacity: 0; }
-#boot.open { clip-path: inset(50% 0 50% 0); }
-#crt-line { position: fixed; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; z-index: 96; pointer-events: none; background: var(--light);
-  box-shadow: 0 0 18px 4px rgba(255,255,255,.8); transform: scaleX(0); opacity: 0; }
-#crt-line.on { animation: crt 900ms cubic-bezier(.2,.8,.2,1) forwards; }
-@keyframes crt {
-  0% { transform: scaleX(0); opacity: 1; }
-  22% { transform: scaleX(1); opacity: 1; }
-  45% { transform: scaleX(1) scaleY(1); opacity: 1; }
-  100% { transform: scaleX(1) scaleY(60); opacity: 0; }
-}
-body.power-on main, body.power-on .osd, body.power-on .rail { animation: power 900ms cubic-bezier(.2,.8,.2,1) both; }
-@keyframes power { 0% { filter: brightness(3) blur(8px); transform: scaleY(.92); opacity: 0; } 30% { opacity: 1; } 100% { filter: none; transform: none; opacity: 1; } }
+#boot.play .boot-wrap { animation: jolt 700ms steps(1) forwards; }
+@keyframes jolt { 0% { transform: translateX(0); } 15% { transform: translateX(-6px); opacity: .9; } 30% { transform: translateX(4px); opacity: .5; }
+  45% { transform: translateX(-2px); opacity: .8; } 60% { transform: none; opacity: .3; } 100% { opacity: 0; } }
+.track { position: absolute; left: 0; right: 0; top: 0; z-index: 2; height: 22vh; pointer-events: none; opacity: 0;
+  background: linear-gradient(transparent, rgba(255,255,255,.08) 30%, rgba(255,255,255,.28) 50%, rgba(255,255,255,.08) 70%, transparent); }
+#boot.play .track { animation: track 1s cubic-bezier(.5,0,.6,1) forwards; }
+@keyframes track { 0% { transform: translateY(-25vh); opacity: 1; } 100% { transform: translateY(105vh); opacity: 1; } }
 
 /* VCR on-screen display */
 .osd { position: fixed; z-index: 87; font-size: clamp(14px, 2.4vw, 20px); letter-spacing: 1px; text-shadow: var(--glow);
@@ -451,6 +456,18 @@ body.dim #vign { opacity: 1; transition: opacity 120ms; }
 .tracks a:hover .no, .tracks a:focus-visible .no { color: var(--ink); }
 .tracks a:hover .dots, .tracks a:focus-visible .dots { border-color: var(--ink); }
 .side-b { margin-top: 80px; }
+/* friends: empty tape slots for now */
+.friends { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 14px; max-width: 760px; }
+.friend { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 14px; align-items: center;
+  padding: 16px 16px 14px; border: 1px dashed var(--line); overflow: hidden;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 2px, transparent 2px 4px); }
+.friend .f-no { position: absolute; top: 8px; right: 10px; font-size: 12px; color: var(--dim); }
+.f-reels { grid-row: span 2; width: 54px; height: 30px; border: 1px solid var(--line); border-radius: 4px;
+  background: radial-gradient(circle at 28% 50%, transparent 5px, var(--line) 6px 7px, transparent 8px), radial-gradient(circle at 72% 50%, transparent 5px, var(--line) 6px 7px, transparent 8px); }
+.f-name { font-size: clamp(16px, 2.6vw, 20px); color: var(--dim); letter-spacing: 3px; }
+.f-sig { font-size: 12px; color: var(--dim); letter-spacing: 2px; animation: monitor 2.4s steps(1) infinite; }
+.friend:nth-child(2) .f-sig { animation-delay: -.6s; } .friend:nth-child(3) .f-sig { animation-delay: -1.3s; } .friend:nth-child(4) .f-sig { animation-delay: -1.9s; }
+.friends-note { margin-top: 14px; font-size: 13px; }
 /* the music video, shown as an old tv. sits above the scanlines (nothing is drawn over the player) */
 .tv { position: relative; z-index: 81; width: min(100%, 560px); aspect-ratio: 4 / 3; min-height: 200px; border: 1px solid var(--light); padding: 10px; background: #000; box-shadow: var(--glow); }
 /* the video is pinned to the inside edges of the box. (iphone safari got "height: 100%" wrong inside a fixed-shape box and the video spilled out) */
@@ -514,7 +531,7 @@ body.dim #vign { opacity: 1; transition: opacity 120ms; }
 /* safety: calm everything for people who ask for less motion */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-  #static, #crt-line { display: none; }
+  #static, #snow { display: none; }
 }
 
 

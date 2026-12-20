@@ -15,7 +15,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ccircle cx='8' cy='8' r='3' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/vcr-osd-mono.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 </head>
 <body class="scan booting">
 <div class="grain" aria-hidden="true"></div>
@@ -30,13 +30,16 @@
 
 <!-- 0. boot -->
 <div id="boot" role="button" tabindex="0" aria-label="enter the site (starts music)">
+  <canvas id="snow" width="72" height="128" aria-hidden="true"></canvas>
+  <p class="vcr vcr-tl" id="vcr-mode">■ stop</p>
+  <p class="vcr vcr-br" id="vcr-clock">0:00:00</p>
   <div class="boot-wrap">
-    <p class="boot-title">wait for drop...</p>
-    <canvas id="wave" width="1440" height="200" aria-hidden="true"></canvas>
+    <p class="boot-title">dependszu</p>
+    <p class="boot-sub">insert tape</p>
     <p class="boot-hint"><span class="touch-no">click or press any key</span><span class="touch-yes">tap anywhere</span> <span class="dim">· sound on</span></p>
   </div>
+  <i class="track" aria-hidden="true"></i>
 </div>
-<div id="crt-line" aria-hidden="true"></div>
 
 <!-- VCR on-screen display -->
 <div class="osd tl"><button id="autoplay" class="osd-btn" aria-label="play: scroll through the page by itself">► play</button>
@@ -211,10 +214,19 @@
       <li><a href="https://github.com/Dependszu" target="_blank" rel="noopener noreferrer"><span class="no">04</span><span>github</span><span class="dots"></span><span>dependszu</span></a></li>
     </ol>
 
-    <p class="chapter side-b">side b · now playing</p>
+    <p class="chapter side-b">side b · friends</p>
+    <ul class="friends" aria-label="friends' websites (coming soon)">
+      <li class="friend"><span class="f-no">01</span><i class="f-reels" aria-hidden="true"></i><span class="f-name">— — — —</span><span class="f-sig">no signal</span></li>
+      <li class="friend"><span class="f-no">02</span><i class="f-reels" aria-hidden="true"></i><span class="f-name">— — — —</span><span class="f-sig">no signal</span></li>
+      <li class="friend"><span class="f-no">03</span><i class="f-reels" aria-hidden="true"></i><span class="f-name">— — — —</span><span class="f-sig">no signal</span></li>
+      <li class="friend"><span class="f-no">04</span><i class="f-reels" aria-hidden="true"></i><span class="f-name">— — — —</span><span class="f-sig">no signal</span></li>
+    </ul>
+    <p class="friends-note dim">their tapes go here soon.</p>
+
+    <p class="chapter side-b">side c · now playing</p>
     <div class="tv"><div id="yt"></div></div>
 
-    <p class="chapter side-b">side c · the playlist</p>
+    <p class="chapter side-b">side d · the playlist</p>
     <div class="player"><iframe title="spotify playlist: miscellaneous" src="https://open.spotify.com/embed/playlist/09yzYVWlXr26s6WBWxOamq" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe></div>
   </section>
 </main>
@@ -226,6 +238,6 @@
   <p class="credit">© 2026 dependszu · all rights reserved<br>font: vcr osd mono by riciery leal · music: pale flesh, air war, child i will hurt you, mercenary by crystal castles · back homë by yeat<br>holliday and deadlock belong to valve · art from the deadlock wiki</p>
 </section>
 
-<script src="tape.js?v=22"></script>
+<script src="tape.js?v=23"></script>
 </body>
 </html>
