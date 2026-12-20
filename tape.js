@@ -1269,7 +1269,7 @@ const DEMO = [
     };
     im.src = src;
   };
-  draw($('#ti-dots'), 'img/tiana-face.jpg');
+  draw($('#ti-dots'), 'img/tiana-face.jpg?v=3');
   draw($('#ti-eyes'), 'img/tiana-eyes.jpg');
   const sec = $('#tiana'), card = $('#ti-card'), eyes = $('#ti-eyes-fig');
   // click or tap a picture: her real colors fade in, and stay until you click it again (the sticker is its own button)
