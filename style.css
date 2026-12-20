@@ -789,15 +789,20 @@ body.late .verity img { transition: transform 300ms; }
 @media (max-width: 760px) { .gm-grid { grid-template-columns: 1fr; max-width: 440px; } }
 @media (prefers-reduced-motion: reduce) { .board.merge .piece { transition: opacity 200ms; transform: none; } .piece.on { animation: none; } }
 
-/* the real 3D pieces: drawn on a canvas in each button. until they load (or with no 3D), the chrome drawings show */
-.pc-3d { position: absolute; inset: 0; width: 100%; height: 100%; display: none; pointer-events: none; filter: grayscale(1) contrast(1.15); }
-.has3d > .pc-3d { display: block; }
-.has3d > .pc-art { visibility: hidden; }
-.piece.has3d { width: 23%; }
-.piece.has3d:not(.on) { filter: brightness(.72) contrast(1.1); }
-.piece.has3d:not(.on):hover, .piece.has3d:not(.on):focus-visible { filter: brightness(.95); }
-.king.has3d { width: 32%; }
+/* solomon's board in 3D (games3d.js). until it loads, or with no 3D, the flat chrome pieces show */
+.board.three { aspect-ratio: 1 / 1; }
+.board.three::before { display: none; }
+.gm-3d { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; filter: grayscale(1) contrast(1.12); touch-action: manipulation; }
+/* the buttons stay for keyboards and screen readers, but you see and click the 3D pieces */
+.board.three .pieces { left: 0; right: 0; bottom: 0; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.board.three .piece { transition: none; animation: none; }
+.board.three .king { display: none; }
 .board-say { z-index: 7; }
+.board-top { z-index: 7; }
 
 /* the play button is just an icon now: a square-ish box */
 #autoplay { min-width: 34px; text-align: center; letter-spacing: 0; }
+
+/* on the 3D board the flash is short and soft, so you can see the board jump */
+.board.three .board-flash.on { animation: b-flash3 380ms ease-out forwards; }
+@keyframes b-flash3 { 0% { opacity: .55; } 100% { opacity: 0; } }

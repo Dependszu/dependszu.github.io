@@ -1422,12 +1422,12 @@ const KING_URL = '';
       if (!reduce) { const st = $('#static'); st.classList.add('burst'); setTimeout(() => st.classList.remove('burst'), 380);
         restart(document.body, 'quake'); setTimeout(() => document.body.classList.remove('quake'), 800); }
       board.classList.add('crowned'); setSay('checkmate.', true); spark(reduce ? 0 : 7);
-    }, reduce ? 200 : 950);
+    }, reduce ? 200 : 1500);
     setTimeout(() => {
       if (url) { sfx.peel(); const st = $('#static'); st.classList.add('burst'); setTimeout(() => { location.href = url; }, reduce ? 0 : 450); return; }
       setSay("the king's board isn't ready yet.");
       setTimeout(reset, 2600);
-    }, reduce ? 1400 : 2700);
+    }, reduce ? 1400 : 4000);
   }
   pieces.forEach((p, i) => p.addEventListener('click', () => {
     if (busy || p.classList.contains('on')) return;
