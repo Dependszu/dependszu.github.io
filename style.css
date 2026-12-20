@@ -691,16 +691,23 @@ body.late .verity img { transition: transform 300ms; }
   .discord .card-foot { grid-area: foot; }
 }
 @media (max-width: 640px) { .cards.one { max-width: 100%; } }
+/* all-time views: top right, just left of the bpm (js lines it up). phones: a small line under the bpm */
+.osd.views { font-size: clamp(12px, 1.5vw, 15px); color: var(--dim); letter-spacing: 1px; pointer-events: none; }
+.osd.views b { font-weight: normal; color: var(--light); }
+.osd.views[hidden] { display: none; }
+@media (max-width: 760px) { .osd.views { top: calc(max(12px, env(safe-area-inset-top)) + 26px); right: max(20px, env(safe-area-inset-right)) !important; font-size: 11px; } }
 /* computers (with a mouse): the secrets button is invisible until you hover its spot; then it fades in. it stays while the list is open */
 @media (hover: hover) {
   .osd.secrets { opacity: 0; transition: opacity 350ms ease; }
   .osd.secrets:hover, .osd.secrets:focus-visible, .osd.secrets[aria-expanded="true"] { opacity: 1; }
 }
-/* phones and tablets (no mouse): the secrets button stays faint until you tap it */
+/* phones and tablets (no mouse): the secrets button sits in the top bar, in the middle, like the rest of the hud. its list opens under it */
 @media (hover: none) {
-  .osd.secrets { opacity: .35; animation: none; box-shadow: none; transition: opacity 200ms; }
-  .osd.secrets[aria-expanded="true"] { opacity: 1; }
+  .osd.secrets { top: max(12px, env(safe-area-inset-top)); left: 50%; right: auto; transform: translateX(-50%);
+    font-size: 11px; letter-spacing: 1px; padding: 5px 9px; white-space: nowrap; animation: none; box-shadow: none; }
+  .sec-list { top: calc(max(12px, env(safe-area-inset-top)) + 44px); left: 50%; right: auto; margin-left: calc(min(360px, 100vw - 40px) / -2); }
 }
+@media (hover: none) and (max-width: 360px) { .osd.secrets { font-size: 10px; letter-spacing: 0; padding: 4px 7px; } }   /* very narrow phones: a bit smaller, so it clears the bpm */
 /* phones and small tablets: the same margin on both sides, and every block centred.
    the left margin used to be bigger to make room for the tape rail, which pushed everything right */
 @media (max-width: 760px) {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- lock-down: this page may only load its own files, plus youtube (music), spotify (playlist), lanyard + discord (live status) -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.youtube.com https://s.ytimg.com; style-src 'self'; img-src 'self' data: blob: https://cdn.discordapp.com https://media.discordapp.net https://i.scdn.co; font-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://open.spotify.com; connect-src 'self' blob: https://api.lanyard.rest wss://api.lanyard.rest; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.youtube.com https://s.ytimg.com; style-src 'self'; img-src 'self' data: blob: https://cdn.discordapp.com https://media.discordapp.net https://i.scdn.co; font-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://open.spotify.com; connect-src 'self' blob: https://api.lanyard.rest wss://api.lanyard.rest https://abacus.jasoncameron.dev; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="robots" content="index, follow, noai, noimageai">
 <title>dependszu</title>
@@ -23,7 +23,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ccircle cx='8' cy='8' r='3' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/vcr-osd-mono.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=48">
+<link rel="stylesheet" href="style.css?v=50">
 </head>
 <body class="scan booting">
 <!-- the background: dependszu's own chrome logo, a dot mesh that glows around the pointer, and sparkles -->
@@ -59,6 +59,7 @@
 <div class="osd tl"><button id="autoplay" class="osd-btn" aria-label="play: scroll through the page by itself" data-s="play">►</button>
   <div class="speeds" id="speeds" role="group" aria-label="scroll speed" hidden><button data-x="1" aria-pressed="true">1x</button><button data-x="2" aria-pressed="false">2x</button><button data-x="3" aria-pressed="false">3x</button><button data-x="4" aria-pressed="false">4x</button></div></div>
 <div class="osd tr" aria-hidden="true"><span id="bpm">140</span> bpm <span class="beatdot" id="beatdot"></span></div>
+<div class="osd views" id="views" hidden><b id="views-n">0</b> views</div>
 <button class="osd secrets" id="secrets" type="button" aria-expanded="false" aria-controls="sec-list">secrets 0/15</button>
 <div class="sec-list" id="sec-list" hidden role="dialog" aria-label="secrets">
   <p class="sec-head"><span>secrets</span><span id="sec-n">0/15</span></p>
@@ -320,7 +321,7 @@
 
 <p class="stk-tag" id="stk-tag" aria-hidden="true"><b>simurgh</b><span>clemen's oc</span></p>
 
-<script src="tape.js?v=53"></script>
+<script src="tape.js?v=55"></script>
 <script type="module" src="games3d.js?v=48"></script>
 </body>
 </html>

@@ -1484,3 +1484,24 @@ const KING_URL = 'https://cory-chess.pages.dev/';
   }));
   addEventListener('pageshow', (e) => { if (e.persisted) reset(); });   // back button: the board is fresh again
 })();
+
+/* ---------- all-time views, top right. each browser is counted once: reloading or coming back later doesn't add another view ---------- */
+// counted by abacus (a free public counter, no sign-up). only the real site counts; a test copy uses its own test counter
+(() => {
+  const el = $('#views'), num = $('#views-n'), bpmEl = $('.osd.tr'); if (!el) return;
+  const key = location.hostname === 'dependszu.github.io' ? 'dependszu-github-io/views' : 'dependszu-github-io/views-test';
+  let counted = false; try { counted = localStorage.getItem('viewed') === '1'; if (!counted) localStorage.setItem('viewed', '1'); } catch (e) {}   // marked before asking: the counter is slow, and leaving early mustn't count twice
+  function place() {   // just left of the bpm (on phones css puts it under the bpm instead)
+    if (innerWidth <= 760) { el.style.right = ''; return; }
+    el.style.right = Math.round(innerWidth - bpmEl.getBoundingClientRect().left + 18) + 'px';
+  }
+  fetch(`https://abacus.jasoncameron.dev/${counted ? 'get' : 'hit'}/${key}`, { cache: 'no-store', referrerPolicy: 'no-referrer' })
+    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then((d) => {
+      if (typeof d.value !== 'number') return;
+      num.textContent = d.value.toLocaleString('en-US'); el.hidden = false; place();
+    })
+    .catch(() => {});   // if the counter is down, nothing shows
+  addEventListener('resize', place);
+  if (window.ResizeObserver) new ResizeObserver(place).observe(bpmEl);   // the bpm's width changes a little ("~140")
+})();
