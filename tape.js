@@ -1252,3 +1252,26 @@ const DEMO = [
   addEventListener('pointerdown', (e) => { if (current >= 0 && !(e.target.closest && e.target.closest('.friend'))) untune(0); }, { passive: true });
   list.addEventListener('focusout', () => setTimeout(() => { if (!list.contains(document.activeElement)) untune(); }, 0));
 })();
+
+/* ---------- 4. tiana: her picture in washed-out dots, her real colors when you hover or tap ---------- */
+(() => {
+  const draw = (canvas, src) => {
+    const im = new Image();
+    im.onload = () => {
+      const W = canvas.width, H = canvas.height, x = canvas.getContext('2d', { willReadFrequently: true });
+      const s = Math.max(W / im.naturalWidth, H / im.naturalHeight), dw = im.naturalWidth * s, dh = im.naturalHeight * s;
+      x.drawImage(im, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      const L = stretch(lumOf(x, 0, 0, W, H), 0.95); for (let i = 0; i < L.length; i++) L[i] *= 0.74;   // washed out, like verity
+      x.putImageData(dither(L, W, H, 128, x.createImageData(W, H)), 0, 0);
+    };
+    im.src = src;
+  };
+  draw($('#ti-dots'), 'img/tiana-face.jpg');
+  draw($('#ti-eyes'), 'img/tiana-eyes.jpg');
+  const sec = $('#tiana'), card = $('#ti-card'), eyes = $('#ti-eyes-fig');
+  // phones have no hover: a tap keeps her in color until you tap again
+  const toggle = (el) => () => { const on = el.classList.toggle('color'); sec.classList.toggle('color', card.classList.contains('color') || eyes.classList.contains('color')); if (on) sfx.hiss(0.5); };
+  card.addEventListener('click', toggle(card));
+  eyes.addEventListener('click', toggle(eyes));
+  eyes.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') sfx.hiss(0.4); });
+})();

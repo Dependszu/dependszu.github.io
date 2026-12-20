@@ -15,7 +15,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ccircle cx='8' cy='8' r='3' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/vcr-osd-mono.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 </head>
 <body class="scan booting">
 <div class="grain" aria-hidden="true"></div>
@@ -70,7 +70,7 @@
 </div>
 
 <nav class="rail" aria-label="tape position">
-  <a href="#top" data-ch="00">00</a><a href="#about" data-ch="01">01</a><a href="#live" data-ch="02">02</a><a href="#main" data-ch="03">03</a><a href="#clips" data-ch="04">04</a><a href="#links" data-ch="05">05</a><a href="#end" data-ch="06">06</a>
+  <a href="#top" data-ch="00">00</a><a href="#about" data-ch="01">01</a><a href="#live" data-ch="02">02</a><a href="#main" data-ch="03">03</a><a href="#tiana" data-ch="04">04</a><a href="#clips" data-ch="05">05</a><a href="#links" data-ch="06">06</a><a href="#end" data-ch="07">07</a>
   <i id="head"></i>
 </nav>
 
@@ -158,9 +158,43 @@
     </div>
   </section>
 
+  <!-- 4. tiana -->
+  <section id="tiana" class="tiana" data-ch="04">
+    <p class="chapter">04 · oc</p>
+    <div class="ti-grid">
+      <article class="card tilt ti-card" id="ti-card">
+        <div class="card-in">
+          <p class="card-top"><span>original character</span><span>dependszu</span></p>
+          <div class="ti-art">
+            <canvas id="ti-dots" width="300" height="421" role="img" aria-label="tiana, a cowgirl with curly black hair and a brown hat, in black and white dots"></canvas>
+            <img class="ti-color" src="img/tiana-face.jpg" alt="" loading="lazy" decoding="async">
+          </div>
+          <div class="hc-name"><p class="hc-title">tiana</p><p class="hc-tags dim">cowgirl · confident · warm</p></div>
+        </div>
+        <i class="glare" aria-hidden="true"></i>
+      </article>
+      <div class="ti-file">
+        <p class="kit-line">howdy. she's mine.</p>
+        <p class="ti-bio">a cowgirl who rode in off the range and never really left. she wears her hat low, keeps her boots muddy and has a tiny friend stuck to her cheek. she'll call you "partner" within a minute of meeting you.</p>
+        <dl class="ti-stats">
+          <div><dt>personality</dt><dd>confident · independent · charismatic · warm · outgoing</dd></div>
+          <div><dt>likes</dt><dd>quick-draw duels · tall tales · dancing · phonk · head pats</dd></div>
+          <div><dt>look</dt><dd>curly black hair · red eyes · piercings · a hat with three pink studs</dd></div>
+        </dl>
+        <p class="ti-pal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><span class="dim">her colors</span></p>
+      </div>
+    </div>
+    <figure class="ti-eyes" id="ti-eyes-fig">
+      <canvas id="ti-eyes" width="450" height="238" role="img" aria-label="a close-up of tiana's red eyes"></canvas>
+      <img class="ti-color" src="img/tiana-eyes.jpg" alt="" loading="lazy" decoding="async">
+      <i class="ti-track" aria-hidden="true"></i>
+    </figure>
+    <p class="ti-credit dim">tiana is dependszu's oc · character sheet by <a href="https://vgen.co/hishiheto" target="_blank" rel="noopener noreferrer">hishi (hishimeto)</a> · first art by <a href="https://vgen.co/zenyillust" target="_blank" rel="noopener noreferrer">zenyillust</a> · outfit inspired by tifa lockhart</p>
+  </section>
+
   <!-- 5. clips -->
-  <section id="clips" class="clips" data-ch="04">
-    <p class="chapter">04 · clips</p>
+  <section id="clips" class="clips" data-ch="05">
+    <p class="chapter">05 · clips</p>
 
     <article class="clip">
       <div class="screen s-ae" aria-hidden="true"><div class="tl-rows"><i></i><i></i><i></i></div><span class="ph"></span><span class="ae-tc">0;00;00;00</span></div>
@@ -206,8 +240,8 @@
   </section>
 
   <!-- 5. links -->
-  <section id="links" class="links" data-ch="05">
-    <p class="chapter">05 · side a</p>
+  <section id="links" class="links" data-ch="06">
+    <p class="chapter">06 · side a</p>
     <ol class="tracks">
       <li><a href="https://steamcommunity.com/id/dependszu/" target="_blank" rel="noopener noreferrer"><span class="no">01</span><span>steam</span><span class="dots"></span><span>dependszu</span></a></li>
       <li><a href="https://discord.com/users/331643852383453184" target="_blank" rel="noopener noreferrer"><span class="no">02</span><span>discord</span><span class="dots"></span><span>add me</span></a></li>
@@ -228,12 +262,12 @@
 </main>
 
 <!-- 6. end -->
-<section id="end" class="end" data-ch="06" aria-label="end of tape">
+<section id="end" class="end" data-ch="07" aria-label="end of tape">
   <i class="dot"></i>
   <a href="#top" id="rew">rewind ↺</a>
-  <p class="credit">© 2026 dependszu · all rights reserved<br>font: vcr osd mono by riciery leal · music: pale flesh, air war, child i will hurt you, mercenary by crystal castles · back homë by yeat<br>holliday and deadlock belong to valve · art from the deadlock wiki</p>
+  <p class="credit">© 2026 dependszu · all rights reserved<br>font: vcr osd mono by riciery leal · music: pale flesh, air war, child i will hurt you, mercenary by crystal castles · back homë by yeat<br>tiana's sheet by hishi (hishimeto) · holliday and deadlock belong to valve · art from the deadlock wiki</p>
 </section>
 
-<script src="tape.js?v=24"></script>
+<script src="tape.js?v=25"></script>
 </body>
 </html>
