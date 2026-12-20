@@ -619,9 +619,9 @@ body.late .verity img { transition: transform 300ms; }
 .ti-art canvas, .ti-art img, .ti-eyes canvas, .ti-eyes img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
 .ti-art canvas, .ti-eyes canvas { image-rendering: pixelated; }
 .ti-color { opacity: 0; transition: opacity 700ms ease, filter 700ms ease; filter: saturate(.4) brightness(1.4) contrast(1.2); pointer-events: none; }
-.ti-card.hover .ti-color, .ti-card.color .ti-color, .ti-eyes:hover .ti-color, .ti-eyes.color .ti-color { opacity: 1; filter: none; }
+.ti-card.color .ti-color, .ti-eyes.color .ti-color { opacity: 1; filter: none; }
 .ti-card .hc-name { position: relative; z-index: 1; margin: 0 6px; padding-top: 14px; background: none; }
-.ti-card.hover .hc-title, .ti-card.color .hc-title { text-shadow: 0 0 6px #fff, 0 0 30px rgba(255,255,255,.9); }
+.ti-card.color .hc-title { text-shadow: 0 0 6px #fff, 0 0 30px rgba(255,255,255,.9); }
 .ti-bio { line-height: 1.7; margin-bottom: 22px; max-width: 46ch; }
 .ti-stats > div { display: flex; gap: 14px; padding: 9px 0; border-top: 1px solid var(--line); }
 .ti-stats dt { width: 7.5em; flex: none; color: var(--dim); }

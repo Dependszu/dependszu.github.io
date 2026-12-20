@@ -1272,11 +1272,10 @@ const DEMO = [
   draw($('#ti-dots'), 'img/tiana-face.jpg');
   draw($('#ti-eyes'), 'img/tiana-eyes.jpg');
   const sec = $('#tiana'), card = $('#ti-card'), eyes = $('#ti-eyes-fig');
-  // phones have no hover: a tap keeps her in color until you tap again
+  // click or tap a picture: her real colors fade in, and stay until you click it again (the sticker is its own button)
   const toggle = (el) => () => { const on = el.classList.toggle('color'); sec.classList.toggle('color', card.classList.contains('color') || eyes.classList.contains('color')); if (on) sfx.hiss(0.5); };
   card.addEventListener('click', toggle(card));
   eyes.addEventListener('click', toggle(eyes));
-  eyes.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') sfx.hiss(0.4); });
 })();
 
 /* ---------- the sticker on tiana's cheek: a hidden way to a friend's site ---------- */
