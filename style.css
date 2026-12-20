@@ -672,3 +672,7 @@ body.late .verity img { transition: transform 300ms; }
 .stk-tag b { display: block; font-weight: normal; font-size: 20px; letter-spacing: 4px; text-shadow: 0 0 6px #fff, 0 0 18px rgba(255,255,255,.8); }
 .stk-tag span { display: block; margin-top: 2px; font-size: 12px; letter-spacing: 2px; color: var(--dim); }
 .stk-tag.on b { animation: monitor 1.2s steps(1) 1; }
+/* once her picture is in colour, the sticker's outline goes thin and faint */
+.ti-card.color .s-face { --ring: url("img/simurgh-face-thin.png"); }
+.ti-eyes.color .s-eyes { --ring: url("img/simurgh-eyes-thin.png"); }
+.ti-card.color .ti-stk:not(:hover):not(:focus-visible), .ti-eyes.color .ti-stk:not(:hover):not(:focus-visible) { animation: none; filter: none; opacity: .35; }
