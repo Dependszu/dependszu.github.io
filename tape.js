@@ -116,6 +116,9 @@ const sfx = (() => {
         const env = Math.min(1, t / 0.01) * (x < 0.7 ? 1 : (1 - x) / 0.3);
         return Math.tanh(body * 5) * env * 0.75 + Math.tanh(thud(sub, t, 120, 30, 8, 2.5) * 3) * 0.8;
       }, 0.9); },
+    // peeling the sticker off: a rising papery rip
+    peel() { if (!ok('peel', 400)) return; const n = lp(0.3);
+      play(0.45, (t, x) => n(rnd()) * (Math.floor(t * 90 * (1 + x * 3)) % 2 ? 1 : 0.3) * Math.sin(Math.PI * Math.min(1, x * 1.3)), 0.35); },
     // a secret found: two low, eerie notes, like a music box in the dark
     found() { if (!ok('found', 300)) return; const a = osc(), b = osc();
       play(1.2, (t) => Math.sin(a(392)) * Math.exp(-t * 6) * 0.6 + (t > 0.18 ? Math.sin(b(370)) * Math.exp(-(t - 0.18) * 4) * 0.6 : 0), 0.22); },
@@ -962,7 +965,7 @@ layoutRail();
 
 /* ---------- extras ---------- */
 const EGGS = { honor: 'honor lost', offer: "verity's offer", terminal: 'the terminal', idle: 'screensaver',
-  away: 'come back', late: '3:33', shake: 'shaken' };
+  away: 'come back', late: '3:33', shake: 'shaken', sticker: 'stuck on her cheek' };
 // locked: each entry opens only with the right phrase. the phrases are not in this repo.
 const VAULT = {
   '1622d8a0cc7868bcd17e052f1ef4f3cf': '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',
@@ -1274,4 +1277,25 @@ const DEMO = [
   card.addEventListener('click', toggle(card));
   eyes.addEventListener('click', toggle(eyes));
   eyes.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') sfx.hiss(0.4); });
+})();
+
+/* ---------- the sticker on tiana's cheek: a hidden way to a friend's site ---------- */
+// put the link here when it's ready (https only). clicking the glowing sticker then takes you there.
+const STICKER_URL = 'https://clemenstime.github.io/';
+(() => {
+  const url = (() => { try { const x = new URL(STICKER_URL); return x.protocol === 'https:' ? x.href : null; } catch (e) { return null; } })();
+  let going = false;
+  document.querySelectorAll('.ti-stk').forEach((b) => {
+    b.addEventListener('pointerdown', (e) => e.stopPropagation());          // don't tilt or recolor the card underneath
+    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') sfx.blip(400); });
+    b.addEventListener('click', (e) => {
+      e.stopPropagation(); egg('sticker');
+      if (!url) { sfx.blip(300); restart(b, 'nope'); return; }                // no link yet: a little wiggle, nowhere to go
+      if (going) return; going = true;
+      sfx.peel(); if (navigator.vibrate) navigator.vibrate(30);
+      if (!reduce) { const st = $('#static'); st.classList.add('burst'); }
+      setTimeout(() => { location.href = url; }, reduce ? 0 : 380);
+    });
+  });
+  addEventListener('pageshow', () => { going = false; $('#static').classList.remove('burst'); });   // coming back with the back button
 })();
