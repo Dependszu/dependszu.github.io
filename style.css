@@ -676,3 +676,24 @@ body.late .verity img { transition: transform 300ms; }
 .ti-card.color .s-face { --ring: url("img/simurgh-face-thin.png"); }
 .ti-eyes.color .s-eyes { --ring: url("img/simurgh-eyes-thin.png"); }
 .ti-card.color .ti-stk:not(:hover):not(:focus-visible), .ti-eyes.color .ti-stk:not(:hover):not(:focus-visible) { animation: none; filter: none; opacity: .35; }
+/* the discord card: as wide as the other sections, two columns on wide screens */
+.cards.one { grid-template-columns: minmax(0, 1fr); max-width: 900px; }
+.discord .card-in { min-height: 260px; }
+.discord .dc-av { width: 104px; height: 104px; }
+.discord .dc-ring { width: 24px; height: 24px; }
+.discord .dc-name { font-size: clamp(26px, 3.4vw, 36px); }
+.discord .dc-status { font-size: 16px; margin-top: 4px; }
+.discord .dc-custom { font-size: 16px; }
+.discord .dc-acts { font-size: 16px; gap: 14px; }
+.discord .dc-acts img { width: 64px; height: 64px; }
+.discord .dc-acts .t { font-size: 13px; }
+@media (min-width: 761px) {
+  .discord .card-in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); grid-template-rows: auto auto 1fr auto;
+    grid-template-areas: "top top" "who acts" "custom acts" "foot foot"; column-gap: 32px; }
+  .discord .card-top { grid-area: top; }
+  .discord .dc-who { grid-area: who; align-self: start; }
+  .discord .dc-custom { grid-area: custom; align-self: start; }
+  .discord .dc-acts { grid-area: acts; margin-top: 0; border-left: 1px solid var(--line); padding-left: 28px; }
+  .discord .card-foot { grid-area: foot; }
+}
+@media (max-width: 640px) { .cards.one { max-width: 100%; } }
