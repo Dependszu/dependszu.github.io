@@ -120,7 +120,7 @@ section { position: relative; }
 
 /* 1. the collage: printed photos packed edge to edge, dark and soft, like a moodboard */
 .hero { min-height: calc(100svh - var(--deck-h)); display: grid; place-items: center; padding: 64px 0 24px; }
-.collage-wrap { position: relative; width: min(calc(100svh - var(--deck-h) - 130px), 92vw, 760px); min-width: 200px; aspect-ratio: 1;
+.collage-wrap { position: relative; width: min(calc(100vh - var(--deck-h) - 130px), 100%, 760px); width: min(calc(100svh - var(--deck-h) - 130px), 100%, 760px); min-width: 200px; aspect-ratio: 1;
   background: #0b0b0b; box-shadow: 0 30px 80px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.08); }
 #collage { width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: crosshair; }
 .collage-wrap.glitch { box-shadow: 0 30px 80px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.3), 0 0 30px rgba(255,255,255,.15); }
@@ -729,4 +729,16 @@ body.late .verity img { transition: transform 300ms; }
 @media (hover: none) {
   .osd.secrets { opacity: .35; animation: none; box-shadow: none; transition: opacity 200ms; }
   .osd.secrets[aria-expanded="true"] { opacity: 1; }
+}
+/* phones and small tablets: the same margin on both sides, and every block centred.
+   the left margin used to be bigger to make room for the tape rail, which pushed everything right */
+@media (max-width: 760px) {
+  main { --side: max(30px, calc(env(safe-area-inset-left) + 28px), calc(env(safe-area-inset-right) + 14px));
+    padding-left: var(--side); padding-right: var(--side); width: 100%; }
+  main > section > * { margin-left: auto; margin-right: auto; }
+  .cards, .hero-grid, .ti-grid, .friends, .tracks, .player, .label, .screen { margin-left: auto; margin-right: auto; }
+}
+/* older browsers without overflow: clip (safari before 16): stop tilted cards from letting the page slide sideways */
+@supports not (overflow-x: clip) {
+  html, body { overflow-x: hidden; }
 }
