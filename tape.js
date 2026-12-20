@@ -37,6 +37,8 @@ document.getElementById('d-artist').textContent = '— ' + SONGS[0].artist;
 // Dull, dark and muffled, like a tape deck in a basement. Everything is low and soft, nothing bright:
 // each sound is built sample by sample, then all of it goes through a low-pass filter (cuts the highs) and a dark
 // echo room. They follow the music volume and mute. The honor sound is dependszu's own recording (honor.mp3).
+// how loud the sound effects are overall (1 = full). the music has its own slider.
+const SFX_LEVEL = 0.45;
 const sfx = (() => {
   let ac = null, out = null, honorBuf = null;
   const last = {}, TAU = Math.PI * 2;
@@ -52,7 +54,7 @@ const sfx = (() => {
     const room = ac.createConvolver(), sr = ac.sampleRate, n = Math.floor(sr * 2.4), ir = ac.createBuffer(2, n, sr);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0; for (let i = 0; i < n; i++) { y += 0.08 * (rnd() - y); d[i] = y * Math.pow(1 - i / n, 3); } }
     room.buffer = ir; const wet = ac.createGain(); wet.gain.value = 0.55;
-    out.connect(dull); dull.connect(comp); dull.connect(room); room.connect(wet).connect(comp); comp.connect(ac.destination);
+    out.connect(dull); dull.connect(comp); dull.connect(room); room.connect(wet).connect(comp); const level = ac.createGain(); level.gain.value = SFX_LEVEL; comp.connect(level).connect(ac.destination);
     fetch('honor.mp3').then((r) => r.arrayBuffer())
       .then((b) => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).then((b) => { honorBuf = b; }).catch(() => {});
     addEventListener('pointerdown', () => { if (ac.state === 'suspended') ac.resume(); }, { passive: true });
