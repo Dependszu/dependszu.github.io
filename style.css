@@ -691,6 +691,11 @@ body.late .verity img { transition: transform 300ms; }
   .discord .card-foot { grid-area: foot; }
 }
 @media (max-width: 640px) { .cards.one { max-width: 100%; } }
+/* computers (with a mouse): the secrets button is invisible until you hover its spot; then it fades in. it stays while the list is open */
+@media (hover: hover) {
+  .osd.secrets { opacity: 0; transition: opacity 350ms ease; }
+  .osd.secrets:hover, .osd.secrets:focus-visible, .osd.secrets[aria-expanded="true"] { opacity: 1; }
+}
 /* phones and tablets (no mouse): the secrets button stays faint until you tap it */
 @media (hover: none) {
   .osd.secrets { opacity: .35; animation: none; box-shadow: none; transition: opacity 200ms; }

@@ -1110,19 +1110,15 @@ function renderSecrets() {
   });
   return n;
 }
-// fades in and out. with a mouse it opens while you hover the button (or the list); on a phone, tap it
-let secOpen = false, secT = 0, lastPointer = 'mouse';
+// fades in and out. click (or tap) the button to open it; click it again, click anywhere else or press esc to close it.
+// (on a computer the button itself only shows while you hover it: see style.css)
+let secOpen = false, secT = 0;
 function openSecrets(on) {
   clearTimeout(secT); if (on === secOpen) return; secOpen = on; secretsEl.setAttribute('aria-expanded', on);
   if (on) { secList.hidden = false; requestAnimationFrame(() => secList.classList.add('on')); sfx.blip(500); }
   else { secList.classList.remove('on'); secT = setTimeout(() => { if (!secOpen) secList.hidden = true; }, 260); }
 }
-addEventListener('pointerdown', (e) => { lastPointer = e.pointerType; }, { passive: true, capture: true });
-[secretsEl, secList].forEach((el) => {
-  el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') openSecrets(true); });
-  el.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { clearTimeout(secT); secT = setTimeout(() => openSecrets(false), 220); } });
-});
-secretsEl.addEventListener('click', (e) => { e.stopPropagation(); if (lastPointer === 'mouse' && secOpen && e.detail) return; openSecrets(!secOpen); });
+secretsEl.addEventListener('click', (e) => { e.stopPropagation(); openSecrets(!secOpen); });
 secItems.addEventListener('click', (e) => { const li = e.target.closest('li.hid'); if (li) { li.classList.toggle('show'); sfx.tick(); } });
 secItems.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('li.hid')) { e.preventDefault(); e.target.click(); } });
 addEventListener('pointerdown', (e) => { if (!secList.hidden && !(e.target.closest && e.target.closest('#sec-list, #secrets'))) openSecrets(false); }, { passive: true });
