@@ -23,9 +23,15 @@
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ccircle cx='8' cy='8' r='3' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/vcr-osd-mono.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=35">
+<link rel="stylesheet" href="style.css?v=36">
 </head>
 <body class="scan booting">
+<!-- the background: dependszu's own chrome logo, a dot mesh that glows around the pointer, and sparkles -->
+<div id="bg" aria-hidden="true">
+  <i class="bg-halo"></i>
+  <div class="bg-art"><div class="bg-float"><i class="bg-logo"></i></div></div>
+  <i class="bg-mesh"></i><i class="bg-mesh still"></i>
+</div>
 <div class="grain" aria-hidden="true"></div>
 <div id="static" aria-hidden="true"></div>
 <div id="tint-lo" class="tint" aria-hidden="true"></div><div id="tint-hi" class="tint" aria-hidden="true"></div>
@@ -105,7 +111,7 @@
     <p class="subs" id="subs" aria-hidden="true"></p>
     <dl class="label" aria-label="about dependszu">
       <div><dt>age</dt><dd>18</dd></div>
-      <div><dt>does</dt><dd>video edits, cut on the beat</dd></div>
+      <div><dt>does</dt><dd>video edits</dd></div>
       <div><dt>now</dt><dd>building things with claude</dd></div>
       <div><dt>learning</dt><dd>macos</dd></div>
       <div><dt>headed for</dt><dd>electrical engineering</dd></div>
@@ -285,6 +291,6 @@
 
 <p class="stk-tag" id="stk-tag" aria-hidden="true"><b>simurgh</b><span>clemen's oc</span></p>
 
-<script src="tape.js?v=36"></script>
+<script src="tape.js?v=37"></script>
 </body>
 </html>

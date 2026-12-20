@@ -707,7 +707,7 @@ onBeat(() => {
 });
 
 /* ---------- 2. about: words arrive two per beat ---------- */
-const lines = ['dependszu. 18.', 'i cut video to the beat.', 'right now: building with claude and learning macos.', 'next stop: electrical engineering.', 'after hours: call of duty and deadlock.'];
+const lines = ['dependszu. 18.', 'i make edits.', 'right now: building with claude and learning macos.', 'next stop: electrical engineering.', 'after hours: call of duty and deadlock.'];
 const subs = $('#subs');
 if (reduce) subs.textContent = lines.join(' ');
 else {
@@ -1419,4 +1419,34 @@ const STICKER_URL = 'https://clemenstime.github.io/';
     });
   });
   addEventListener('pageshow', () => { going = false; tag.classList.remove('on'); $('#static').classList.remove('burst'); });   // coming back with the back button
+})();
+
+/* ---------- the background: the chrome logo drifts, sparkles pop on its shiny spots, the dot mesh glows near you ---------- */
+(() => {
+  const bg = $('#bg'), art = $('.bg-art'); if (!bg) return;
+  // the brightest spots on the chrome logo, as % across and down (found from the picture)
+  const SHINE = [[17,41.2],[75.9,59.1],[34.4,67.5],[90.2,74.4],[19.2,46.2],[38.5,48.1],[10,78.9],[33.4,34.7],[95.4,81.4],[24.8,57.1],[67.1,44.7],[64.5,66.5],
+    [70.5,64.5],[11.9,23.8],[52.4,45.2],[43.2,54.6],[27.4,66.5],[68.1,66.5],[38.9,31.8],[89.9,62],[71.5,53.6],[55.9,57.6],[60.4,48.1],[57.2,29.3],[70.5,34.7],
+    [33.8,45.7],[96.9,52.6],[66.4,31.3],[62.3,33.7],[85.1,57.6],[57.6,47.1],[83.6,39.7],[8.9,64.5],[94.6,70.5],[46.6,57.6],[92.4,51.1],[61.1,62.5],[65.8,58.1],
+    [42.9,25.8],[19,26.3],[52.2,55.6],[27,34.7],[24,40.7],[19.8,35.7],[24.6,30.3],[52.5,34.7],[37.6,61],[17.9,81.9]];
+  let raf = 0, mx = innerWidth / 2, my = innerHeight * 0.4;
+  const paint = () => { raf = 0; bg.style.setProperty('--mx', mx + 'px'); bg.style.setProperty('--my', my + 'px');
+    if (!reduce) bg.style.setProperty('--par', -Math.min(scrollY * 0.05, 260) + 'px'); };
+  const ask = () => { if (!raf) raf = requestAnimationFrame(paint); };
+  addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; mx = e.clientX; my = e.clientY; ask(); }, { passive: true });
+  addEventListener('scroll', ask, { passive: true });
+  // phones have no pointer to follow: the glow wanders slowly on its own
+  if (matchMedia('(hover: none)').matches && !reduce) {
+    let t = 0; setInterval(() => { if (document.hidden) return; t += 0.03; mx = innerWidth * (0.5 + 0.35 * Math.sin(t)); my = innerHeight * (0.45 + 0.3 * Math.sin(t * 1.7 + 1)); ask(); }, 90);
+  }
+  paint();
+  if (reduce) return;
+  // sparkles, a few at a time
+  setInterval(() => {
+    if (document.hidden || art.childElementCount > 5) return;
+    const [x, y] = SHINE[Math.floor(Math.random() * SHINE.length)], s = document.createElement('i');
+    s.className = 'bg-spark'; s.style.left = x + '%'; s.style.top = y + '%'; s.style.setProperty('--s', Math.round(rand(20, 52)) + 'px');
+    s.addEventListener('animationend', () => s.remove()); art.appendChild(s);
+  }, 620);
+  onBeat(() => restart(bg, 'beat'));
 })();
