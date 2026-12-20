@@ -742,3 +742,6 @@ body.late .verity img { transition: transform 300ms; }
 @supports not (overflow-x: clip) {
   html, body { overflow-x: hidden; }
 }
+/* the collage when it's badly hurt: the frame flickers and the whole thing loses a little contrast */
+.collage-wrap.crushed { box-shadow: 0 30px 80px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.55), 0 0 46px rgba(255,255,255,.25); animation: crushed 140ms steps(2) infinite; }
+@keyframes crushed { 50% { filter: contrast(1.25) brightness(.92); } }

@@ -91,6 +91,9 @@ const sfx = (() => {
     blip(f = 1200) { if (!ok('blip', 40)) return; const o = osc(), n = lp(0.25), p = 80 + f / 10;
       play(0.08, (t) => Math.sin(o(p)) * Math.exp(-t * 60) * 0.7 + n(rnd()) * Math.exp(-t * 160), 0.3); },
     // glitches and section changes: tape hiss swelling in and out, with a slow wobble
+    // a broken-file crunch: noise held in little steps (bit-crushed), quick and dull
+    crunch(level = 1) { if (!ok('crunch', 140)) return; let h = 0, every = 20 + Math.floor(Math.random() * 40);
+      play(0.09 + 0.08 * level, (t, x, i) => { if (i % every === 0) h = Math.round(rnd() * 3) / 3; return h * Math.pow(1 - x, 2) * 0.35 * level; }, 0.8); },
     hiss(level = 1) { if (!ok('hiss', 220)) return; const n = lp(0.07), o = osc();
       play(0.45, (t, x) => (n(rnd()) * 2.2 + Math.sin(o(60 + 8 * Math.sin(TAU * 3 * t))) * 0.15) * Math.sin(Math.PI * x), 0.2 * level); },
     // holliday taps 1 and 2: a muffled knock, deeper each time
@@ -518,6 +521,7 @@ function buildCollage() {
   // the beat frame: a quick lift in brightness
   hitFrame = new ImageData(Uint8ClampedArray.from(d, (c, i) => (i & 3) === 3 ? c : c * 1.22 + 8), S, S);
   work = cx.createImageData(S, S);
+  dmg = null;   // the damage map starts over at the new size
   // every photo becomes its own tile, so each one can turn, zoom and light up on its own (like deadlock's hero portraits).
   // the board underneath keeps the shadows; the tiles copy their part of it.
   layers.forEach((l) => l.el.remove()); layers = [];
@@ -570,68 +574,130 @@ wrap.addEventListener('pointermove', (e) => {
   if (e.pointerType === 'mouse' && !reduce) focusTileAt(e.clientX, e.clientY);
   const [x, y] = toCanvas(e);
   const speed = lastMove ? Math.hypot(x - lastMove[0], y - lastMove[1]) / S : 0;
+  if (lastMove) { gvx = gvx * 0.5 + (x - lastMove[0]) * 0.9; gvy = gvy * 0.5 + (y - lastMove[1]) * 0.9; }
   lastMove = [x, y]; gx = x; gy = y; hovering = true;
   glitch = Math.min(1, glitch + 0.12 + speed * 3);
+  if (speed > 0.03) sfx.crunch(Math.min(1, speed * 12));
   startGlitch();
 });
 wrap.addEventListener('pointerdown', (e) => {
-  if (!base) return; [gx, gy] = toCanvas(e); hovering = e.pointerType === 'mouse'; glitch = 1; startGlitch(); sfx.hiss(1);
+  if (!base) return; [gx, gy] = toCanvas(e); hovering = e.pointerType === 'mouse'; glitch = 1; startGlitch(); hurt(gx, gy, 1.4); sfx.hiss(1); sfx.crunch(1);
   // a quick tap on a phone shows that photo for a moment
   if (e.pointerType !== 'mouse' && !reduce) { focusTileAt(e.clientX, e.clientY); clearTimeout(tapT); tapT = setTimeout(() => { if (!wrap.classList.contains('held')) unfocusTiles(); }, 1100); }
 });
 let tapT = 0;
 wrap.addEventListener('pointerleave', (e) => { hovering = false; lastMove = null; if (e.pointerType === 'mouse') unfocusTiles(); });
 wrap.addEventListener('pointercancel', () => { hovering = false; lastMove = null; });
-function startGlitch() { if (!reduce && !glitchTimer) { glitchTimer = setInterval(glitchFrame, STEP); glitchFrame(); } }
+// the damage map: the collage is split into small blocks. your pointer hurts the blocks around it, and they heal over about a second.
+// the more a block is hurt, the worse it looks: dull and grey, then interlaced, then smashed into flat blocks, then smeared along your movement.
+let dmg = null, DB = 8, DG = 0, prevOut = null, gvx = 0, gvy = 0, melt = [];
+function initDamage() { DB = Math.max(6, Math.round(14 * S / 1000)); DG = Math.ceil(S / DB); dmg = new Float32Array(DG * DG); prevOut = new Uint8ClampedArray(base.data); melt = []; }
+function hurt(x, y, power) {
+  if (!dmg) return;
+  const R = S * (0.09 + 0.11 * power), bx0 = Math.max(0, Math.floor((x - R) / DB)), bx1 = Math.min(DG - 1, Math.floor((x + R) / DB));
+  const by0 = Math.max(0, Math.floor((y - R) / DB)), by1 = Math.min(DG - 1, Math.floor((y + R) / DB));
+  for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) {
+    const dx = (bx + 0.5) * DB - x, dy = (by + 0.5) * DB - y, f = 1 - Math.hypot(dx, dy) / (R * (0.75 + Math.random() * 0.5));   // ragged edge
+    if (f > 0) { const n = by * DG + bx; dmg[n] = Math.min(1, dmg[n] + f * (0.25 + 0.55 * power)); }
+  }
+}
+function startGlitch() { if (!reduce && !glitchTimer && base) { if (!dmg) initDamage(); glitchTimer = setInterval(glitchFrame, Math.max(40, STEP / 2)); glitchFrame(); } }
 function glitchFrame() {
-  if (!hovering) glitch *= 0.62;
-  if (glitch < 0.04 || !base) {
+  if (base && !dmg) initDamage();
+  if (!hovering) glitch *= 0.7;
+  else hurt(gx, gy, glitch);
+  let worst = 0; for (let n = 0; n < dmg.length; n++) { dmg[n] *= 0.84; if (dmg[n] < 0.02) dmg[n] = 0; else if (dmg[n] > worst) worst = dmg[n]; }
+  if ((glitch < 0.04 && worst === 0) || !base) {
     clearInterval(glitchTimer); glitchTimer = 0; glitch = 0;
-    if (base) present(base);
-    wrap.classList.remove('glitch'); col.style.translate = '';
+    if (base) { present(base); prevOut.set(base.data); }
+    wrap.classList.remove('glitch', 'crushed'); col.style.translate = ''; melt = [];
     return;
   }
   const src = base.data, d = work.data; d.set(src);
   let tile = { x: 0, y: 0, w: S, h: S };   // the photo under the pointer (the top one, if two overlap)
   for (const r of rects) if (gx >= r.x && gx < r.x + r.w && gy >= r.y && gy < r.y + r.h) tile = r;
-  const k = glitch, unit = S / 560;
-  // 1. torn rows: bands near your pointer slide sideways inside that picture
-  const bands = 2 + Math.round(k * 6);
+  const k = glitch, unit = S / 560, t = performance.now();
+  // 1. vertical hold slips: now and then the photo under you rolls up or down
+  if (k > 0.35 && Math.random() < 0.12 * k) {
+    const roll = Math.round(rand(0.1, 0.4) * tile.h) * (Math.random() < 0.5 ? 1 : -1);
+    for (let y = tile.y; y < tile.y + tile.h; y++) {
+      let sy = y - roll; if (sy < tile.y) sy += tile.h; if (sy >= tile.y + tile.h) sy -= tile.h;
+      d.copyWithin((y * S + tile.x) * 4, (sy * S + tile.x) * 4, (sy * S + tile.x + tile.w) * 4);
+    }
+    // the seam where it wrapped is a bright line
+    const seam = tile.y + ((roll % tile.h) + tile.h) % tile.h; for (let x = tile.x; x < tile.x + tile.w; x++) { const i = (seam * S + x) * 4; if (seam < S) d[i] = d[i + 1] = d[i + 2] = 235; }
+  }
+  // 2. torn rows: wide bands near your pointer rip sideways
+  const bands = 3 + Math.round(k * 8);
   for (let b = 0; b < bands; b++) {
-    const y0 = Math.round(gy + rand(-0.6, 0.6) * tile.h * 0.6), h = Math.round(rand(2, 14) * unit), shift = Math.round(rand(-1, 1) * tile.w * 0.18 * k);
+    const y0 = Math.round(gy + rand(-0.7, 0.7) * tile.h * 0.6), h = Math.round(rand(2, 22) * unit), shift = Math.round(rand(-1, 1) * tile.w * 0.35 * k);
     for (let y = Math.max(tile.y, y0); y < Math.min(tile.y + tile.h, y0 + h); y++) {
+      const row = y * S;
       for (let x = tile.x; x < tile.x + tile.w; x++) {
         let sx = x - shift; if (sx < tile.x) sx += tile.w; if (sx >= tile.x + tile.w) sx -= tile.w;
-        const i = (y * S + x) * 4, j = (y * S + sx) * 4; d[i] = d[i + 1] = d[i + 2] = src[j];
+        const i = (row + x) * 4, j = (row + sx) * 4; d[i] = d[i + 1] = d[i + 2] = d[j];
       }
     }
   }
-  // 2. ghost: a bright echo of the picture, offset to the right (the "colour bleed" of old tapes, in grey)
-  if (Math.random() < 0.5 + k * 0.4) {
-    const off = Math.round(rand(4, 12) * unit);
-    for (let y = tile.y; y < tile.y + tile.h; y++) for (let x = tile.x + off; x < tile.x + tile.w; x++) {
-      const i = (y * S + x) * 4, j = (y * S + x - off) * 4; d[i] = d[i + 1] = d[i + 2] = Math.max(d[i], src[j] * 0.75 + 20);
+  // 3. the damage: every hurt block is dulled, and the worst ones break apart
+  const prev = prevOut, mvx = Math.round(gvx), mvy = Math.round(gvy);
+  for (let by = 0; by < DG; by++) for (let bx = 0; bx < DG; bx++) {
+    const v = dmg[by * DG + bx]; if (!v) continue;
+    const x0 = bx * DB, y0 = by * DB, x1 = Math.min(S, x0 + DB), y1 = Math.min(S, y0 + DB);
+    const r = Math.random();
+    if (v > 0.5 && r < (v - 0.4) * 0.9) {
+      // datamosh: this block keeps what was here last frame, dragged along with your movement
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+        const sx = Math.min(S - 1, Math.max(0, x - mvx)), sy = Math.min(S - 1, Math.max(0, y - mvy)), i = (y * S + x) * 4, j = (sy * S + sx) * 4;
+        d[i] = d[i + 1] = d[i + 2] = prev[j] * 0.97;
+      }
+      continue;
+    }
+    if (v > 0.3 && r < v * 0.85) {
+      // macroblock: a flat square, sometimes copied from the wrong place (like a broken video file)
+      const off = Math.random() < 0.4, ox = off ? Math.round(rand(-2, 2)) * DB : 0, oy = off ? Math.round(rand(-2, 2)) * DB : 0;
+      let sum = 0, cnt = 0;
+      for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) {
+        const sx = Math.min(S - 1, Math.max(0, x + ox)), sy = Math.min(S - 1, Math.max(0, y + oy)); sum += src[(sy * S + sx) * 4]; cnt++;
+      }
+      let g = sum / cnt; g = g * (1 - 0.55 * v) + 62 * v;                 // dull it
+      g = Math.round(g / 24) * 24;                                       // crush it to a few greys
+      if (v > 0.85 && Math.random() < 0.05) g = 255 - g;                 // now and then a block flips
+      for (let y = y0; y < y1; y++) { const i0 = (y * S + x0) * 4; for (let i = i0; i < i0 + (x1 - x0) * 4; i += 4) d[i] = d[i + 1] = d[i + 2] = g; }
+      continue;
+    }
+    // dull: contrast drains out toward a dead grey, and every other line goes dim (interlace)
+    const flat = 1 - 0.75 * v, lift = 72 * v;
+    for (let y = y0; y < y1; y++) {
+      const dim = v > 0.22 && (y & 1) ? 0.55 : 1;
+      for (let x = x0; x < x1; x++) { const i = (y * S + x) * 4; d[i] = d[i + 1] = d[i + 2] = (d[i] * flat + lift) * dim; }
     }
   }
-  // 3. lost tracking: a band of white noise rolling across the picture
-  if (k > 0.25) {
-    const ty = tile.y + Math.round((beatN * 37 + performance.now() / 6) % tile.h), th = Math.round(rand(4, 12) * unit);
+  // 4. melting: bright streaks drip down from where you are (pixel sorting)
+  if (hovering && Math.random() < 0.35 + 0.5 * k) melt.push({ x: Math.round(gx + rand(-1, 1) * S * 0.08), y: Math.round(gy + rand(-1, 1) * S * 0.03), len: 0, max: rand(40, 180) * unit * (0.4 + k), w: Math.round(rand(1, 4) * unit) });
+  melt = melt.filter((m) => {
+    m.len = Math.min(m.max, m.len + rand(12, 30) * unit);
+    const ys = Math.max(0, Math.min(S - 1, m.y));
+    for (let x = Math.max(0, m.x); x < Math.min(S, m.x + m.w); x++) {
+      const top = Math.max(src[(ys * S + x) * 4], 150);
+      for (let y = ys; y < Math.min(S, ys + m.len); y++) { const i = (y * S + x) * 4, f = 1 - (y - ys) / m.max; d[i] = d[i + 1] = d[i + 2] = Math.max(d[i], top * f * f + 20 * f); }
+    }
+    return m.len < m.max || Math.random() < 0.6;
+  }).slice(-40);
+  // 5. lost tracking: a band of white noise rolling across the picture
+  if (k > 0.2) {
+    const ty = tile.y + Math.round((beatN * 37 + t / 5) % tile.h), th = Math.round(rand(5, 18) * unit);
     for (let y = ty; y < Math.min(tile.y + tile.h, ty + th); y++) for (let x = tile.x; x < tile.x + tile.w; x++) {
-      const i = (y * S + x) * 4; d[i] = d[i + 1] = d[i + 2] = Math.random() * 255;
+      const i = (y * S + x) * 4; d[i] = d[i + 1] = d[i + 2] = Math.random() < 0.5 ? Math.random() * 255 : d[i] * 0.3;
     }
   }
-  // 4. a small block flips to negative
-  if (Math.random() < 0.3 * k) {
-    const bw = Math.round(rand(20, 70) * unit), bh = Math.round(rand(6, 30) * unit), bx = Math.round(gx - bw / 2), by = Math.round(gy - bh / 2);
-    for (let y = Math.max(tile.y, by); y < Math.min(tile.y + tile.h, by + bh); y++) for (let x = Math.max(tile.x, bx); x < Math.min(tile.x + tile.w, bx + bw); x++) {
-      const i = (y * S + x) * 4; d[i] = d[i + 1] = d[i + 2] = 255 - d[i];
-    }
-  }
-  // 5. dropped lines across the whole collage
-  for (let n = 0; n < Math.round(k * 4); n++) { const y = Math.floor(rand(0, S)); d.fill(0, y * S * 4, (y + 1) * S * 4); for (let x = 0; x < S; x++) d[(y * S + x) * 4 + 3] = 255; }
+  // 6. dropped lines across the whole collage
+  for (let n = 0; n < Math.round(k * 6); n++) { const y = Math.floor(rand(0, S)), o = y * S * 4; for (let x = 0; x < S; x++) { const i = o + x * 4; d[i] = d[i + 1] = d[i + 2] = Math.random() < 0.1 ? 200 : 0; } }
+  prevOut.set(d);
   present(work);
-  wrap.classList.add('glitch');
-  col.style.translate = `${rand(-2, 2) * k}px ${rand(-1, 1) * k}px`;
+  wrap.classList.add('glitch'); wrap.classList.toggle('crushed', worst > 0.7);
+  col.style.translate = `${rand(-5, 5) * k}px ${rand(-2, 2) * k}px`;
+  gvx *= 0.6; gvy *= 0.6;
 }
 // on every beat while the music plays, the collage takes a small hit
 onBeat(() => {
