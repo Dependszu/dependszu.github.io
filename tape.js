@@ -1390,7 +1390,7 @@ const STICKER_URL = 'https://clemenstime.github.io/';
 })();
 
 /* ---------- games: light all four pieces. they spin together and make a king, and the king takes you somewhere ---------- */
-// put the link here when it's ready (https only). until then the king just stands there for a moment.
+// put the link here when it's ready (https only): clicking the glowing king after the ult opens it. empty = the king says it isn't open yet.
 const KING_URL = '';
 (() => {
   const board = $('#board'); if (!board) return;
@@ -1401,7 +1401,7 @@ const KING_URL = '';
   const lit = () => pieces.filter((p) => p.classList.contains('on')).length;
   function setSay(t, big) { say.textContent = t; say.classList.toggle('big', !!big); }
   function reset() {
-    busy = false; board.classList.remove('merge', 'crowned'); pieces.forEach((p) => { p.classList.remove('on'); p.setAttribute('aria-pressed', 'false'); p.style.removeProperty('--dx'); });
+    busy = false; board.classList.remove('merge', 'crowned', 'done'); kingBtn.hidden = true; pieces.forEach((p) => { p.classList.remove('on'); p.setAttribute('aria-pressed', 'false'); p.style.removeProperty('--dx'); });
     count.textContent = '0/4'; setSay(SAY[0]);
   }
   function spark(n) {
@@ -1411,24 +1411,34 @@ const KING_URL = '';
       s.addEventListener('animationend', () => s.remove()); board.appendChild(s);
     }, i * 180);
   }
+  // the timeline (ms after the 4th piece). games3d.js draws the same moments.
+  const HOP = 320, GATHER = 1340, IMPACT = 2850, LINES = 3550, POP = 110, MATE = LINES + 4 * POP;
+  const later = (ms, fn) => setTimeout(fn, reduce ? 0 : ms);
   function merge() {
     busy = true;
-    const b = board.getBoundingClientRect(), mid = b.left + b.width / 2;
-    pieces.forEach((p) => { const r = p.getBoundingClientRect(); p.style.setProperty('--dx', (mid - (r.left + r.width / 2)) + 'px'); });
-    setSay('…'); sfx.hiss(0.8);
+    setSay('…');
     board.classList.add('merge');
-    setTimeout(() => {
-      restart(flash, 'on'); sfx.thock(1); sfx.slash(1); if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate([60, 40, 120]);
-      if (!reduce) { const st = $('#static'); st.classList.add('burst'); setTimeout(() => st.classList.remove('burst'), 380);
-        restart(document.body, 'quake'); setTimeout(() => document.body.classList.remove('quake'), 800); }
-      board.classList.add('crowned'); setSay('checkmate.', true); spark(reduce ? 0 : 7);
-    }, reduce ? 200 : 1500);
-    setTimeout(() => {
-      if (url) { sfx.peel(); const st = $('#static'); st.classList.add('burst'); setTimeout(() => { location.href = url; }, reduce ? 0 : 450); return; }
-      setSay("the king's board isn't ready yet.");
-      setTimeout(reset, 2600);
-    }, reduce ? 1400 : 4000);
+    if (reduce) { board.classList.add('crowned', 'done'); setSay('checkmate.', true); kingBtn.hidden = false; return; }
+    for (let i = 0; i < 4; i++) later(i * HOP + 380, () => sfx.thock(0.45 + i * 0.12));   // each piece lands on the king's square
+    later(GATHER, () => sfx.hiss(0.8));                                                   // the king rises
+    later(IMPACT, () => {                                                                 // the king crashes down
+      restart(flash, 'on'); sfx.thock(1); sfx.slash(1);
+      if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate([60, 40, 120]);
+      const st = $('#static'); st.classList.add('burst'); setTimeout(() => st.classList.remove('burst'), 380);
+      restart(document.body, 'quake'); setTimeout(() => document.body.classList.remove('quake'), 800);
+      board.classList.add('crowned');
+    });
+    for (let k = 0; k < 7; k++) later(LINES + k * POP, () => sfx.thock(0.3));                // squares explode along the lines
+    later(MATE, () => { setSay('checkmate.', true); spark(7); });
+    later(MATE + 900, () => { board.classList.add('done'); kingBtn.hidden = false; });      // the king stays, glowing: click it
   }
+  // the king, once he's down: a button. the link isn't ready yet, so for now he just says so.
+  const kingBtn = $('#king-btn');
+  kingBtn.addEventListener('click', () => {
+    if (!board.classList.contains('done')) return;
+    if (url) { sfx.peel(); const st = $('#static'); st.classList.add('burst'); setTimeout(() => { location.href = url; }, reduce ? 0 : 450); return; }
+    sfx.blip(300); setSay('not open yet.'); clearTimeout(kingBtn.t); kingBtn.t = setTimeout(() => setSay('checkmate.', true), 1600);
+  });
   pieces.forEach((p, i) => p.addEventListener('click', () => {
     if (busy || p.classList.contains('on')) return;
     p.classList.add('on'); p.setAttribute('aria-pressed', 'true');
