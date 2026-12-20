@@ -40,7 +40,7 @@ document.getElementById('d-artist').textContent = '— ' + SONGS[0].artist;
 // how loud the sound effects are overall (1 = full). the music has its own slider.
 const SFX_LEVEL = 0.45;
 const sfx = (() => {
-  let ac = null, out = null, honorBuf = null;
+  let ac = null, out = null, clear = null, honorBuf = null;   // clear: skips the muffling filter (the ult's bright crackle and chime)
   const last = {}, TAU = Math.PI * 2;
   const rnd = () => Math.random() * 2 - 1;
   function init() {                       // must run inside a click or key press (the start screen)
@@ -54,6 +54,7 @@ const sfx = (() => {
     const room = ac.createConvolver(), sr = ac.sampleRate, n = Math.floor(sr * 2.4), ir = ac.createBuffer(2, n, sr);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0; for (let i = 0; i < n; i++) { y += 0.08 * (rnd() - y); d[i] = y * Math.pow(1 - i / n, 3); } }
     room.buffer = ir; const wet = ac.createGain(); wet.gain.value = 0.55;
+    clear = ac.createGain(); clear.connect(comp); clear.connect(room);
     out.connect(dull); dull.connect(comp); dull.connect(room); room.connect(wet).connect(comp); const level = ac.createGain(); level.gain.value = SFX_LEVEL; comp.connect(level).connect(ac.destination);
     fetch('honor.mp3').then((r) => r.arrayBuffer())
       .then((b) => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).then((b) => { honorBuf = b; }).catch(() => {});
@@ -62,13 +63,13 @@ const sfx = (() => {
   const ok = (name, gap) => {             // never the same sound twice within `gap` ms
     if (!ac || muted || volume === 0) return false;
     const t = performance.now(); if (last[name] && t - last[name] < gap) return false; last[name] = t;
-    out.gain.value = Math.pow(volume / 100, 1.5); return true;
+    out.gain.value = clear.gain.value = Math.pow(volume / 100, 1.5); return true;
   };
   // fn(t, x, i) gives one sample (t = seconds, x = 0..1 through the sound)
-  function play(dur, fn, gain = 1) {
+  function play(dur, fn, gain = 1, bright = false) {
     const sr = ac.sampleRate, n = Math.ceil(dur * sr), buf = ac.createBuffer(1, n, sr), d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = Math.max(-1, Math.min(1, fn(i / sr, i / n, i))) * gain * (i > n - 256 ? (n - i) / 256 : 1);
-    const src = ac.createBufferSource(); src.buffer = buf; src.connect(out); src.start(); return src;
+    const src = ac.createBufferSource(); src.buffer = buf; src.connect(bright ? clear : out); src.start(); return src;
   }
   const osc = () => { let ph = 0; return (f) => { ph += TAU * f / ac.sampleRate; return ph; }; };   // phase that follows a moving pitch
   const lp = (k) => { let y = 0; return (v) => (y += k * (v - y)); };                                // soft noise: a one-pole low-pass
@@ -124,6 +125,28 @@ const sfx = (() => {
     // peeling the sticker off: a rising papery rip
     peel() { if (!ok('peel', 400)) return; const n = lp(0.3);
       play(0.45, (t, x) => n(rnd()) * (Math.floor(t * 90 * (1 + x * 3)) % 2 ? 1 : 0.3) * Math.sin(Math.PI * Math.min(1, x * 1.3)), 0.35); },
+    // solomon's ult ("develop queen"), rebuilt in code from measuring the real one in a gameplay clip:
+    // a bright whoosh falling in pitch, a crackling glassy crash, a long deep rumble, then quick thumps
+    ultCast() { if (!ok('ultCast', 500)) return; const o = osc(); let y = 0;   // the cast: bright noise sweeping down, with a falling tone
+      play(0.9, (t, x) => { const k = 0.6 * Math.exp(-x * 3) + 0.03; y += k * (rnd() - y); const env = Math.min(1, t / 0.03) * Math.pow(1 - x, 1.6);
+        return (y * 2.4 + Math.sin(o(200 + 1800 * Math.exp(-x * 2.5))) * 0.2) * env; }, 0.45, true); },
+    ultSwirl() { if (!ok('ultSwirl', 800)) return; const a = osc(), b = osc(); let y1 = 0, y2 = 0;   // ghost smoke spiraling in: a rising, wobbling howl
+      play(1.25, (t, x) => { const k = 0.05 + 0.35 * x; y1 += k * (rnd() - y1); y2 += k * 0.25 * (rnd() - y2);
+        const wob = 0.6 + 0.4 * Math.sin(TAU * (3 + 14 * x) * t), f = 110 * Math.pow(3, x);
+        return ((y1 - y2) * 3 * wob + (Math.sin(a(f)) + Math.sin(b(f * 1.012))) * 0.18) * Math.min(1, x * 3) * (x > 0.92 ? (1 - x) / 0.08 : 1); }, 0.5, true); },
+    ultMelt() { if (!ok('ultMelt', 500)) return; const o = osc(), n = lp(0.08);   // the four melt into one light: a soft, deep whump
+      play(0.8, (t) => Math.tanh(thud(o, t, 160, 50, 18, 5) * 2) * 0.8 + n(rnd()) * 1.6 * Math.exp(-t * 9), 0.55); },
+    ultCrystal() { if (!ok('ultCrystal', 500)) return; const os = [osc(), osc(), osc(), osc()], fs = [880, 1333, 2093, 2794], ds = [2.2, 3, 4.5, 6];   // the crystal queen grows: a glassy chime
+      play(1.6, (t) => { let v = 0; for (let i = 0; i < 4; i++) v += Math.sin(os[i](fs[i] * (1 + 0.002 * Math.sin(TAU * 5 * t)))) * Math.exp(-t * ds[i]) / (i + 1);
+        return v * Math.min(1, t / 0.15) * 0.9; }, 0.22, true); },
+    ultCrash() { if (!ok('ultCrash', 800)) return; const o = osc(), sb = osc(), n = lp(0.03), c = lp(0.6); let h = 0;   // she lands: boom, crackle, and a long rumble
+      play(2.6, (t, x, i) => {
+        if (i % (6 + Math.floor(t * 40)) === 0) h = rnd();
+        return Math.tanh(thud(o, t, 140, 34, 10, 1.6) * 2.5) * 0.9 + n(rnd()) * 3 * Math.exp(-t * 1.4) * (0.7 + 0.3 * Math.sin(TAU * 9 * t))
+          + c(h) * Math.exp(-t * 7) * 1.1 + Math.sin(sb(42)) * Math.exp(-t * 1.8) * 0.5 * Math.min(1, t * 30);
+      }, 0.75, true); },
+    ultPop(k = 0) { if (!ok('ultPop', 40)) return; const o = osc(), c = lp(0.5); let h = 0;   // a square going off along a line: a punchy thump with a little crackle
+      play(0.35, (t, x, i) => { if (i % 9 === 0) h = rnd(); return Math.tanh(thud(o, t, 120 - k * 6, 45, 30, 11) * 2) * 0.8 + c(h) * Math.exp(-t * 25) * 0.6; }, 0.5, true); },
     // a secret found: two low, eerie notes, like a music box in the dark
     found() { if (!ok('found', 300)) return; const a = osc(), b = osc();
       play(1.2, (t) => Math.sin(a(392)) * Math.exp(-t * 6) * 0.6 + (t > 0.18 ? Math.sin(b(370)) * Math.exp(-(t - 0.18) * 4) * 0.6 : 0), 0.22); },
@@ -1419,20 +1442,20 @@ const KING_URL = '';
     setSay('…');
     board.classList.add('merge', 'ult');   // ult: the green shows even while the board is grey
     if (reduce) { board.classList.add('crowned', 'done'); setSay('checkmate.', true); kingBtn.hidden = false; return; }
-    later(120, () => sfx.hiss(0.6));                                                         // all four launch
-    for (let i = 0; i < 9; i++) later(ARRIVE + i * 120, () => sfx.blip(260 + i * 85));      // they orbit, faster: charging up
-    later(FUSE, () => { restart(flash, 'on'); sfx.slash(1); sfx.thock(0.8); });              // they melt into one ghost light
+    later(120, () => sfx.ultCast());                                                         // all four launch
+    later(ARRIVE - 200, () => sfx.ultSwirl());                                               // they spiral in, pulling the ghost smoke
+    later(FUSE, () => { restart(flash, 'on'); sfx.ultMelt(); });              // they melt into one ghost light
     later(FUSE + 250, () => setSay(''));                                                     // the lights dim
-    later(FORM, () => sfx.hiss(1));                                                          // the crystal queen grows inside it
+    later(FORM, () => sfx.ultCrystal());                                                          // the crystal queen grows inside it
     later(IMPACT, () => {                                                                    // she crashes down
-      restart(flash, 'on'); sfx.thock(1); sfx.slash(1);
+      restart(flash, 'on'); sfx.ultCrash();
       if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate([80, 40, 160]);
       const st = $('#static'); st.classList.add('burst'); setTimeout(() => st.classList.remove('burst'), 380);
       restart(document.body, 'quake'); setTimeout(() => document.body.classList.remove('quake'), 800);
       board.classList.add('crowned');
     });
     for (const [ms, v] of [[200, 0.55], [420, 0.4], [680, 0.28]]) later(IMPACT + ms, () => sfx.thock(v));   // the shockwave's rings, one after another
-    for (let k = 0; k < 7; k++) later(LINES + k * POP, () => sfx.thock(0.35));                // squares heave up along the lines
+    for (let k = 0; k < 4; k++) later(LINES + k * POP, () => sfx.ultPop(k));                // squares heave up along the lines
     later(MATE, () => { setSay('checkmate.', true); spark(9); });
     later(MATE + 900, () => { board.classList.add('done'); kingBtn.hidden = false; });      // the queen stays, glowing: click it
     later(MATE + 2200, () => board.classList.remove('ult'));                                 // back to grey (hover brings the color)
