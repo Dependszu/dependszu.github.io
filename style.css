@@ -788,3 +788,13 @@ body.late .verity img { transition: transform 300ms; }
 .gm-list li:first-child { border-top: 1px solid var(--line); }
 @media (max-width: 760px) { .gm-grid { grid-template-columns: 1fr; max-width: 440px; } }
 @media (prefers-reduced-motion: reduce) { .board.merge .piece { transition: opacity 200ms; transform: none; } .piece.on { animation: none; } }
+
+/* the real 3D pieces: drawn on a canvas in each button. until they load (or with no 3D), the chrome drawings show */
+.pc-3d { position: absolute; inset: 0; width: 100%; height: 100%; display: none; pointer-events: none; filter: grayscale(1) contrast(1.15); }
+.has3d > .pc-3d { display: block; }
+.has3d > .pc-art { visibility: hidden; }
+.piece.has3d { width: 23%; }
+.piece.has3d:not(.on) { filter: brightness(.72) contrast(1.1); }
+.piece.has3d:not(.on):hover, .piece.has3d:not(.on):focus-visible { filter: brightness(.95); }
+.king.has3d { width: 32%; }
+.board-say { z-index: 7; }

@@ -1415,7 +1415,7 @@ const KING_URL = '';
     setSay('…'); sfx.hiss(0.8);
     board.classList.add('merge');
     setTimeout(() => {
-      restart(flash, 'on'); sfx.thock(1); sfx.slash(1); if (navigator.vibrate) navigator.vibrate([60, 40, 120]);
+      restart(flash, 'on'); sfx.thock(1); sfx.slash(1); if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate([60, 40, 120]);
       if (!reduce) { const st = $('#static'); st.classList.add('burst'); setTimeout(() => st.classList.remove('burst'), 380);
         restart(document.body, 'quake'); setTimeout(() => document.body.classList.remove('quake'), 800); }
       board.classList.add('crowned'); setSay('checkmate.', true); spark(reduce ? 0 : 7);
