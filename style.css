@@ -642,28 +642,33 @@ body.late .verity img { transition: transform 300ms; }
 @media (max-width: 720px) { .ti-grid { grid-template-columns: 1fr; } .ti-card { max-width: 340px; } .ti-stats dt { width: 6.2em; } }
 
 /* the sticker on her cheek: a hidden button. a glint now and then; hover lights it up in color and lifts it */
-.ti-stk { --line: drop-shadow(1px 0 0 #a96cff) drop-shadow(-1px 0 0 #a96cff) drop-shadow(0 1px 0 #a96cff) drop-shadow(0 -1px 0 #a96cff);
-  position: absolute; z-index: 3; padding: 0; border: 0; border-radius: 0; cursor: pointer; transform: translate(-50%, -50%);
-  background: transparent var(--cut) center / 100% 100% no-repeat; filter: var(--line);
+/* clemen's sticker: a glowing traced outline; its colours only show on hover */
+.ti-stk { position: absolute; z-index: 3; padding: 0; border: 0; border-radius: 0; cursor: pointer; transform: translate(-50%, -50%);
+  background: transparent var(--ring) center / 100% 100% no-repeat; animation: stk-breathe 2.8s ease-in-out infinite;
   transition: transform 300ms cubic-bezier(.2,1.6,.4,1); -webkit-tap-highlight-color: transparent; }
+.ti-stk::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 250ms;
+  background: var(--cut) center / 100% 100% no-repeat; }
 /* the glint is cut to the sticker's own shape */
 .ti-stk::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0;
   -webkit-mask: var(--cut) center / 100% 100% no-repeat; mask: var(--cut) center / 100% 100% no-repeat;
   background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.9) 50%, transparent 60%) no-repeat; background-size: 250% 100%; animation: glint 9s ease-in-out 3s infinite; }
 @keyframes glint { 0%, 88% { opacity: 0; background-position: 150% 0; } 90% { opacity: 1; } 96% { opacity: 1; background-position: -60% 0; } 100% { opacity: 0; } }
-/* traced by hand from the sheet; each cutout sits exactly over its sticker */
-.s-eyes { --cut: url("img/simurgh-eyes.png"); left: 30.33%; top: 83.71%; width: 19.20%; aspect-ratio: 225 / 202; }
-.s-face { --cut: url("img/simurgh-face.png"); left: 25.51%; top: 59.74%; width: 15.84%; aspect-ratio: 109 / 93; }
-.ti-stk:hover, .ti-stk:focus-visible { outline: none; transform: translate(-50%, -50%) scale(1.18) rotate(-6deg); animation: stk-glow 1.1s ease-in-out infinite; }
+@keyframes stk-breathe { 0%, 100% { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 4px rgba(255,255,255,.75)); }
+  50% { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 9px rgba(255,255,255,.9)); } }
+/* traced from the sheet; each sits exactly over its sticker */
+.s-face { --cut: url("img/simurgh-face.png"); --ring: url("img/simurgh-face-line.png?v=2"); left: 25.51%; top: 59.74%; width: 17.01%; aspect-ratio: 117 / 101; }
+.s-eyes { --cut: url("img/simurgh-eyes.png"); --ring: url("img/simurgh-eyes-line.png?v=2"); left: 30.03%; top: 83.39%; width: 20.14%; aspect-ratio: 236 / 206; }
+.ti-stk:hover, .ti-stk:focus-visible { outline: none; transform: translate(-50%, -50%) scale(1.15) rotate(-6deg); animation: stk-glow 1.1s ease-in-out infinite; }
+.ti-stk:hover::before, .ti-stk:focus-visible::before { opacity: 1; }
 .ti-stk:hover::after, .ti-stk:focus-visible::after { animation: none; }
-@keyframes stk-glow { 0%, 100% { filter: var(--line) drop-shadow(0 0 5px rgba(169,108,255,.9)) drop-shadow(0 0 14px rgba(169,108,255,.45)); }
-  50% { filter: var(--line) drop-shadow(0 0 9px rgba(190,140,255,1)) drop-shadow(0 0 26px rgba(169,108,255,.6)); } }
+@keyframes stk-glow { 0%, 100% { filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 12px rgba(255,255,255,.8)); }
+  50% { filter: drop-shadow(0 0 5px #fff) drop-shadow(0 0 22px rgba(255,255,255,1)); } }
 .ti-stk.nope { animation: nope 360ms steps(6); }
 @keyframes nope { 0%, 100% { transform: translate(-50%, -50%); } 25% { transform: translate(-58%, -50%) rotate(-8deg); } 75% { transform: translate(-42%, -50%) rotate(8deg); } }
 /* the label under the sticker: whose oc it is */
 .stk-tag { position: fixed; z-index: 9050; left: 0; top: 0; margin: 0; pointer-events: none; text-align: center; white-space: nowrap; opacity: 0;
   transform: translate(-50%, 6px); transition: opacity 200ms, transform 200ms; }
 .stk-tag.on { opacity: 1; transform: translate(-50%, 0); }
-.stk-tag b { display: block; font-weight: normal; font-size: 20px; letter-spacing: 4px; text-shadow: 0 0 6px #c79bff, 0 0 18px rgba(169,108,255,.9); }
+.stk-tag b { display: block; font-weight: normal; font-size: 20px; letter-spacing: 4px; text-shadow: 0 0 6px #fff, 0 0 18px rgba(255,255,255,.8); }
 .stk-tag span { display: block; margin-top: 2px; font-size: 12px; letter-spacing: 2px; color: var(--dim); }
 .stk-tag.on b { animation: monitor 1.2s steps(1) 1; }
