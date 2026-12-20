@@ -456,18 +456,42 @@ body.dim #vign { opacity: 1; transition: opacity 120ms; }
 .tracks a:hover .no, .tracks a:focus-visible .no { color: var(--ink); }
 .tracks a:hover .dots, .tracks a:focus-visible .dots { border-color: var(--ink); }
 .side-b { margin-top: 80px; }
-/* friends: empty tape slots for now */
-.friends { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 14px; max-width: 760px; }
-.friend { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 14px; align-items: center;
-  padding: 16px 16px 14px; border: 1px dashed var(--line); overflow: hidden;
-  background: repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 2px, transparent 2px 4px); }
-.friend .f-no { position: absolute; top: 8px; right: 10px; font-size: 12px; color: var(--dim); }
-.f-reels { grid-row: span 2; width: 54px; height: 30px; border: 1px solid var(--line); border-radius: 4px;
-  background: radial-gradient(circle at 28% 50%, transparent 5px, var(--line) 6px 7px, transparent 8px), radial-gradient(circle at 72% 50%, transparent 5px, var(--line) 6px 7px, transparent 8px); }
-.f-name { font-size: clamp(16px, 2.6vw, 20px); color: var(--dim); letter-spacing: 3px; }
+/* friends: 5 tapes. hovering (or tapping) one recolors the whole site in that friend's colors */
+.friends { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 14px; max-width: 860px; }
+.friend { position: relative; }
+.f-tape { position: relative; width: 100%; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 14px; align-items: center;
+  padding: 16px 16px 14px; border: 1px dashed var(--line); overflow: hidden; text-align: left; font: inherit; color: inherit; background: transparent; cursor: pointer;
+  background-image: repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 2px, transparent 2px 4px); transition: border-color 200ms, transform 200ms; -webkit-tap-highlight-color: transparent; }
+.friend.has .f-tape { border-style: solid; }
+.f-tape:hover, .f-tape:focus-visible, .friend.on .f-tape { border-color: var(--light); outline: none; transform: translateY(-2px); }
+.f-no { position: absolute; top: 8px; right: 10px; font-size: 12px; color: var(--dim); }
+.f-reels { grid-row: span 2; width: 54px; height: 30px; border: 1px solid var(--line); border-radius: 4px; position: relative; }
+.f-reels::before, .f-reels::after { content: ""; position: absolute; top: 50%; width: 13px; height: 13px; margin-top: -7px; border-radius: 50%;
+  border: 2px dotted var(--dim); }
+.f-reels::before { left: 7px; } .f-reels::after { right: 7px; }
+.friend.on .f-reels::before, .friend.on .f-reels::after { animation: reel 1.2s linear infinite; border-color: var(--light); }
+@keyframes reel { to { transform: rotate(360deg); } }
+.f-name { font-size: clamp(16px, 2.6vw, 20px); color: var(--dim); letter-spacing: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.friend.has .f-name, .friend.on .f-name { color: var(--light); text-shadow: var(--glow); }
 .f-sig { font-size: 12px; color: var(--dim); letter-spacing: 2px; animation: monitor 2.4s steps(1) infinite; }
-.friend:nth-child(2) .f-sig { animation-delay: -.6s; } .friend:nth-child(3) .f-sig { animation-delay: -1.3s; } .friend:nth-child(4) .f-sig { animation-delay: -1.9s; }
+.friend:nth-child(2) .f-sig { animation-delay: -.6s; } .friend:nth-child(3) .f-sig { animation-delay: -1.3s; } .friend:nth-child(4) .f-sig { animation-delay: -1.9s; } .friend:nth-child(5) .f-sig { animation-delay: -.3s; }
+.friend.on .f-sig { animation: none; color: var(--light); }
+.f-ask { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; gap: 10px; align-items: center; justify-content: space-between;
+  padding: 8px 12px; background: var(--light); color: var(--ink); font-size: 13px; letter-spacing: 1px; animation: ask-in 240ms steps(4) both; }
+.f-ask[hidden] { display: none; }
+.f-ask span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.f-ask button { font: inherit; color: var(--light); background: var(--ink); border: 0; padding: 3px 12px; cursor: pointer; }
+.f-ask button.no { background: transparent; color: var(--ink); border: 1px solid var(--ink); }
+@keyframes ask-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 .friends-note { margin-top: 14px; font-size: 13px; }
+/* the recolor: two see-through layers over everything. "screen" lifts the blacks to their dark color,
+   "multiply" tints the whites to their light color, so black and white becomes their two-color gradient */
+.tint { position: fixed; inset: 0; z-index: 91; pointer-events: none; opacity: 0; transition: opacity 600ms ease; }
+#tint-lo { mix-blend-mode: screen; }
+#tint-hi { mix-blend-mode: multiply; z-index: 92; }
+.tint.on { opacity: 1; }
+#static.burst { opacity: .5; transition: none; }
+
 /* the music video, shown as an old tv. sits above the scanlines (nothing is drawn over the player) */
 .tv { position: relative; z-index: 81; width: min(100%, 560px); aspect-ratio: 4 / 3; min-height: 200px; border: 1px solid var(--light); padding: 10px; background: #000; box-shadow: var(--glow); }
 /* the video is pinned to the inside edges of the box. (iphone safari got "height: 100%" wrong inside a fixed-shape box and the video spilled out) */

@@ -15,11 +15,12 @@
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ccircle cx='8' cy='8' r='3' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/vcr-osd-mono.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body class="scan booting">
 <div class="grain" aria-hidden="true"></div>
 <div id="static" aria-hidden="true"></div>
+<div id="tint-lo" class="tint" aria-hidden="true"></div><div id="tint-hi" class="tint" aria-hidden="true"></div>
 <div id="impact" aria-hidden="true"></div>
 <!-- verity: the yellow ball in the corner. he means well. mostly. -->
 <button id="verity" class="verity" aria-label="verity, a smiling ball. click him" aria-haspopup="dialog"><img src="img/verity.png?v=2" alt="" width="320" height="320" draggable="false"></button>
@@ -215,12 +216,7 @@
     </ol>
 
     <p class="chapter side-b">side b · friends</p>
-    <ul class="friends" aria-label="friends' websites (coming soon)">
-      <li class="friend"><span class="f-no">01</span><i class="f-reels" aria-hidden="true"></i><span class="f-name">— — — —</span><span class="f-sig">no signal</span></li>
-      <li class="friend"><span class="f-no">02</span><i class="f-reels" aria-hidden="true"></i><span class="f-name">— — — —</span><span class="f-sig">no signal</span></li>
-      <li class="friend"><span class="f-no">03</span><i class="f-reels" aria-hidden="true"></i><span class="f-name">— — — —</span><span class="f-sig">no signal</span></li>
-      <li class="friend"><span class="f-no">04</span><i class="f-reels" aria-hidden="true"></i><span class="f-name">— — — —</span><span class="f-sig">no signal</span></li>
-    </ul>
+    <ul class="friends" id="friends" aria-label="friends' websites"></ul>
     <p class="friends-note dim">their tapes go here soon.</p>
 
     <p class="chapter side-b">side c · now playing</p>
@@ -238,6 +234,6 @@
   <p class="credit">© 2026 dependszu · all rights reserved<br>font: vcr osd mono by riciery leal · music: pale flesh, air war, child i will hurt you, mercenary by crystal castles · back homë by yeat<br>holliday and deadlock belong to valve · art from the deadlock wiki</p>
 </section>
 
-<script src="tape.js?v=23"></script>
+<script src="tape.js?v=24"></script>
 </body>
 </html>

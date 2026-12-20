@@ -1187,3 +1187,68 @@ function askMotion() {
 }
 verity.addEventListener('click', askMotion);
 if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission !== 'function') addEventListener('devicemotion', onMotion);
+
+/* ---------- friends: 5 tapes ---------- */
+// To add a friend, fill one slot:  { name: 'their name', url: 'https://...', dark: ['#1a0b2e', '#3a0d1f'], light: ['#ffb36b', '#ff6b9a'] }
+// dark = what the site's black turns into, light = what the site's white turns into (two colors each, they flow as a gradient).
+// null = an empty tape. Nothing is opened without "yes" in the confirm box.
+const FRIENDS = [null, null, null, null, null];
+// ?tapes=demo shows sample colors (still no links), to preview the recolor
+const DEMO = [
+  { name: 'demo · dusk', dark: ['#2a0f3d', '#3d0f1f'], light: ['#ffb36b', '#ff7aa8'] },
+  { name: 'demo · deep', dark: ['#001b2e', '#00262b'], light: ['#8fe9ff', '#b9c6ff'] },
+  { name: 'demo · moss', dark: ['#0e2112', '#1d2408'], light: ['#cdf7b4', '#f1f5a0'] },
+  { name: 'demo · rose', dark: ['#2e0016', '#1f0a2e'], light: ['#ffb0cf', '#ffd6e6'] },
+  { name: 'demo · ember', dark: ['#241500', '#2e0800'], light: ['#ffd65c', '#ff8a3d'] },
+];
+(() => {
+  const list = $('#friends'); if (!list) return;
+  const demo = new URLSearchParams(location.search).get('tapes') === 'demo';
+  const tapes = FRIENDS.map((f, i) => f || (demo ? DEMO[i] : null));
+  const lo = $('#tint-lo'), hi = $('#tint-hi'), staticEl2 = $('#static');
+  const safeUrl = (u) => { try { const x = new URL(u); return x.protocol === 'https:' ? x.href : null; } catch (e) { return null; } };
+  let current = -1, offT = 0;
+  function tune(i) {                               // change the whole site to tape i's colors (-1 = back to black and white)
+    clearTimeout(offT);
+    if (i === current) return; current = i;
+    items.forEach((li, k) => li.classList.toggle('on', k === i));
+    const f = i >= 0 ? tapes[i] : null;
+    if (i >= 0 && !reduce) { staticEl2.classList.add('burst'); setTimeout(() => staticEl2.classList.remove('burst'), f ? 140 : 420); }
+    if (i >= 0) sfx.hiss(f ? 0.7 : 1);
+    if (f && f.dark && f.light) {
+      lo.style.background = `linear-gradient(135deg, ${f.dark[0]}, ${f.dark[1]})`;
+      hi.style.background = `linear-gradient(135deg, ${f.light[0]}, ${f.light[1]})`;
+      lo.classList.add('on'); hi.classList.add('on');
+    } else { lo.classList.remove('on'); hi.classList.remove('on'); }
+  }
+  const untune = (ms = 120) => { clearTimeout(offT); offT = setTimeout(() => { tune(-1); items.forEach((li) => { li.querySelector('.f-ask').hidden = true; }); }, ms); };
+  const items = tapes.map((f, i) => {
+    const li = document.createElement('li'); li.className = 'friend' + (f ? ' has' : '');
+    li.innerHTML = `<button class="f-tape" type="button"><span class="f-no">${String(i + 1).padStart(2, '0')}</span><i class="f-reels" aria-hidden="true"></i>
+      <span class="f-name"></span><span class="f-sig"></span></button><div class="f-ask" hidden><span></span></div>`;
+    li.querySelector('.f-name').textContent = f ? f.name : '— — — —';
+    li.querySelector('.f-sig').textContent = f ? (f.url ? 'tap to tune in' : 'no link yet') : 'no signal';
+    li.querySelector('.f-tape').setAttribute('aria-label', f ? `${f.name}'s website` : 'empty tape');
+    const btn = li.querySelector('.f-tape'), ask = li.querySelector('.f-ask'), askText = ask.querySelector('span');
+    btn.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') tune(i); });
+    btn.addEventListener('focus', () => tune(i));
+    li.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && ask.hidden) untune(); });
+    btn.addEventListener('click', () => {           // the confirm box. phones: the first tap also recolors
+      tune(i); items.forEach((o) => { if (o !== li) o.querySelector('.f-ask').hidden = true; });
+      ask.querySelectorAll('button').forEach((b) => b.remove());
+      const url = f && f.url && safeUrl(f.url);
+      sfx.blip(700);
+      if (!url) { askText.textContent = f ? `${f.name}: no link yet.` : 'nothing on this tape yet.'; ask.hidden = false; setTimeout(() => { ask.hidden = true; }, 2200); return; }
+      askText.textContent = `visit ${f.name}?`;
+      const yes = document.createElement('button'); yes.type = 'button'; yes.textContent = 'yes';
+      const no = document.createElement('button'); no.type = 'button'; no.className = 'no'; no.textContent = 'no';
+      yes.addEventListener('click', () => { sfx.blip(1000); window.open(url, '_blank', 'noopener,noreferrer'); ask.hidden = true; untune(400); });
+      no.addEventListener('click', () => { sfx.blip(500); ask.hidden = true; untune(); });
+      ask.append(yes, no); ask.hidden = false; yes.focus({ preventScroll: true });
+    });
+    list.appendChild(li); return li;
+  });
+  // tap or click anywhere else: back to black and white
+  addEventListener('pointerdown', (e) => { if (current >= 0 && !(e.target.closest && e.target.closest('.friend'))) untune(0); }, { passive: true });
+  list.addEventListener('focusout', () => setTimeout(() => { if (!list.contains(document.activeElement)) untune(); }, 0));
+})();
