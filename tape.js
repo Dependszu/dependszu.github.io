@@ -291,6 +291,7 @@ function checkStarted() {
 btnPlay.addEventListener('click', () => { if (!ready) { wantPlay = true; return; } if (playing) { starting = false; yt.pauseVideo(); } else { startingNow(); yt.playVideo(); } render(); });
 btnMute.addEventListener('click', () => {
   if (!ready) return;
+  if (!muted && volume === 0) { volume = 70; vol.value = volume; fill(vol); yt.setVolume(volume); render(); return; }   // phones have no slider: a tap brings the sound back
   muted = !muted; muted ? yt.mute() : yt.unMute(); render();
 });
 vol.addEventListener('input', () => {

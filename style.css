@@ -832,3 +832,51 @@ body.late .verity img { transition: transform 300ms; }
 /* the 3D scene is bigger than the board, so pieces and squares can fly out past its frame */
 .board.three { overflow: visible; clip-path: none; z-index: 3; touch-action: manipulation; }
 #games { overflow-x: clip; }
+
+/* ---------- the phone hud: one slim strip on top, ticks on the left, a one-row player at the bottom ---------- */
+/* every touch screen: the secrets button is see-through. no box, just faint text. it's solid while its list is open or when you find one */
+@media (hover: none) {
+  .osd.secrets, .osd.secrets.none { background: none; border-color: transparent; color: var(--light); opacity: .38; transition: opacity 220ms ease; }
+  .osd.secrets[aria-expanded="true"] { background: none; color: var(--light); text-shadow: var(--glow); opacity: 1; }
+  .osd.secrets.bump { opacity: 1; }
+}
+@media (hover: none) and (max-width: 560px) {
+  :root { --deck-h: 68px; --hud-top: max(6px, env(safe-area-inset-top)); --hud-row: 44px; }
+
+  /* top strip: play, secrets, bpm + views, all centred on one line. the fade behind keeps them readable over the page */
+  .osd.tl::before { content: ""; position: fixed; z-index: -1; left: 0; right: 0; top: 0; height: calc(var(--hud-top) + var(--hud-row) + 22px); pointer-events: none;
+    background: linear-gradient(rgba(0,0,0,.92), rgba(0,0,0,.78) 55%, transparent); }
+  .osd.tl { top: var(--hud-top); left: max(6px, env(safe-area-inset-left)); gap: 2px; }
+  .osd-btn { width: 44px; height: var(--hud-row); padding: 0; border: 0; display: grid; place-items: center; font-size: 15px; }
+  .osd-btn:hover, .osd-btn[aria-pressed="true"] { background: none; color: var(--light); text-shadow: var(--glow); }
+  .speeds { margin-left: 8px; }
+  .osd.secrets { top: var(--hud-top); height: var(--hud-row); padding: 0 10px; font-size: 11px; letter-spacing: 1px; }
+  .osd.tr { top: calc(var(--hud-top) + 7px); right: max(14px, env(safe-area-inset-right)); height: 16px; font-size: 13px; line-height: 16px; gap: 6px; }
+  .osd.tr .beatdot { width: 8px; height: 8px; }
+  .osd.views { top: calc(var(--hud-top) + 24px); right: max(14px, env(safe-area-inset-right)) !important; height: 13px; font-size: 10px; line-height: 13px; gap: 5px; }
+  .sec-list { top: calc(var(--hud-top) + var(--hud-row) + 4px); }
+
+  /* left rail: small ticks. only the section you're in shows its number */
+  .rail { width: 20px; left: max(3px, env(safe-area-inset-left)); top: calc(var(--hud-top) + var(--hud-row) + 18px); background: none; }
+  .rail a { height: 16px; padding: 0; background: none; color: transparent; font-size: 9px; line-height: 16px; }
+  .rail a::before { content: ""; position: absolute; left: 3px; top: 7px; width: 7px; height: 1px; background: var(--light); opacity: .35; }
+  .rail a.on { color: var(--light); }
+  .rail a.on::before { opacity: 0; }
+  .rail i { left: 0; width: 2px; height: 10px; }
+
+  /* the player: song and time on the left, buttons on the right, and the song bar along the top edge */
+  .deck { flex-wrap: nowrap; gap: 0; padding: 6px max(6px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(16px, env(safe-area-inset-left)); border-top-color: transparent; }
+  .d-info { order: -1; flex: 1 1 0; min-width: 0; padding-right: 10px; }
+  .d-track, .d-vol { display: none; }
+  .d-title { font-size: 14px; line-height: 18px; }
+  .d-title #d-artist { display: block; font-size: 11px; line-height: 14px; overflow: hidden; text-overflow: ellipsis; text-shadow: none; }
+  .d-seek { gap: 5px; font-size: 10px; line-height: 13px; }
+  .d-seek #d-dur::before { content: "/ "; }
+  .d-seek input { position: absolute; left: 0; top: -13px; width: 100%; height: 26px; margin: 0; }
+  .d-btn { min-width: 44px; height: 48px; border: 0; }
+  .d-btn:hover, .d-btn[aria-pressed="true"] { background: none; color: var(--light); text-shadow: var(--glow); }
+  .d-play { font-size: 19px; }
+  .d-mute { padding: 0; font-size: 12px; color: var(--dim); }
+  .d-mute[aria-pressed="true"] { color: var(--light); }
+}
+@media (hover: none) and (max-width: 340px) { .d-btn { min-width: 40px; } .osd.secrets { padding: 0 4px; letter-spacing: 0; } }
