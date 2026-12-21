@@ -9,6 +9,7 @@
   --glow: 0 0 8px rgba(255,255,255,.6);
   --edge: max(16px, env(safe-area-inset-left));    /* keeps clear of phone notches */
   --deck-h: 64px;
+  --v: clamp(52px, 7.2vw, 77px);    /* verity's size */
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { background: var(--ink); color: var(--light); font: 17px/1.55 vcr, ui-monospace, monospace; text-transform: lowercase;
@@ -316,15 +317,39 @@ body.dim #vign { opacity: 1; transition: opacity 120ms; }
 
 /* ---------- verity ---------- */
 .verity { position: fixed; z-index: 89; right: max(14px, env(safe-area-inset-right)); bottom: calc(var(--deck-h) + env(safe-area-inset-bottom) + 14px);
-  width: clamp(58px, 8vw, 86px); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer;
-  -webkit-tap-highlight-color: transparent; touch-action: manipulation; animation: v-bob calc(var(--beat) * 2) ease-in-out infinite; }
+  width: var(--v); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; animation: v-bob calc(var(--beat) * 2) ease-in-out infinite; }
 .verity::before { content: ""; position: absolute; left: 12%; right: 12%; bottom: -12%; height: 12%; border-radius: 50%; background: radial-gradient(rgba(0,0,0,.75), transparent 70%); }
-.verity img { width: 100%; height: 100%; display: block; border-radius: 50%; filter: contrast(.9) brightness(.74); user-select: none; -webkit-user-drag: none;
-  box-shadow: 0 0 0 1px rgba(255,255,255,.1), 0 6px 18px rgba(0,0,0,.6); transition: transform 160ms cubic-bezier(.2,.8,.2,1); }
+.v-ball { position: absolute; inset: 0; border-radius: 50%; transition: transform 160ms cubic-bezier(.2,.8,.2,1), scale 140ms cubic-bezier(.2,1.8,.4,1); }
+.verity img { width: 100%; height: 100%; display: block; border-radius: 50%; filter: contrast(.9) brightness(.74); pointer-events: none; -webkit-user-drag: none;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.1), 0 6px 18px rgba(0,0,0,.6); }
+/* his eyes sit on top of the picture, so they can move. tape.js sets --ex and --ey */
+.v-eye { position: absolute; left: 36.6%; top: 32.5%; width: 7.6%; height: 12.6%; border-radius: 50%; background: #262626; translate: var(--ex, 0) var(--ey, 0); transition: translate 110ms ease-out, transform 60ms; }
+.v-eye.r { left: 57.4%; }
+.verity.angry .v-eye { left: 31.3%; top: 29.5%; width: 10.8%; height: 17.6%; background: #0c0c0c; }
+.verity.angry .v-eye.r { left: 57.8%; }
+.verity.angry .v-eye::after { content: ""; position: absolute; left: 50%; top: 50%; width: 2px; height: 2px; margin: -1px; background: #fff; box-shadow: 0 0 3px #fff; }
+.verity.blink .v-eye, .verity.asleep .v-eye { transform: scaleY(.1); }
+.verity.pet .v-eye { height: 7%; margin-top: 4%; background: none; border: 2px solid #262626; border-bottom: 0; border-radius: 50% 50% 0 0; }   /* happy eyes: ^ ^ */
+.verity.pet.angry .v-eye { transform: scaleY(.5); }
+.verity.dizzy .v-eye { animation: v-dizzy 420ms linear infinite; }
+.verity.dizzy .v-eye.r { animation-direction: reverse; }
+@keyframes v-dizzy { from { transform: rotate(0) translateX(2px); } to { transform: rotate(360deg) translateX(2px); } }
+.verity.held, .verity.fly, .verity.angry.held, .verity.angry.fly { animation: none; cursor: grabbing; z-index: 91; }
+.verity.fly::before, .verity.held::before { opacity: 0; }
+.verity.held .v-ball { transform: scale(1.1); }
+.verity.pet .v-ball { animation: v-pet 520ms ease-in-out infinite; }
+@keyframes v-pet { 50% { transform: scale(1.07, .93); } }
+.v-z { position: absolute; right: -4px; top: -10px; font-size: 13px; color: var(--light); opacity: 0; pointer-events: none; text-shadow: var(--glow); }
+.verity.asleep .v-z { animation: v-z 2.4s ease-out infinite; }
+.verity.asleep { animation-duration: 3.4s; }
+@keyframes v-z { 0% { opacity: 0; transform: translate(-6px, 8px) scale(.7); } 30% { opacity: .9; } 100% { opacity: 0; transform: translate(8px, -20px) scale(1.4); } }
+.v-heart { position: fixed; z-index: 92; pointer-events: none; font-style: normal; font-size: 15px; color: var(--light); text-shadow: var(--glow); animation: v-heart 1.3s ease-out both; }
+@keyframes v-heart { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-60px) scale(1.3); } }
 .verity::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
   background: repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px); }
-.verity:hover img, .verity:focus-visible img { transform: scale(1.08) rotate(-6deg); }
-.verity:active img { transform: scale(.92); }
+.verity:hover .v-ball, .verity:focus-visible .v-ball { transform: scale(1.08) rotate(-6deg); }
+.verity:active .v-ball { transform: scale(.92); }
 @keyframes v-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -5px; } }
 .verity.angry { animation: v-angry 140ms steps(2) infinite; }
 .verity.angry img { filter: contrast(1.3) brightness(.7); }
@@ -334,11 +359,11 @@ body.dim #vign { opacity: 1; transition: opacity 120ms; }
 @keyframes v-land { 0% { transform: translate(-30vw, -40vh) scale(5); opacity: 0; } 30% { opacity: 1; } 70% { transform: scale(.85); } 85% { transform: scale(1.1); } 100% { transform: none; } }
 .verity.hidden-v { visibility: hidden; }
 
-.v-box { position: fixed; z-index: 90; right: max(14px, env(safe-area-inset-right)); bottom: calc(var(--deck-h) + env(safe-area-inset-bottom) + 14px + clamp(58px, 8vw, 86px) + 14px);
+.v-box { position: fixed; z-index: 90; right: max(14px, env(safe-area-inset-right)); bottom: calc(var(--deck-h) + env(safe-area-inset-bottom) + 14px + var(--v) + 14px);
   width: min(290px, calc(100vw - 28px)); padding: 12px 14px; background: #000; border: 1px solid var(--light); color: var(--light);
   font-size: 15px; line-height: 1.4; letter-spacing: 1px; box-shadow: 0 0 0 4px #000, 0 0 24px rgba(255,255,255,.12); animation: box-in 180ms steps(3) both; }
 .v-box[hidden] { display: none; }
-.v-box::after { content: ""; position: absolute; right: calc(clamp(58px, 8vw, 86px) / 2 - 7px); bottom: -8px; width: 12px; height: 12px; background: #000;
+.v-box::after { content: ""; position: absolute; right: calc(var(--v) / 2 - 7px); bottom: -8px; width: 12px; height: 12px; background: #000;
   border-right: 1px solid var(--light); border-bottom: 1px solid var(--light); transform: rotate(45deg); }
 .v-box.mad { border-color: #fff; box-shadow: 0 0 0 4px #000, 0 0 30px rgba(255,255,255,.3); animation: box-in 180ms steps(3) both, mad 90ms steps(2) 180ms 6; }
 @keyframes box-in { from { clip-path: inset(100% -30px -30px -30px); } to { clip-path: inset(-30px); } }
@@ -361,25 +386,14 @@ body.dim #vign { opacity: 1; transition: opacity 120ms; }
 .v-load i { display: block; height: 8px; border: 1px solid var(--dim); }
 .v-load s { display: block; height: 100%; width: 0; background: var(--light); }
 
-/* the jumpscare */
-#scare { position: fixed; inset: 0; z-index: 9500; display: none; place-items: center; background: #000; overflow: hidden; pointer-events: none; }
-#scare.on { display: grid; animation: scare-bg 1500ms steps(1) both; }
-#scare::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.5) 0 2px, transparent 2px 5px); }
-#scare img { width: min(70vmin, 520px); image-rendering: pixelated; filter: contrast(1.9) brightness(1.1) grayscale(1); }
-#scare.on img { animation: scare-face 1500ms linear both; }
-@keyframes scare-bg { 0% { background: #000; } 6% { background: #fff; } 10% { background: #000; } 52% { background: #fff; } 55% { background: #000; } }
-@keyframes scare-face {
-  0% { transform: scale(.15); opacity: 0; } 5% { transform: scale(2.6) rotate(-4deg); opacity: 1; filter: contrast(1.9) invert(1); }
-  9% { transform: scale(2.35) translate(3%, -2%) rotate(3deg); filter: contrast(2.2); } 14% { transform: scale(2.5) translate(-3%, 2%) rotate(-2deg); }
-  20% { transform: scale(2.4) translate(2%, 1%); } 28% { transform: scale(2.55) translate(-2%, -2%) rotate(2deg); }
-  36% { transform: scale(2.45) translate(3%, 0); } 44% { transform: scale(2.6) translate(-1%, 2%) rotate(-3deg); }
-  52% { transform: scale(3.4) rotate(5deg); filter: contrast(2.4) invert(1); } 56% { transform: scale(3.1) translate(2%, -3%); filter: contrast(2.2); }
-  66% { transform: scale(3.3) translate(-3%, 2%) rotate(-2deg); } 76% { transform: scale(3.2) translate(2%, 1%); }
-  88% { transform: scale(3.5); opacity: 1; } 100% { transform: scale(4); opacity: 0; } }
-#scare b { position: absolute; z-index: 1; left: 0; right: 0; bottom: 10vh; text-align: center; font-weight: normal; font-size: clamp(40px, 11vw, 150px);
-  line-height: .9; color: #fff; text-shadow: 0 0 6px #000, 0 0 30px #000; mix-blend-mode: difference; }
-#scare.on b { animation: cut-text 1500ms steps(1) both; }
-@media (prefers-reduced-motion: reduce) { #scare.on img, #scare.on, #scare.on b { animation: none; } #scare img { transform: scale(2); } .verity, .verity.angry { animation: none; } }
+/* the jumpscare: a small canvas (drawn in tape.js), blown up so it looks rough */
+#scare { position: fixed; inset: 0; z-index: 9500; display: none; overflow: hidden; pointer-events: none; }
+#scare.on { display: block; }
+#scare-c { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; filter: grayscale(1) contrast(1.5); }
+#scare::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.4) 0 2px, transparent 2px 5px); opacity: 0; }
+#scare.dark::after { opacity: .6; }
+#scare b { position: absolute; z-index: 1; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; font-weight: normal; font-size: clamp(30px, 8vw, 90px); color: #fff; text-shadow: var(--glow); }
+@media (prefers-reduced-motion: reduce) { .verity, .verity.angry, .verity.pet .v-ball, .verity.dizzy .v-eye, .verity.asleep .v-z { animation: none; } }
 
 /* 4. main: holliday gets her own section. big card + four small ability boxes, all tilting */
 .main { padding: 96px 0 40px; }
@@ -583,7 +597,7 @@ html.neg { filter: invert(1); }
 @keyframes v-fall { 0% { transform: none; } 12% { transform: translate(-6px, 6px) rotate(-100deg); } 18% { transform: translate(-6px, 4px) rotate(-84deg); } 22%, 80% { transform: translate(-6px, 6px) rotate(-92deg); } 100% { transform: none; } }
 /* 3 am */
 body.late main { filter: contrast(1.1) brightness(.88); }
-body.late .verity img { transition: transform 300ms; }
+body.late .v-ball { transition: transform 300ms, rotate 300ms; }
 @media (max-width: 600px) { .toast { top: calc(max(12px, env(safe-area-inset-top)) + 150px); width: max-content; max-width: calc(100vw - 40px); } }   /* phones: below the terminal, not on it */
 
 /* ---------- holliday comes back (honor restored) ---------- */

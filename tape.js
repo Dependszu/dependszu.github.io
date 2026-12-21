@@ -20,6 +20,7 @@ let BPM = SONGS[0].bpm || 140;
 let BEAT = 60000 / BPM;        // ~429 ms
 let STEP = BEAT / 4;           // 1/16 note
 const DISCORD_ID = '331643852383453184';
+const TOUCH = matchMedia('(hover: none)').matches;   // phones and tablets
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s) => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -39,9 +40,14 @@ document.getElementById('d-artist').textContent = '— ' + SONGS[0].artist;
 // echo room. They follow the music volume and mute. The honor sound is dependszu's own recording (honor.mp3).
 // how loud the sound effects are overall (1 = full). the music has its own slider.
 const SFX_LEVEL = 0.45;
+// phones: small speakers can't play deep notes, and most effects here are deep. so on touch screens the effects get extra overtones
+// (higher copies of the same note, which small speakers can play), less muffling, and more level. the music also dips under them (see duck).
+const PHONE_LEVEL = 0.95;
+const PHONE_TRIM = { found: 0.22, hiss: 0.25, scream: 1.35 };   // these already carry well on a phone (measured), so they're turned down. the scare is the loudest thing
 const sfx = (() => {
   let ac = null, out = null, clear = null, honorBuf = null;
   const files = {};   // solomon's own ult sounds (placeholders, ok'd by jordan): loaded once, played by name   // clear: skips the muffling filter (the ult's bright crackle and chime)
+  let cur = '';   // the sound being played right now
   const last = {}, TAU = Math.PI * 2;
   const rnd = () => Math.random() * 2 - 1;
   function init() {                       // must run inside a click or key press (the start screen)
@@ -55,8 +61,18 @@ const sfx = (() => {
     const room = ac.createConvolver(), sr = ac.sampleRate, n = Math.floor(sr * 2.4), ir = ac.createBuffer(2, n, sr);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0; for (let i = 0; i < n; i++) { y += 0.08 * (rnd() - y); d[i] = y * Math.pow(1 - i / n, 3); } }
     room.buffer = ir; const wet = ac.createGain(); wet.gain.value = 0.55;
-    clear = ac.createGain(); clear.connect(comp); clear.connect(room);
-    out.connect(dull); dull.connect(comp); dull.connect(room); room.connect(wet).connect(comp); const level = ac.createGain(); level.gain.value = SFX_LEVEL; comp.connect(level).connect(ac.destination);
+    clear = ac.createGain(); const level = ac.createGain(); level.gain.value = TOUCH ? PHONE_LEVEL : SFX_LEVEL; let soft = dull;
+    if (TOUCH) {
+      dull.frequency.value = 5200; wet.gain.value = 0.35;
+      const over = ac.createWaveShaper(), curve = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(3 * x + 0.9 * x * x) * 0.8; }
+      over.curve = curve; over.oversample = '2x';
+      const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 170;            // the deep part would only eat up loudness
+      const pres = ac.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 1300; pres.Q.value = 0.6; pres.gain.value = 7;
+      dull.connect(over).connect(hp).connect(pres); soft = pres;
+      const lim = ac.createDynamicsCompressor(); lim.threshold.value = -5; lim.ratio.value = 20; lim.knee.value = 0; lim.attack.value = 0.001; lim.release.value = 0.12;
+      comp.connect(level).connect(lim).connect(ac.destination);
+    } else comp.connect(level).connect(ac.destination);
+    clear.connect(comp); clear.connect(room); out.connect(dull); soft.connect(comp); soft.connect(room); room.connect(wet).connect(comp);
     for (const n of ['ult-boxes', 'ult-cast', 'ult-impact']) fetch(`sounds/${n}.mp3`).then((r) => r.arrayBuffer())
       .then((b) => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).then((b) => { files[n] = b; }).catch(() => {});
     fetch('honor.mp3').then((r) => r.arrayBuffer())
@@ -65,14 +81,15 @@ const sfx = (() => {
   }
   const ok = (name, gap) => {             // never the same sound twice within `gap` ms
     if (!ac || muted || volume === 0) return false;
-    const t = performance.now(); if (last[name] && t - last[name] < gap) return false; last[name] = t;
-    out.gain.value = clear.gain.value = Math.pow(volume / 100, 1.5); return true;
+    const t = performance.now(); if (last[name] && t - last[name] < gap) return false; last[name] = t; cur = name;
+    out.gain.value = TOUCH ? 1 : Math.pow(volume / 100, 1.5); clear.gain.value = TOUCH ? 0.75 : out.gain.value; return true;   // phones have no slider here, so nothing turns the effects down
   };
   // fn(t, x, i) gives one sample (t = seconds, x = 0..1 through the sound)
   function play(dur, fn, gain = 1, bright = false) {
+    if (TOUCH) gain *= PHONE_TRIM[cur] || 1;
     const sr = ac.sampleRate, n = Math.ceil(dur * sr), buf = ac.createBuffer(1, n, sr), d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = Math.max(-1, Math.min(1, fn(i / sr, i / n, i))) * gain * (i > n - 256 ? (n - i) / 256 : 1);
-    const src = ac.createBufferSource(); src.buffer = buf; src.connect(bright ? clear : out); src.start(); return src;
+    const src = ac.createBufferSource(); src.buffer = buf; src.connect(bright ? clear : out); src.start(); duck(dur * 1000 * 0.7); return src;
   }
   const osc = () => { let ph = 0; return (f) => { ph += TAU * f / ac.sampleRate; return ph; }; };   // phase that follows a moving pitch
   const lp = (k) => { let y = 0; return (v) => (y += k * (v - y)); };                                // soft noise: a one-pole low-pass
@@ -110,21 +127,33 @@ const sfx = (() => {
     honorLost() { if (!ok('honor', 300)) return;
       if (!honorBuf) { this.slash(1); return; }
       const src = ac.createBufferSource(), g = ac.createGain(); g.gain.value = 3.4;
-      src.buffer = honorBuf; src.connect(g).connect(out); src.start(0, 0.42); },
+      src.buffer = honorBuf; src.connect(g).connect(out); src.start(0, 0.42); duck(1500); },
     // a heart monitor flatlining, far away in another room
     flatline() { if (!ok('flat', 1000)) return; const o = osc();
       play(1.9, (t, x) => Math.sin(o(523)) * Math.min(1, t / 0.02) * (x < 0.8 ? 1 : (1 - x) / 0.2), 0.08); },
     // verity talking: a tiny low tick per letter
     type(c = 0) { if (!ok('type', 26)) return; const o = osc(), f = 140 + (c % 7) * 18;
       play(0.05, (t) => Math.sin(o(f)) * Math.exp(-t * 90), 0.18); },
-    // the jumpscare: a low, distorted, clashing roar with a slam under it. long = the second, worse one
-    scream(long = false) { if (!ok('scream', 400)) return; const a = osc(), b = osc(), c = osc(), sub = osc(), n = lp(0.12), L = long ? 2.3 : 1.6;
+    // before the jumpscare: a low hum with a heartbeat that speeds up, and a rising hiss. it stops dead, so the silence is the scary part
+    dread(L) { if (!ok('dread', 1000)) return; const a = osc(), b = osc(), h = osc(), n = lp(0.12); let next = 0.5, at = -9;
+      play(L, (t, x) => { if (t >= next) { at = t; next = t + 0.85 - 0.45 * x; } const u = t - at;
+        const beat = u < 0.6 ? thud(h, u, 95, 42, 30, 16) * 1.1 + (u > 0.16 ? Math.sin(TAU * 52 * u) * Math.exp(-(u - 0.16) * 18) * 0.6 : 0) : 0;
+        return Math.tanh((Math.sin(a(55)) + Math.sin(b(58.3))) * 0.35 * x + beat + n(rnd()) * 1.3 * x * x); }, 0.6); },
+    // the jumpscare: a torn metallic shriek over a clashing roar, with a slam under it. cut off dead when he swallows the screen
+    scream(worse = false) { if (!ok('scream', 400)) return; const a = osc(), b = osc(), c = osc(), m = osc(), s1 = osc(), s2 = osc(), sub = osc(), n = lp(0.5), L = 1.6;
+      const saw = (ph) => ((ph / TAU) % 1) * 2 - 1;
       play(L, (t, x) => {
-        const saw = (ph) => ((ph / TAU) % 1) * 2 - 1, f = (long ? 82 : 98) * (1 - x * 0.25) + 6 * Math.sin(TAU * 7 * t);
-        const body = (saw(a(f)) + saw(b(f * 1.06)) + saw(c(f * 1.5 * 0.995))) / 3 + n(rnd()) * 1.5;
-        const env = Math.min(1, t / 0.01) * (x < 0.7 ? 1 : (1 - x) / 0.3);
-        return Math.tanh(body * 5) * env * 0.75 + Math.tanh(thud(sub, t, 120, 30, 8, 2.5) * 3) * 0.8;
-      }, 0.9); },
+        const g = (worse ? 74 : 86) + 7 * Math.sin(TAU * 9 * t), roar = (saw(a(g)) + saw(b(g * 1.06)) + saw(c(g * 1.49))) / 3;
+        const f = (worse ? 620 : 760) * (0.55 + 0.75 * Math.min(1, t / 0.09)) * (1 - 0.35 * x) * (1 + 0.05 * Math.sin(TAU * 13 * t)), w = Math.sin(m(f * 1.414)) * (2 + 2 * x);
+        const cry = Math.sin(s1(f) + w) + Math.sin(s2(f * 1.07) - w) * 0.8 + n(rnd()) * 1.1;
+        const slam = Math.tanh(thud(sub, t, 150, 34, 9, 2.4) * 3) + (t > 1.15 ? Math.tanh(Math.sin(TAU * 48 * (t - 1.15)) * 3) * Math.exp(-(t - 1.15) * 5) * 0.7 : 0);
+        return Math.tanh(roar * 2.2 + cry * 0.95) * Math.min(1, t / 0.004) * 0.72 + slam * 0.5;
+      }, 0.85, true); },
+    // verity the ball: bouncing off things, flying, purring
+    bounce(k = 1) { if (!ok('bounce', 45)) return; const o = osc(), n = lp(0.2);
+      play(0.22, (t) => Math.sin(o(150 + 190 * Math.exp(-t * 26) * (0.6 + k * 0.6))) * Math.exp(-t * 20) + n(rnd()) * Math.exp(-t * 90) * 0.8, 0.2 + 0.4 * k); },
+    whoosh() { if (!ok('whoosh', 200)) return; const n = lp(0.22); play(0.4, (t, x) => n(rnd()) * 2 * Math.sin(Math.PI * Math.pow(x, 0.6)), 0.35); },
+    purr() { if (!ok('purr', 300)) return; const o = osc(), n = lp(0.1); play(0.5, (t, x) => (Math.sin(o(88)) * 0.7 + n(rnd())) * (0.5 + 0.5 * Math.sin(TAU * 24 * t)) * Math.sin(Math.PI * x), 0.3); },
     // peeling the sticker off: a rising papery rip
     peel() { if (!ok('peel', 400)) return; const n = lp(0.3);
       play(0.45, (t, x) => n(rnd()) * (Math.floor(t * 90 * (1 + x * 3)) % 2 ? 1 : 0.3) * Math.sin(Math.PI * Math.min(1, x * 1.3)), 0.35); },
@@ -154,7 +183,7 @@ const sfx = (() => {
     // `at`: start that many seconds from now, on the audio clock (exact). `cut`: stop it that many seconds after it starts, with a tiny fade
     file(n, level = 0.55, fallback, at = 0, cut = 0) { if (!ok('file-' + n, 300)) return; const b = files[n];
       if (!b) { if (fallback) setTimeout(fallback, at * 1000); return; }
-      const src = ac.createBufferSource(), g = ac.createGain(), t0 = ac.currentTime + at; g.gain.value = level; src.buffer = b; src.connect(g).connect(clear); src.start(t0);
+      const src = ac.createBufferSource(), g = ac.createGain(), t0 = ac.currentTime + at; g.gain.value = level; src.buffer = b; src.connect(g).connect(clear); src.start(t0); setTimeout(() => duck((cut || b.duration) * 800), at * 1000);
       if (cut) { g.gain.setValueAtTime(level, t0 + cut - 0.025); g.gain.linearRampToValueAtTime(0, t0 + cut + 0.005); src.stop(t0 + cut + 0.02); } },
     // a secret found: two low, eerie notes, like a music box in the dark
     found() { if (!ok('found', 300)) return; const a = osc(), b = osc();
@@ -226,6 +255,22 @@ let yt = null, ready = false, wantPlay = false, playing = false, seeking = false
 let volume = 70, muted = false;
 try { const v = parseInt(localStorage.getItem('vol'), 10); if (v >= 0 && v <= 100) volume = v; } catch (e) {}
 vol.value = volume;
+// the music's real volume: your setting, a bit lower on phones, times how far it's ducked. iphones ignore this (only mute works there)
+let duckK = 1, duckT = 0, hushed = false;
+function musicVol() { if (ready && !isIOS) yt.setVolume(Math.round(volume * (TOUCH ? 0.75 : 1) * (hushed ? 0 : duckK))); }
+// phones: while an effect plays, the music dips under it, then comes back up in small steps
+function duck(ms) {
+  if (!TOUCH || isIOS || !ready || !playing || muted || hushed || ms < 60) return;
+  clearTimeout(duckT); const to = ms > 500 ? 0.3 : 0.5; if (duckK > to) { duckK = to; musicVol(); }
+  duckT = setTimeout(function up() { duckK = Math.min(1, duckK + 0.12); musicVol(); if (duckK < 1) duckT = setTimeout(up, 60); }, Math.min(ms, 2500));
+}
+// the jumpscare's silence. mute() also works on iphones, where volume doesn't
+function hush(on) {
+  if (!ready) return; hushed = on; clearTimeout(duckT); duckK = 1;
+  if (on) { if (!muted) yt.mute(); return; }
+  const was = playing; if (!muted) yt.unMute(); musicVol();
+  if (was) setTimeout(() => { if (!playing && !starting && !document.hidden) yt.playVideo(); }, 600);   // some phones pause a video when a page un-mutes it
+}
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const fill = (el) => el.style.setProperty('--fill', (el.value / el.max * 100) + '%');
 fill(vol);
@@ -236,7 +281,7 @@ window.onYouTubeIframeAPIReady = () => {
     videoId: SONGS[0].id,
     playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 1, origin: location.origin },
     events: {
-      onReady: () => { ready = true; yt.setVolume(volume); if (wantPlay) play(); },
+      onReady: () => { ready = true; musicVol(); if (wantPlay) play(); },
       onStateChange: (e) => {
         playing = e.data === YT.PlayerState.PLAYING;
         if (playing) fails = 0;
@@ -290,13 +335,13 @@ function checkStarted() {
 }
 btnPlay.addEventListener('click', () => { if (!ready) { wantPlay = true; return; } if (playing) { starting = false; yt.pauseVideo(); } else { startingNow(); yt.playVideo(); } render(); });
 btnMute.addEventListener('click', () => {
-  if (!ready) return;
-  if (!muted && volume === 0) { volume = 70; vol.value = volume; fill(vol); yt.setVolume(volume); render(); return; }   // phones have no slider: a tap brings the sound back
+  if (!ready || hushed) return;
+  if (!muted && volume === 0) { volume = 70; vol.value = volume; fill(vol); musicVol(); render(); return; }   // phones have no slider: a tap brings the sound back
   muted = !muted; muted ? yt.mute() : yt.unMute(); render();
 });
 vol.addEventListener('input', () => {
   volume = +vol.value; fill(vol);
-  if (ready) { yt.setVolume(volume); if (muted && volume > 0) { muted = false; yt.unMute(); } }
+  if (ready) { musicVol(); if (muted && volume > 0) { muted = false; yt.unMute(); } }
   try { localStorage.setItem('vol', volume); } catch (e) {}
   render();
 });
@@ -366,51 +411,247 @@ addEventListener('pointerover', (e) => {
 addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.d-btn, .osd-btn, .rail a')) sfx.blip(800); });
 
 /* ---------- verity ---------- */
-// a washed-out yellow ball in the corner. click him: he offers to take you to a random website.
-// say yes and he jumpscares you instead, then sits back in the corner, angry. poke him enough and he does it again.
-const verity = $('#verity'), vImg = verity.querySelector('img'), vBox = $('#v-box'), vText = $('#v-text'),
+// a washed-out ball in the corner. click him: he offers to take you to a random website. say yes (or keep saying no) and he jumpscares you.
+// after that he's angry. poke him enough and he does it again; hold him for a while and he forgives you.
+// he's also a real ball: grab him and throw him. his eyes follow you, he blinks, and he falls asleep when you do nothing.
+const verity = $('#verity'), vBall = verity.querySelector('.v-ball'), vImg = verity.querySelector('img'), vBox = $('#v-box'), vText = $('#v-text'),
   vAct = $('#v-act'), vLoad = $('#v-load'), vUrl = $('#v-url'), vBar = $('#v-bar'), scareEl = $('#scare'), scareText = $('#scare-text');
-let vAngry = false, vBusy = false, vPokes = 0, vTyping = 0, vHide = 0;
-const LINES = ['leave me alone.', "don't make me do it again.", 'i said leave me alone.', "you clicked yes. that's on you.", 'stop touching me.',
-  'i can see your cursor, you know.', 'go look at the collage or something.', 'why are you still here.', "i'm not a toy.", 'one more time. i dare you.',
-  "i'm not mad. i'm just going to remember this.", 'you think this is funny?'];
+let vAngry = false, vBusy = false, vPokes = 0, vTyping = 0, vHide = 0, vNo = 0, vScares = 0;
+const FACE = 'img/verity-face.png', FACE_MAD = 'img/verity-face-angry.png';   // no eyes: they're separate, so they can move
+const LINES = ['leave me alone.', "don't make me do it again.", 'i said leave me alone.', "you clicked. that's on you.", 'stop touching me.',
+  'i can see you, you know.', 'go look at the collage or something.', 'why are you still here.', "i'm not a toy.", 'one more time. i dare you.',
+  "i'm not mad. i'm just going to remember this.", 'you think this is funny?', 'hold me and say sorry. then maybe.'];
 const WARN = ["don't make me do it again.", 'last warning.', 'you asked for it.'];
 const FAKE = ['https://www.████████.com', 'https://free-robux.████.net', 'https://totally-safe.link', 'https://your-ip-is.████', 'https://dependszu.github.io/?', 'https://▓▓▓▓▓▓▓▓.▓▓▓'];
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-function setFace(angry) { vAngry = angry; verity.classList.toggle('angry', angry); vImg.src = angry ? 'img/verity-angry.png?v=2' : 'img/verity.png?v=2';
+const madFace = new Image(), calmFace = new Image(); madFace.src = FACE_MAD; calmFace.src = FACE;   // loaded early, so the scare never waits
+function setFace(angry) { vAngry = angry; verity.classList.toggle('angry', angry); vImg.src = angry ? FACE_MAD : FACE;
   verity.setAttribute('aria-label', angry ? 'verity. he looks angry' : 'verity, a smiling ball. click him'); }
-async function say(text, mad = false) {
+async function say(text, mad = false, quiet = false) {
   const my = ++vTyping; clearTimeout(vHide);
   vBox.hidden = false; vBox.classList.toggle('mad', mad); if (mad) { vBox.classList.remove('mad'); void vBox.offsetWidth; vBox.classList.add('mad'); }
   vAct.hidden = true; vLoad.hidden = true; vText.textContent = '';
   for (let i = 0; i < text.length; i++) {
     if (my !== vTyping) return false;
-    vText.textContent += text[i]; if (text[i] !== ' ') sfx.type(i);
+    vText.textContent += text[i]; if (text[i] !== ' ' && !quiet) sfx.type(i);
     await wait(text[i] === '.' || text[i] === '?' ? 140 : mad ? 22 : 34);
   }
   return my === vTyping;
 }
 function closeBox(ms) { clearTimeout(vHide); vHide = setTimeout(() => { vBox.hidden = true; }, ms); }
+
+/* --- his eyes: they follow the pointer (or your last touch), and he blinks --- */
+let vSleep = false, vLastInput = performance.now(), vLookT = 0;
+function lookAt(x, y) {
+  const r = verity.getBoundingClientRect(), dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2), d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 90) * r.width * 0.055;
+  verity.style.setProperty('--ex', (dx / d * k).toFixed(1) + 'px'); verity.style.setProperty('--ey', (dy / d * k).toFixed(1) + 'px');
+}
+function lookAhead() { verity.style.setProperty('--ex', '0px'); verity.style.setProperty('--ey', '0px'); }
+function blink(twice) { verity.classList.add('blink'); setTimeout(() => { verity.classList.remove('blink'); if (twice) setTimeout(blink, 110); }, 110); }
+function awake(e) {
+  vLastInput = performance.now();
+  if (vSleep) { vSleep = false; verity.classList.remove('asleep'); blink(true); }
+  if (e && e.clientX != null) { lookAt(e.clientX, e.clientY); clearTimeout(vLookT); vLookT = setTimeout(lookAhead, 4000); }
+}
+for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchmove']) addEventListener(ev, awake, { passive: true });
+let vLastY = 0;
+addEventListener('scroll', () => { const d = scrollY - vLastY; vLastY = scrollY; vLastInput = performance.now(); if (vSleep) awake();
+  if (Math.abs(d) > 6 && TOUCH) { lookAt(innerWidth / 2, d > 0 ? innerHeight * 3 : -innerHeight * 3); clearTimeout(vLookT); vLookT = setTimeout(lookAhead, 700); } }, { passive: true });
+(function blinks() { setTimeout(() => { if (!vSleep && !document.hidden) blink(Math.random() < 0.2); blinks(); }, 2200 + Math.random() * 4200); })();
+setInterval(() => {
+  if (!booted || document.hidden) return;
+  const b = $('.board.merge:not(.done)');                              // solomon's ult is on: he can't look away
+  if (b) { const r = b.getBoundingClientRect(); vLastInput = performance.now(); lookAt(r.left + r.width / 2, r.top + r.height / 2); }
+  if (!vSleep && !vAngry && !vBusy && vBox.hidden && !auto && performance.now() - vLastInput > 25000) { vSleep = true; verity.classList.add('asleep'); }
+}, 400);
+
+/* --- now and then he says something about the part of the page you're on. each line once per visit --- */
+const ABOUT = { '01': "that's dependszu. they won't let me leave the corner.", '02': 'this part is live. so am i. :)', '03': "she's proud. don't knock on her card.",
+  '04': "her hat is bigger than me.", '05': 'i play chess too. i eat the pieces.', '06': 'everything here moves on the beat. even me.',
+  '07': 'leaving? take me with you.', '08': "that's the end of the tape. rewind it. :)" };
+let vTalkT = 0, vCh = null, vChT = 0;
+setInterval(() => {
+  const now = performance.now();
+  if (current !== vCh) { vCh = current; vChT = now; }
+  if (!booted || vBusy || vAngry || vSleep || !vBox.hidden || document.hidden || !ABOUT[vCh] || now - vChT < 2500 || now - vTalkT < 40000 || $('.board.ult') || secretsEl.getAttribute('aria-expanded') === 'true') return;
+  const line = ABOUT[vCh]; delete ABOUT[vCh]; vTalkT = now; say(line, false, true).then((d) => d && closeBox(2200));
+}, 1000);
+
+/* --- grab him, throw him, hold him --- */
+let vFly = false, vSkip = false, vPetT = 0, vPets = 0, vThrows = 0, drag = null, vRun = 0;
+const V = { x: 0, y: 0, vx: 0, vy: 0, a: 0 };
+const place = () => { verity.style.transform = V.x || V.y ? `translate(${V.x.toFixed(1)}px, ${V.y.toFixed(1)}px)` : ''; vBall.style.rotate = V.a ? V.a.toFixed(1) + 'deg' : ''; };
+function bounds() { const r = verity.getBoundingClientRect(), L = r.left - V.x, T = r.top - V.y; return { x0: -L, x1: innerWidth - L - r.width, y0: -T, y1: 12, R: r.width / 2 }; }
+function squash(speed, side) { const k = Math.min(0.32, speed / 4200); vBall.style.scale = side ? `${1 - k} ${1 + k}` : `${1 + k} ${1 - k}`; setTimeout(() => { vBall.style.scale = ''; }, 70); }
+function endPet() { clearTimeout(vPetT); vPetT = 0; if (verity.classList.contains('pet')) { verity.classList.remove('pet'); vBusy = false; return true; } return false; }
+function startPet() {
+  verity.classList.add('pet'); vBusy = true; vSkip = true; vBox.hidden = true; vTyping++; vPets++;
+  let n = 0;
+  (function purr() {
+    if (!verity.classList.contains('pet')) return;
+    n++; sfx.purr(); if (navigator.vibrate) navigator.vibrate(30);
+    if (!vAngry && !reduce) { const h = document.createElement('i'), r = verity.getBoundingClientRect(); h.className = 'v-heart'; h.textContent = '♥';
+      h.style.left = r.left + r.width * rand(0.15, 0.75) + 'px'; h.style.top = r.top + 'px'; document.body.append(h); setTimeout(() => h.remove(), 1300); }
+    if (n === 2 && !vAngry) say(pick(['hehe.', "that's nice.", "don't tell anyone i like this.", '...keep going.']), false, true).then((d) => d && closeBox(1600));
+    if (n === 2 && vAngry) say('...what are you doing.', false, true);
+    if (n === 6 && vAngry) { setFace(false); vPokes = 0; vNo = 0; say("...fine. we're good. :)").then((d) => d && closeBox(1800)); }
+    vPetT = setTimeout(purr, 520);
+  })();
+}
+verity.addEventListener('pointerdown', (e) => {
+  vSkip = false; if (!booted || e.button > 0 || (vBusy && !vFly)) return;
+  if (vFly) { vFly = false; vRun++; vSkip = true; }                      // caught in mid-air
+  drag = { id: e.pointerId, px: e.clientX, py: e.clientY, x: V.x, y: V.y, moved: vSkip, trail: [] };
+  try { verity.setPointerCapture(e.pointerId); } catch (err) {}
+  if (!vSkip) vPetT = setTimeout(startPet, 450);
+});
+verity.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.px, dy = e.clientY - drag.py;
+  if (!drag.moved) {
+    if (Math.hypot(dx, dy) < (verity.classList.contains('pet') ? 26 : 8)) return;
+    endPet(); drag.moved = true; vSkip = true; vBusy = true; vBox.hidden = true; vTyping++;
+  }
+  verity.classList.add('held'); const b = bounds();
+  V.x = Math.max(b.x0, Math.min(b.x1, drag.x + dx)); V.y = Math.max(b.y0, Math.min(b.y1, drag.y + dy)); place();
+  drag.trail.push([performance.now(), e.clientX, e.clientY]); if (drag.trail.length > 6) drag.trail.shift();
+});
+function letGo(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag; drag = null; endPet();
+  if (!d.moved) return;
+  verity.classList.remove('held');
+  const t = d.trail.filter((p) => performance.now() - p[0] < 120), a = t[0], z = t[t.length - 1], dt = t.length > 1 ? Math.max(12, z[0] - a[0]) / 1000 : 0, cap = (v) => Math.max(-3600, Math.min(3600, v));
+  V.vx = dt ? cap((z[1] - a[1]) / dt) : 0; V.vy = dt ? cap((z[2] - a[2]) / dt) : 0;
+  fly();
+}
+verity.addEventListener('pointerup', letGo); verity.addEventListener('pointercancel', letGo);
+verity.addEventListener('contextmenu', (e) => e.preventDefault());        // holding him on a phone must not open a menu
+verity.addEventListener('dragstart', (e) => e.preventDefault());
+function fly() {
+  const my = ++vRun, t0 = performance.now(), hard = Math.hypot(V.vx, V.vy) > 1500; let last = t0, hits = 0, slow = 0;
+  vFly = true; vBusy = true; verity.classList.add('fly'); if (hard) sfx.whoosh();
+  const { R } = bounds();
+  (function step(now) {
+    if (my !== vRun) return;
+    const dt = Math.min(0.032, Math.max(0, (now - last) / 1000)), b = bounds(); last = now;
+    V.vy += 2600 * dt; V.x += V.vx * dt; V.y += V.vy * dt; V.a += V.vx * dt / R * 57.3;
+    const hit = (s, side) => { if (s < 120) return; hits++; squash(s, side); sfx.bounce(Math.min(1, s / 1800)); if (s > 1500 && navigator.vibrate) navigator.vibrate(15); };
+    if (V.x < b.x0) { V.x = b.x0; hit(-V.vx, true); V.vx *= -0.75; } else if (V.x > b.x1) { V.x = b.x1; hit(V.vx, true); V.vx *= -0.75; }
+    if (V.y < b.y0) { V.y = b.y0; hit(-V.vy); V.vy *= -0.75; } else if (V.y > b.y1) { V.y = b.y1; hit(V.vy); V.vy = V.vy < 220 ? 0 : -V.vy * 0.62; V.vx *= 0.88; }
+    if (V.y >= b.y1 - 0.5) V.vx *= Math.exp(-2.4 * dt);
+    place();
+    slow = V.y >= b.y1 - 1 && Math.abs(V.vy) < 60 && Math.abs(V.vx) < 130 ? slow + dt : 0;
+    if (slow > 0.2 || now - t0 > 5000) return rollHome(my, hard || hits > 6);
+    requestAnimationFrame(step);
+  })(t0);
+}
+function rollHome(my, dizzy) {
+  const { R } = bounds(), x = V.x, y = V.y, a = V.a, turn = -x / R * 57.3, end = Math.round((a + turn) / 360) * 360, D = Math.max(350, Math.min(1500, Math.abs(x) * 2.2)), t0 = performance.now();
+  verity.classList.toggle('dizzy', dizzy);
+  (function step(now) {
+    if (my !== vRun) return;
+    const p = Math.min(1, Math.max(0, (now - t0) / D)), k = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+    V.x = x * (1 - k); V.y = y * (1 - k); V.a = a + (end - a) * k; place();
+    if (p < 1) return requestAnimationFrame(step);
+    V.x = V.y = V.a = 0; place(); vFly = false; vBusy = false; verity.classList.remove('fly'); setTimeout(() => verity.classList.remove('dizzy'), 1400);
+    landed(dizzy);
+  })(t0);
+}
+function landed(dizzy) {
+  vThrows++;
+  if (vAngry) { say(pick(["you'll regret that.", 'i felt every bounce.', 'throw me again. see what happens.']), true).then((d) => d && closeBox(1800)); vPokes++; return; }
+  if (vThrows === 5) { say("ok. that's enough throwing.").then((d) => d && closeBox(1600)); return; }
+  if (vThrows >= 7) { vThrows = 0; setFace(true); sfx.thock(0.5); say("that's it.", true).then((d) => d && closeBox(1600)); return; }
+  say(dizzy ? pick(['whoa. everything is spinning.', 'again. again.', 'i saw the whole page from up there.']) : pick(['wheee.', 'boing.', 'hey. i live in the corner.'])).then((d) => d && closeBox(1500));
+}
+
+/* --- the jumpscare. three ways in, then he comes for you. drawn on one small canvas over the whole page --- */
+const scareC = $('#scare-c'), G = scareC.getContext('2d'), grain = document.createElement('canvas');
+grain.width = grain.height = 128;
+{ const c = grain.getContext('2d'), d = c.createImageData(128, 128); for (let i = 0; i < d.data.length; i += 4) { d.data[i] = d.data[i + 1] = d.data[i + 2] = Math.random() * 255; d.data[i + 3] = 255; } c.putImageData(d, 0, 0); }
+const ease = (p) => 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 3), span = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+function eyePair(x, y, s, open, dx, dy, pin) {                            // glowing eyes in the dark, with a pupil that looks at (dx, dy)
+  for (const k of [-1, 1]) { G.fillStyle = '#ddd'; G.beginPath(); G.ellipse(x + k * s * 1.25, y, s * 0.72, Math.max(0.1, s * open), 0, 0, 7); G.fill();
+    if (open > 0.3) { G.fillStyle = '#000'; G.beginPath(); G.arc(x + k * s * 1.25 + dx * s * 0.3, y + dy * s * 0.4, s * (pin ? 0.14 : 0.36), 0, 7); G.fill(); } }
+}
+// his face. R = radius. open = how far the jaw has dropped (0 = teeth shut). the picture is cut along the line between his teeth.
+function face(cx, cy, R, o) {
+  const open = o.open || 0, gap = open * 170, s = R / 160;
+  const lip = (g, back) => { if (back) { G.lineTo(292, 146 + g); G.quadraticCurveTo(160, 326 + g, 28, 146 + g); } else { G.lineTo(28, 146 + g); G.quadraticCurveTo(160, 326 + g, 292, 146 + g); } };
+  G.save(); G.translate(cx, cy); G.rotate(o.rot || 0); G.scale(s, s); G.translate(-160, -160);
+  if (!o.mad) { G.globalAlpha = o.alpha == null ? 1 : o.alpha; G.drawImage(calmFace, 0, 0, 320, 320); G.fillStyle = '#262626';
+    for (const x of [129, 196]) { G.beginPath(); G.ellipse(x, 124, 12, Math.max(1.5, 20 * (o.eye == null ? 1 : o.eye)), 0, 0, 7); G.fill(); } G.restore(); return; }
+  if (open > 0) { G.fillStyle = '#000'; G.beginPath(); G.moveTo(28, 146); lip(0); lip(gap, true); G.closePath(); G.fill();   // the throat
+    if (open > 0.45) { const r = gap * 0.36, k = span(open, 0.45, 0.95) * 0.75; G.save(); G.globalAlpha = k; G.translate(160, 238 + gap / 2); G.scale(r / 160, r / 160); G.drawImage(calmFace, -160, -160, 320, 320); G.globalAlpha = 1; G.fillStyle = '#111';
+      for (const x of [-31, 36]) { G.beginPath(); G.ellipse(x, -36, 12, 20, 0, 0, 7); G.fill(); } G.restore(); } }              // someone is in there. smiling.
+  G.save(); G.translate(0, gap); G.beginPath(); G.moveTo(-10, 146); lip(0); G.lineTo(330, 146); G.lineTo(330, 330); G.lineTo(-10, 330); G.closePath(); G.clip(); G.drawImage(madFace, 0, 0, 320, 320); G.restore();
+  G.save(); G.beginPath(); G.moveTo(-10, 146); lip(0); G.lineTo(330, 146); G.lineTo(330, -10); G.lineTo(-10, -10); G.closePath(); G.clip(); G.drawImage(madFace, 0, 0, 320, 320); G.restore();
+  const w = 1 + open * 0.45;
+  for (const x of [117, 202]) { G.fillStyle = '#000'; G.beginPath(); G.ellipse(x, 120, 17 * w, 28 * w, 0, 0, 7); G.fill();
+    G.fillStyle = '#fff'; G.beginPath(); G.arc(x + rand(-1.5, 1.5), 122 + rand(-1.5, 1.5), 3.6, 0, 7); G.fill(); }
+  G.restore();
+}
+const LUNGE = 1650;
+function drawLunge(t, W, H) {
+  const m = Math.min(W, H), open = ease(span(t, 90, 520)) + span(t, 1150, 1650) * 0.35, zoom = Math.pow(span(t, 1150, 1650), 2.4);
+  const R = m * (0.12 + 0.5 * ease(span(t, 0, 110)) + 0.16 * span(t, 110, 1150)) * (1 + zoom * 9), shake = reduce ? 0 : m * (t < 1150 ? 0.028 : 0.012);
+  const mouth = (78 + open * 85) * R / 160, k = 0.55 + 0.45 * span(t, 900, 1300);
+  G.fillStyle = '#000'; G.fillRect(0, 0, W, H);
+  const cx = W / 2 + rand(-shake, shake), cy = H / 2 - mouth * k + rand(-shake, shake);
+  if (t < 260 && !reduce) { G.globalAlpha = 0.3; face(cx, cy, R * 1.35, { mad: true, open }); G.globalAlpha = 1; }               // a ghost of him, arriving first
+  face(cx, cy, R, { mad: true, open, rot: reduce ? 0 : rand(-0.035, 0.035) });
+  if (reduce) return;
+  for (let i = 0; i < 5; i++) { const y = Math.random() * H | 0, h = 2 + Math.random() * H * 0.07 | 0; G.drawImage(scareC, 0, y, W, h, rand(-0.09, 0.09) * W | 0, y, W, h); }   // torn strips
+  if (t < 60 || (t > 1150 && t < 1205)) { G.globalCompositeOperation = 'difference'; G.fillStyle = '#fff'; G.fillRect(0, 0, W, H); G.globalCompositeOperation = 'source-over'; }   // only two flashes, on purpose
+  if (t > 1590) { G.fillStyle = '#000'; G.fillRect(0, 0, W, H); }
+}
+const LOOKERS = [[.5, .42, 1.5], [.2, .2, .8], [.8, .27, 1], [.14, .62, 1.1], [.84, .66, .8], [.36, .8, .9], [.66, .12, .6], [.32, .34, .5], [.68, .54, .55], [.1, .4, .5], [.6, .86, .6], [.9, .47, .5]];
+const DREAD = {
+  // the lights go out. he's there, far away, smiling. then he isn't smiling.
+  lights: { ms: 3500, cut: 2750, draw(t, W, H) {
+    G.fillStyle = `rgba(0,0,0,${span(t, 0, 900)})`; G.fillRect(0, 0, W, H); if (t < 1100 || t > 2750) return;
+    const m = Math.min(W, H), a = 0.55 * span(t, 1100, 1900), blinkNow = t > 1980 && t < 2090;
+    if (t < 2300) face(W / 2, H * 0.46, m * 0.13, { alpha: a, eye: blinkNow ? 0.05 : 1 }); else { G.globalAlpha = 0.6; face(W / 2, H * 0.46, m * 0.15, { mad: true }); G.globalAlpha = 0.45; G.fillStyle = '#000'; G.fillRect(0, 0, W, H); G.globalAlpha = 1; } } },
+  // eyes open in the dark, one pair after another. they all look at you. they all close.
+  eyes: { ms: 4300, cut: 3500, draw(t, W, H) {
+    G.fillStyle = `rgba(0,0,0,${span(t, 0, 500)})`; G.fillRect(0, 0, W, H); if (t > 3500) return;
+    const m = Math.min(W, H), wide = t > 3050;
+    LOOKERS.forEach(([x, y, s], i) => { const t0 = 700 + i * 170; if (t < t0) return; const o = span(t, t0, t0 + 120) * (wide ? 1.25 : 0.8);
+      eyePair(x * W, y * H, s * m * 0.034, o, wide ? 0 : Math.sin(i * 5), wide ? 0 : Math.cos(i * 3), wide); }); } },
+  // nothing happens. the music just stops.
+  quiet: { ms: 2600, cut: 0, draw() {} },
+};
 async function jumpscare(second) {
-  vBusy = true; vBox.hidden = true; egg('offer');
-  const musicOn = ready && !muted && volume > 0;
-  if (musicOn) yt.setVolume(0);                               // the music cuts out first. silence.
-  verity.classList.add('hidden-v');
-  await wait(second ? 700 : 450);
-  scareText.textContent = second ? 'i told you' : ''; scareText.dataset.t = scareText.textContent;
-  restart(scareEl, 'on'); sfx.scream(second);
-  if (navigator.vibrate) navigator.vibrate(second ? [400, 60, 400, 60, 600] : [300, 80, 500]);
-  await wait(1500);
-  scareEl.classList.remove('on');
-  if (musicOn) yt.setVolume(volume);
+  vBusy = true; vBox.hidden = true; vTyping++; egg('offer');
+  const kind = vScares === 0 ? 'lights' : vScares === 1 ? 'eyes' : vScares === 2 ? 'quiet' : pick(['lights', 'eyes', 'quiet']), D = DREAD[kind]; vScares++;
+  const q = Math.min(1, 560 / Math.max(innerWidth, innerHeight)), W = scareC.width = Math.round(innerWidth * q), H = scareC.height = Math.round(innerHeight * q);
+  hush(true); verity.classList.add('hidden-v'); scareText.textContent = ''; scareEl.classList.add('on'); scareEl.classList.toggle('dark', !!D.cut); if (D.cut) sfx.dread(D.cut / 1000);
+  let hit = false;
+  await new Promise((done) => { const t0 = performance.now(); (function frame() {
+    const t = performance.now() - t0; G.globalAlpha = 1; G.clearRect(0, 0, W, H);
+    if (t < D.ms) D.draw(t, W, H);
+    else {
+      if (!hit) { hit = true; scareEl.classList.add('dark'); sfx.scream(second); if (navigator.vibrate) navigator.vibrate([500, 40, 500, 40, 500]); }
+      if (t - D.ms > LUNGE) return done(); drawLunge(t - D.ms, W, H);
+    }
+    if (t < D.ms ? kind !== 'quiet' : true) { G.globalAlpha = 0.1; const gx = Math.random() * 128 | 0, gy = Math.random() * 128 | 0; if (t > 900) for (let y = -gy; y < H; y += 128) for (let x = -gx; x < W; x += 128) G.drawImage(grain, x, y); G.globalAlpha = 1; }
+    requestAnimationFrame(frame);
+  })(); });
+  G.fillStyle = '#000'; G.fillRect(0, 0, W, H);                          // swallowed. black, and dead silent
+  await wait(450); scareText.textContent = second ? 'i told you' : 'gotcha'; sfx.thock(0.5);
+  await wait(900);
+  scareEl.classList.remove('on'); scareText.textContent = ''; sfx.hiss(1); hush(false);
   setFace(true); verity.classList.remove('hidden-v'); restart(verity, 'land');
   await wait(700); verity.classList.remove('land');
   vBusy = false; vPokes = 0;
-  say(second ? 'happy now?' : 'heh. gotcha.', true).then((done) => done && closeBox(1600));
+  say(second ? 'happy now?' : 'heh. your face.', true).then((done) => done && closeBox(1600));
 }
 verity.addEventListener('click', async () => {
+  if (vSkip) { vSkip = false; return; }                                   // that was a throw or a hold, not a click
   if (!booted || vBusy) return;
-  sfx.thock(vAngry ? 0.6 : 1.4);
+  squash(700); sfx.thock(vAngry ? 0.6 : 1.4);
   if (vAngry) {
     vPokes++;
     if (vPokes >= 5) {                                         // he warns you, then does it again
@@ -426,7 +667,11 @@ verity.addEventListener('click', async () => {
   if (!vBox.hidden && !vAct.hidden) { vBox.hidden = true; return; }   // clicking him again closes the box
   if (await say('hey :) want me to take you to a random website?')) vAct.hidden = false;
 });
-$('#v-no').addEventListener('click', async () => { sfx.blip(500); if (await say('...ok. maybe later :)')) closeBox(1400); });
+$('#v-no').addEventListener('click', async () => {                     // he only takes no for an answer twice
+  sfx.blip(500); vNo++;
+  if (vNo < 3) { if (await say(vNo === 1 ? '...ok. maybe later :)' : 'you said that last time.')) closeBox(1400); return; }
+  vNo = 0; vBusy = true; await say('you always say no.'); await wait(900); jumpscare(false);
+});
 $('#v-yes').addEventListener('click', async () => {
   sfx.blip(1400); vBusy = true;
   if (!(await say('ok :) hold still. finding one for you...'))) { vBusy = false; return; }
@@ -439,7 +684,8 @@ $('#v-yes').addEventListener('click', async () => {
     await wait(90 + Math.random() * 120);
   }
   vBar.style.width = '99%'; vUrl.textContent = 'connecting…';
-  await wait(500);
+  await wait(700);
+  await say("hm. it didn't work. sorry :("); await wait(900);         // he lets you relax first
   jumpscare(false);
 });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !vBusy) vBox.hidden = true; });
@@ -1293,11 +1539,11 @@ function lateMode() {
   if (lateOn) return; lateOn = true; document.body.classList.add('late'); egg('late');
   addEventListener('pointermove', (e) => {
     const r = verity.getBoundingClientRect(), a = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
-    vImg.style.transform = `rotate(${Math.max(-40, Math.min(40, (a * 180 / Math.PI + 90) * 0.4))}deg)`;
+    if (!vFly) vBall.style.rotate = `${Math.max(-40, Math.min(40, (a * 180 / Math.PI + 90) * 0.4))}deg`;
   }, { passive: true });
   (function slip() {
     setTimeout(() => {
-      if (!vAngry && !vBusy) { vImg.src = 'img/verity-angry.png?v=2'; setTimeout(() => { if (!vAngry) vImg.src = 'img/verity.png?v=2'; }, 90); }
+      if (!vAngry && !vBusy) { vImg.src = FACE_MAD; setTimeout(() => { if (!vAngry) vImg.src = FACE; }, 90); }
       const all = [...document.querySelectorAll('main h2, main h3, main p, main dd')].filter((el) => {
         const r = el.getBoundingClientRect(); return el.children.length === 0 && el.textContent.trim().length > 3 && r.top > 0 && r.bottom < innerHeight; });
       if (all.length) { const el = all[Math.floor(Math.random() * all.length)], was = el.textContent; el.textContent = 'i see you'; setTimeout(() => { el.textContent = was; }, 170); }
