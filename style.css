@@ -323,6 +323,10 @@ body.dim #vign { opacity: 1; transition: opacity 120ms; }
 .v-ball { position: absolute; inset: 0; border-radius: 50%; transition: transform 160ms cubic-bezier(.2,.8,.2,1), scale 140ms cubic-bezier(.2,1.8,.4,1); }
 .verity img { width: 100%; height: 100%; display: block; border-radius: 50%; filter: contrast(.9) brightness(.74); pointer-events: none; -webkit-user-drag: none;
   box-shadow: 0 0 0 1px rgba(255,255,255,.1), 0 6px 18px rgba(0,0,0,.6); }
+/* talking: the open mouth is a second picture on top. no fade, it snaps, like in the mod. he stretches from the ground up (tape.js sets the height) */
+.verity .v-talk { position: absolute; inset: 0; visibility: hidden; box-shadow: none; }
+.verity.talk .v-talk { visibility: visible; }
+.verity.talk .v-ball { transform-origin: 50% 100%; transition: transform 160ms cubic-bezier(.2,.8,.2,1), scale 85ms ease-out; }
 /* his eyes sit on top of the picture, so they can move. tape.js sets --ex and --ey */
 .v-eye { position: absolute; left: 36.6%; top: 32.5%; width: 7.6%; height: 12.6%; border-radius: 50%; background: #262626; translate: var(--ex, 0) var(--ey, 0); transition: translate 110ms ease-out, transform 60ms; }
 .v-eye.r { left: 57.4%; }
@@ -346,7 +350,7 @@ body.dim #vign { opacity: 1; transition: opacity 120ms; }
 @keyframes v-z { 0% { opacity: 0; transform: translate(-6px, 8px) scale(.7); } 30% { opacity: .9; } 100% { opacity: 0; transform: translate(8px, -20px) scale(1.4); } }
 .v-heart { position: fixed; z-index: 92; pointer-events: none; font-style: normal; font-size: 15px; color: var(--light); text-shadow: var(--glow); animation: v-heart 1.3s ease-out both; }
 @keyframes v-heart { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-60px) scale(1.3); } }
-.verity::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+.v-ball::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
   background: repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px); }
 .verity:hover .v-ball, .verity:focus-visible .v-ball { transform: scale(1.08) rotate(-6deg); }
 .verity:active .v-ball { transform: scale(.92); }
@@ -359,7 +363,7 @@ body.dim #vign { opacity: 1; transition: opacity 120ms; }
 @keyframes v-land { 0% { transform: translate(-30vw, -40vh) scale(5); opacity: 0; } 30% { opacity: 1; } 70% { transform: scale(.85); } 85% { transform: scale(1.1); } 100% { transform: none; } }
 .verity.hidden-v { visibility: hidden; }
 
-.v-box { position: fixed; z-index: 90; right: max(14px, env(safe-area-inset-right)); bottom: calc(var(--deck-h) + env(safe-area-inset-bottom) + 14px + var(--v) + 14px);
+.v-box { position: fixed; z-index: 90; right: max(14px, env(safe-area-inset-right)); bottom: calc(var(--deck-h) + env(safe-area-inset-bottom) + 14px + var(--v) + 22px);
   width: min(290px, calc(100vw - 28px)); padding: 12px 14px; background: #000; border: 1px solid var(--light); color: var(--light);
   font-size: 15px; line-height: 1.4; letter-spacing: 1px; box-shadow: 0 0 0 4px #000, 0 0 24px rgba(255,255,255,.12); animation: box-in 180ms steps(3) both; }
 .v-box[hidden] { display: none; }
@@ -367,6 +371,21 @@ body.dim #vign { opacity: 1; transition: opacity 120ms; }
   border-right: 1px solid var(--light); border-bottom: 1px solid var(--light); transform: rotate(45deg); }
 .v-box.mad { border-color: #fff; box-shadow: 0 0 0 4px #000, 0 0 30px rgba(255,255,255,.3); animation: box-in 180ms steps(3) both, mad 90ms steps(2) 180ms 6; }
 @keyframes box-in { from { clip-path: inset(100% -30px -30px -30px); } to { clip-path: inset(-30px); } }
+/* he finished talking: the border lights up once. then the box turns off like an old tv, shrinks to a dot and flies into his mouth */
+.v-box.said { animation: v-said 420ms ease-out; }
+@keyframes v-said { 0% { box-shadow: 0 0 0 4px #000, 0 0 0 5px #fff, 0 0 46px rgba(255,255,255,.55); } 100% { box-shadow: 0 0 0 4px #000, 0 0 0 5px transparent, 0 0 24px rgba(255,255,255,.12); } }
+.v-box.out { pointer-events: none; transform-origin: 50% 50%; animation: v-out 660ms linear both; }
+.v-box.out::after, .v-box.out .v-name { visibility: hidden; }
+.v-box.out > * { animation: v-text-out 120ms steps(3) both; }
+@keyframes v-text-out { to { opacity: 0; } }
+@keyframes v-out {
+  0% { transform: none; background: #000; }
+  9% { transform: scale(1.04, .9) skewX(-3deg); background: #000; }
+  18% { transform: scale(.99, 1.03) skewX(2deg); background: #333; animation-timing-function: cubic-bezier(.7,0,.9,.4); }
+  34% { transform: scale(1.06, .025); background: #fff; box-shadow: 0 0 30px 6px rgba(255,255,255,.7); }
+  42% { transform: scale(1.06, .025); background: #fff; box-shadow: 0 0 30px 6px rgba(255,255,255,.7); animation-timing-function: cubic-bezier(.6,0,.3,1); }
+  62% { transform: scale(.035, .06); background: #fff; box-shadow: 0 0 40px 60px rgba(255,255,255,.5); animation-timing-function: cubic-bezier(.6,-.3,.9,.6); }
+  100% { transform: translate(var(--tx, 0), var(--ty, 0)) scale(.015, .025); background: #fff; box-shadow: 0 0 40px 60px rgba(255,255,255,.35); } }
 @keyframes mad { 0% { translate: -3px 1px; } 100% { translate: 3px -1px; } }
 /* his name tag, sitting on the top edge of the box like a game's dialogue box */
 .v-name { position: absolute; top: -11px; left: 12px; padding: 1px 8px 2px; background: var(--light); color: var(--ink);

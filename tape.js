@@ -149,6 +149,11 @@ const sfx = (() => {
         const slam = Math.tanh(thud(sub, t, 150, 34, 9, 2.4) * 3) + (t > 1.15 ? Math.tanh(Math.sin(TAU * 48 * (t - 1.15)) * 3) * Math.exp(-(t - 1.15) * 5) * 0.7 : 0);
         return Math.tanh(roar * 2.2 + cry * 0.95) * Math.min(1, t / 0.004) * 0.72 + slam * 0.5;
       }, 0.85, true); },
+    // his text box: a tv switching off (a falling whine and a click), then a gulp
+    tvOff() { if (!ok('tvOff', 200)) return; const o = osc(), n = lp(0.3);
+      play(0.34, (t, x) => Math.sin(o(90 + 900 * Math.exp(-t * 11))) * (1 - x) * 0.6 + n(rnd()) * Math.exp(-t * 70) * 1.4, 0.24); },
+    gulp() { if (!ok('gulp', 200)) return; const o = osc();
+      play(0.2, (t, x) => Math.sin(o(x < 0.45 ? 320 - 420 * x : 130 + 420 * (x - 0.45))) * Math.sin(Math.PI * Math.min(1, x * 1.05)), 0.4); },
     // verity the ball: bouncing off things, flying, purring
     bounce(k = 1) { if (!ok('bounce', 45)) return; const o = osc(), n = lp(0.2);
       play(0.22, (t) => Math.sin(o(150 + 190 * Math.exp(-t * 26) * (0.6 + k * 0.6))) * Math.exp(-t * 20) + n(rnd()) * Math.exp(-t * 90) * 0.8, 0.2 + 0.4 * k); },
@@ -425,21 +430,44 @@ const WARN = ["don't make me do it again.", 'last warning.', 'you asked for it.'
 const FAKE = ['https://www.████████.com', 'https://free-robux.████.net', 'https://totally-safe.link', 'https://your-ip-is.████', 'https://dependszu.github.io/?', 'https://▓▓▓▓▓▓▓▓.▓▓▓'];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const madFace = new Image(), calmFace = new Image(); madFace.src = FACE_MAD; calmFace.src = FACE;   // loaded early, so the scare never waits
-function setFace(angry) { vAngry = angry; verity.classList.toggle('angry', angry); vImg.src = angry ? FACE_MAD : FACE;
+const madFace = new Image(), calmFace = new Image(); madFace.src = FACE_MAD; calmFace.src = FACE; new Image().src = 'img/verity-talk-angry.webp';   // loaded early, so the scare never waits
+function setFace(angry) { vAngry = angry; verity.classList.toggle('angry', angry); vImg.src = angry ? FACE_MAD : FACE; vTalk.src = angry ? 'img/verity-talk-angry.webp' : 'img/verity-talk.webp';
   verity.setAttribute('aria-label', angry ? 'verity. he looks angry' : 'verity, a smiling ball. click him'); }
+// talking, copied from how he talks in thatmob's videos: his mouth only has two shapes. it snaps open when he speaks and shut when he pauses.
+// what really moves is his body: it stretches up from the ground with his voice (up to about 19% taller), and never gets wider.
+const vTalk = verity.querySelector('.v-talk'), tall = (k) => { vBall.style.scale = k ? `1 ${(1 + k).toFixed(3)}` : ''; };
+function mouth(open) { verity.classList.toggle('talk', open); if (!open) tall(0); }
 async function say(text, mad = false, quiet = false) {
-  const my = ++vTyping; clearTimeout(vHide);
+  const my = ++vTyping; clearTimeout(vHide); clearTimeout(vOut); vBox.classList.remove('out', 'said'); vQuiet = quiet;
   vBox.hidden = false; vBox.classList.toggle('mad', mad); if (mad) { vBox.classList.remove('mad'); void vBox.offsetWidth; vBox.classList.add('mad'); }
   vAct.hidden = true; vLoad.hidden = true; vText.textContent = '';
+  let loud = 0;
   for (let i = 0; i < text.length; i++) {
     if (my !== vTyping) return false;
-    vText.textContent += text[i]; if (text[i] !== ' ' && !quiet) sfx.type(i);
-    await wait(text[i] === '.' || text[i] === '?' ? 140 : mad ? 22 : 34);
+    const c = text[i]; vText.textContent += c; if (c !== ' ' && !quiet) sfx.type(i);
+    if (/[a-z0-9]/i.test(c)) { loud = /[aeiouy]/i.test(c) ? rand(0.11, 0.19) : loud * 0.72; mouth(true); if (!reduce) tall(loud); }   // vowels are the loud part
+    else if (/[.?!,]/.test(c)) mouth(false);
+    await wait(c === '.' || c === '?' ? 140 : mad ? 26 : 38);
   }
-  return my === vTyping;
+  if (my !== vTyping) return false;
+  mouth(false); vBox.classList.add('said'); return true;
 }
-function closeBox(ms) { clearTimeout(vHide); vHide = setTimeout(() => { vBox.hidden = true; }, ms); }
+// closing the box. hideNow: gone at once (he was grabbed, or something bigger is happening).
+// hideBox: it switches off like an old tv, shrinks to a dot, and he eats it.
+let vOut = 0, vQuiet = false;
+function hideNow() { vTyping++; clearTimeout(vHide); clearTimeout(vOut); mouth(false); vBox.classList.remove('out', 'said'); vBox.hidden = true; }
+function hideBox() {
+  if (vBox.hidden || vBox.classList.contains('out')) return;
+  if (reduce) return hideNow();
+  vTyping++; clearTimeout(vHide); mouth(false);
+  const b = vBox.getBoundingClientRect(), v = verity.getBoundingClientRect();
+  vBox.style.setProperty('--tx', (v.left + v.width / 2 - b.left - b.width / 2).toFixed(1) + 'px');      // from the middle of the box to his mouth
+  vBox.style.setProperty('--ty', (v.top + v.height * 0.68 - b.top - b.height / 2).toFixed(1) + 'px');
+  vBox.classList.add('out'); if (!vQuiet) sfx.tvOff();
+  vOut = setTimeout(() => { mouth(true); tall(0.16);
+    vOut = setTimeout(() => { hideNow(); squash(1100); if (!vQuiet) sfx.gulp(); }, 330); }, 330);
+}
+function closeBox(ms) { clearTimeout(vHide); vHide = setTimeout(hideBox, ms); }
 
 /* --- his eyes: they follow the pointer (or your last touch), and he blinks --- */
 let vSleep = false, vLastInput = performance.now(), vLookT = 0;
@@ -486,7 +514,7 @@ function bounds() { const r = verity.getBoundingClientRect(), L = r.left - V.x, 
 function squash(speed, side) { const k = Math.min(0.32, speed / 4200); vBall.style.scale = side ? `${1 - k} ${1 + k}` : `${1 + k} ${1 - k}`; setTimeout(() => { vBall.style.scale = ''; }, 70); }
 function endPet() { clearTimeout(vPetT); vPetT = 0; if (verity.classList.contains('pet')) { verity.classList.remove('pet'); vBusy = false; return true; } return false; }
 function startPet() {
-  verity.classList.add('pet'); vBusy = true; vSkip = true; vBox.hidden = true; vTyping++; vPets++;
+  verity.classList.add('pet'); vBusy = true; vSkip = true; hideNow(); vPets++;
   let n = 0;
   (function purr() {
     if (!verity.classList.contains('pet')) return;
@@ -511,7 +539,7 @@ verity.addEventListener('pointermove', (e) => {
   const dx = e.clientX - drag.px, dy = e.clientY - drag.py;
   if (!drag.moved) {
     if (Math.hypot(dx, dy) < (verity.classList.contains('pet') ? 26 : 8)) return;
-    endPet(); drag.moved = true; vSkip = true; vBusy = true; vBox.hidden = true; vTyping++;
+    endPet(); drag.moved = true; vSkip = true; vBusy = true; hideNow();
   }
   verity.classList.add('held'); const b = bounds();
   V.x = Math.max(b.x0, Math.min(b.x1, drag.x + dx)); V.y = Math.max(b.y0, Math.min(b.y1, drag.y + dy)); place();
@@ -624,7 +652,7 @@ const DREAD = {
   quiet: { ms: 2600, cut: 0, draw() {} },
 };
 async function jumpscare(second) {
-  vBusy = true; vBox.hidden = true; vTyping++; egg('offer');
+  vBusy = true; hideNow(); egg('offer');
   const kind = vScares === 0 ? 'lights' : vScares === 1 ? 'eyes' : vScares === 2 ? 'quiet' : pick(['lights', 'eyes', 'quiet']), D = DREAD[kind]; vScares++;
   const q = Math.min(1, 560 / Math.max(innerWidth, innerHeight)), W = scareC.width = Math.round(innerWidth * q), H = scareC.height = Math.round(innerHeight * q);
   hush(true); verity.classList.add('hidden-v'); scareText.textContent = ''; scareEl.classList.add('on'); scareEl.classList.toggle('dark', !!D.cut); if (D.cut) sfx.dread(D.cut / 1000);
@@ -664,7 +692,7 @@ verity.addEventListener('click', async () => {
     if (await say(line, true)) closeBox(2200);
     return;
   }
-  if (!vBox.hidden && !vAct.hidden) { vBox.hidden = true; return; }   // clicking him again closes the box
+  if (!vBox.hidden && !vAct.hidden) { hideBox(); return; }   // clicking him again closes the box
   if (await say('hey :) want me to take you to a random website?')) vAct.hidden = false;
 });
 $('#v-no').addEventListener('click', async () => {                     // he only takes no for an answer twice
@@ -688,7 +716,7 @@ $('#v-yes').addEventListener('click', async () => {
   await say("hm. it didn't work. sorry :("); await wait(900);         // he lets you relax first
   jumpscare(false);
 });
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && !vBusy) vBox.hidden = true; });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !vBusy) hideBox(); });
 
 /* ---------- the beat ---------- */
 const beatHandlers = [];
@@ -1384,7 +1412,7 @@ const later = (ms) => new Promise((r) => setTimeout(r, ms));
 function bigWord(text, ms) { const b = document.createElement('b'); b.className = 'x4'; b.textContent = text; fx.appendChild(b); restart(b, 'on'); setTimeout(() => b.remove(), ms); return b; }
 
 function fx0(T) {
-  if (vBusy) return; vBox.hidden = true; vBusy = true; sfx.e5(); restart(verity, 'roll');
+  if (vBusy) return; hideNow(); vBusy = true; sfx.e5(); restart(verity, 'roll');
   setTimeout(() => { verity.classList.remove('roll'); vBusy = false; say(vAngry ? T[0] : T[1], vAngry).then((d) => d && closeBox(1500)); }, 2600);
 }
 let x1T = 0, x1Say = '';
@@ -1566,7 +1594,7 @@ function eggShake() {
   egg('shake'); sfx.hiss(1); sfx.thock(0.5);
   if (!reduce) { restart(document.body, 'quake'); setTimeout(() => document.body.classList.remove('quake'), 800);
     document.documentElement.classList.add('neg'); setTimeout(() => document.documentElement.classList.remove('neg'), 120); }
-  if (!vBusy) { vBusy = true; vBox.hidden = true; restart(verity, 'fall');
+  if (!vBusy) { vBusy = true; hideNow(); restart(verity, 'fall');
     setTimeout(() => say(vAngry ? 'you did that on purpose.' : 'ow. why.', vAngry).then((d) => d && closeBox(1200)), 600);
     setTimeout(() => { verity.classList.remove('fall'); vBusy = false; }, 2600); }
 }
