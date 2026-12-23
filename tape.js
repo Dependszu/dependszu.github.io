@@ -1749,7 +1749,7 @@ const KING_URL = 'https://cory-chess.pages.dev/';
   const lit = () => pieces.filter((p) => p.classList.contains('on')).length;
   function setSay(t, big) { say.textContent = t; say.classList.toggle('big', !!big); }
   function reset() {
-    timers.forEach(clearTimeout); timers = []; busy = false; board.classList.remove('merge', 'crowned', 'done', 'ult'); kingBtn.hidden = true; pieces.forEach((p) => { p.classList.remove('on'); p.setAttribute('aria-pressed', 'false'); p.style.removeProperty('--dx'); });
+    timers.forEach(clearTimeout); timers = []; busy = false; board.classList.remove('merge', 'crowned', 'done', 'ult'); kingBtn.hidden = go.hidden = true; pieces.forEach((p) => { p.classList.remove('on'); p.setAttribute('aria-pressed', 'false'); p.style.removeProperty('--dx'); });
     count.textContent = '0/4'; setSay(SAY[0]);
   }
   function spark(n) {
@@ -1766,7 +1766,7 @@ const KING_URL = 'https://cory-chess.pages.dev/';
     busy = true;
     setSay('…');
     board.classList.add('merge', 'ult');   // ult: the green shows even while the board is grey
-    if (reduce) { board.classList.add('crowned', 'done'); setSay('develop queen.', true); kingBtn.hidden = false; return; }
+    if (reduce) { board.classList.add('crowned', 'done'); setSay('develop queen.', true); kingBtn.hidden = false; go.hidden = !url; return; }
     later(120, () => sfx.ultCast());                                                         // all four launch
     later(ARRIVE - 200, () => sfx.ultSwirl());                                               // they spiral in, pulling the ghost smoke
     later(FUSE, () => { restart(flash, 'on'); sfx.ultMelt(); });              // they melt into one ghost light
@@ -1786,14 +1786,18 @@ const KING_URL = 'https://cory-chess.pages.dev/';
     for (const [ms, v] of [[200, 0.55], [420, 0.4], [680, 0.28]]) later(IMPACT + ms, () => sfx.thock(v));   // the shockwave's rings, one after another
     for (let k = 0; k < 4; k++) later(LINES + k * POP, () => sfx.ultPop(k));                // squares heave up along the lines
     later(MATE, () => { setSay('develop queen.', true); spark(9); });
-    later(MATE + 900, () => { board.classList.add('done'); kingBtn.hidden = false; });      // the queen stays, glowing: click it
+    later(MATE + 900, () => { board.classList.add('done'); kingBtn.hidden = false; go.hidden = !url; });      // the queen stays, glowing: click it
     later(MATE + 2200, () => board.classList.remove('ult'));                                 // back to grey (hover brings the color)
   }
   // the queen, once she's down: a button. the link isn't ready yet, so for now she just says so.
   const kingBtn = $('#king-btn');
+  // the small line under her says where she goes. a real link, so it can also be opened in a new tab
+  const go = $('#board-go'); if (url) go.href = url;
+  function leave() { sfx.peel(); const st = $('#static'); st.classList.add('burst'); setTimeout(() => { location.href = url; }, reduce ? 0 : 450); }
+  go.addEventListener('click', (e) => { e.stopPropagation(); if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); leave(); });
   kingBtn.addEventListener('click', () => {
     if (!board.classList.contains('done')) return;
-    if (url) { sfx.peel(); const st = $('#static'); st.classList.add('burst'); setTimeout(() => { location.href = url; }, reduce ? 0 : 450); return; }
+    if (url) { leave(); return; }
     sfx.blip(300); setSay('not open yet.'); clearTimeout(kingBtn.t); kingBtn.t = setTimeout(() => setSay('develop queen.', true), 1600);
   });
   pieces.forEach((p, i) => p.addEventListener('click', () => {
