@@ -71,6 +71,10 @@ const smokeTex = canvasTex(128, 128, (g) => {   // a soft, lumpy puff of ghost s
 });
 const additive = (o = {}) => Object.assign({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }, o);
 
+// the board gets ready while you're still on the start screen. hurry: you're almost at the board, so stop being polite and load at full speed
+let hurry = false, more = () => {};
+const breathe = () => (hurry ? Promise.resolve() : new Promise((ok) => (window.requestIdleCallback ? requestIdleCallback(ok, { timeout: 70 }) : setTimeout(ok, 40))));   // let the page draw between pieces of work
+
 function start() {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return; }
@@ -92,15 +96,19 @@ function start() {
   const buttons = Object.fromEntries([...board.querySelectorAll('.piece')].map((b) => [b.dataset.p, b]));
   const kingBtn = document.getElementById('king-btn');
   const loader = new GLTFLoader(), tpl = { white: {}, black: {} };
-  const jobs = [];
-  for (const side of ['white', 'black']) for (const n of NAMES) jobs.push(new Promise((ok, no) => loader.load(`models/${side === 'black' ? 'black/' : ''}${n}.glb?v=1`, (g) => {
+  const jobs = [], queue = [];
+  for (const side of ['white', 'black']) for (const n of NAMES) jobs.push(new Promise((ok, no) => queue.push(() => loader.load(`models/${side === 'black' ? 'black/' : ''}${n}.glb?v=1`, (g) => {
     const m = g.scene, box = new THREE.Box3().setFromObject(m), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
     m.position.set(-c.x, -box.min.y, -c.z);
     m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     const grp = new THREE.Group(); grp.add(m); grp.userData = { foot: Math.max(s.x, s.z), h: s.y };
-    tpl[side][n] = grp; ok();
-  }, undefined, no)));
-  Promise.all(jobs).then(build, () => {});
+    tpl[side][n] = grp; ok(); breathe().then(pull);
+  }, undefined, no))));
+  // two files at a time, so the music and pictures aren't slowed down. all at once when you're in a hurry
+  function pull() { const job = queue.shift(); if (job) job(); }
+  more = () => { while (queue.length) pull(); };
+  if (hurry) more(); else { pull(); pull(); }
+  Promise.all(jobs).then(breathe).then(build).then(warm).catch(() => {});
 
   let T = 1, O = 5, tiles = [], pieces = [], hot = [], king, kingGlow, kingAura, telegraph, orb, dome, waves = [], slabs = [], shake = 0;   // king = the crystal queen the four become
   let vortex, dust, embers, dustV;
@@ -260,8 +268,22 @@ function start() {
     }
     camera.userData.base = camera.position.clone();
 
-    board.prepend(cv); board.classList.add('three'); fit();
-    requestAnimationFrame(frame);
+    fit();
+  }
+
+  // hand everything to the graphics card now, in small bites, so neither the first look nor the first ult has to wait for it
+  async function warm() {
+    if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
+    const texs = new Set(); scene.traverse((o) => { for (const m of [].concat(o.material || [])) for (const v of Object.values(m)) if (v && v.isTexture) texs.add(v); });
+    let n = 0; for (const x of texs) { if (n++ % 2 === 0) await breathe(); renderer.initTexture(x); }
+    const kids = scene.children.filter((o) => !o.isLight && o !== key.target), shown = kids.map((o) => o.visible);
+    kids.forEach((o) => { o.visible = false; });
+    for (let i = 0; i < kids.length; i += 12) { const some = kids.slice(i, i + 12); await breathe(); some.forEach((o) => { o.visible = true; }); renderer.render(scene, camera); some.forEach((o) => { o.visible = false; }); }
+    kids.forEach((o, i) => { o.visible = shown[i]; });
+    await breathe(); fit(); board.prepend(cv); board.classList.add('three'); ready = true; draw(performance.now()); wake();
+    // paused whenever it's off screen. the drawing sticks out past the board, so watch the drawing itself; 80px early, so it's moving when you see it
+    new IntersectionObserver((e) => { seen = e[e.length - 1].isIntersecting; wake(); }, { rootMargin: '80px 0px' }).observe(cv);
+    document.addEventListener('visibilitychange', wake);
   }
 
   // the canvas is bigger than the board (so things can fly out of it); the camera keeps the board framed in the middle
@@ -302,8 +324,10 @@ function start() {
   // phones have no hover: a tap on the board brings the color in, a tap anywhere else takes it away
   if (matchMedia('(hover: none)').matches) addEventListener('pointerdown', (e) => { board.classList.toggle('color', board.contains(e.target)); }, { passive: true });
 
-  let seen = false, t0 = 0, was = false, lastT = 0;
-  new IntersectionObserver((e) => { seen = e[0].isIntersecting; }, { rootMargin: '200px 0px' }).observe(board);
+  let seen = false, ready = false, raf = 0, t0 = 0, was = false, lastT = 0;
+  // the clock only runs while you can see the board. off screen or in a hidden tab, nothing runs at all
+  function wake() { if (ready && seen && !document.hidden) { if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(frame); } } else { cancelAnimationFrame(raf); raf = 0; } }
+  function frame(now) { raf = requestAnimationFrame(frame); draw(now); }
 
   function resetScene() {
     for (const p of pieces) { p.g.visible = true; p.g.position.copy(p.home); p.g.rotation.set(0, p.rot, 0); p.g.scale.setScalar(1); setGlow(p.g, 0); if (p.trail) { p.trail.length = 0; p.ghosts.forEach((g) => { g.visible = false; }); } }
@@ -325,10 +349,8 @@ function start() {
     Object.assign(kingBtn.style, { left: bx(x0).toFixed(1) + '%', width: (bx(x1) - bx(x0)).toFixed(1) + '%', top: by(y1).toFixed(1) + '%', height: (by(y0) - by(y1)).toFixed(1) + '%' });
   }
 
-  function frame(now) {
-    requestAnimationFrame(frame);
-    if (!seen || document.hidden) { lastT = now; return; }
-    const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  function draw(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - lastT) / 1000)); lastT = now;
     const merge = board.classList.contains('merge'), done = board.classList.contains('done');
     if (merge && !was) { t0 = now; resetScene(); }
     if (!merge && was) resetScene();
@@ -559,6 +581,16 @@ function start() {
 }
 
 if (board) {
-  const io = new IntersectionObserver((e) => { if (e[0].isIntersecting) { io.disconnect(); start(); } }, { rootMargin: '900px 0px' });
+  let begun = false;
+  const go = () => { if (!begun) { begun = true; start(); } };
+  // at launch: once the page is up and the first song has enough to play (or after 4 seconds), load the board in the background
+  const launch = async () => {
+    if (navigator.connection && navigator.connection.saveData) return;   // "data saver" is on: only load it when you get near
+    for (let i = 0; i < 40 && typeof music !== 'undefined' && music.probe.first.readyState < 3; i++) await new Promise((ok) => setTimeout(ok, 100));
+    await breathe(); go();
+  };
+  if (document.readyState === 'complete') launch(); else addEventListener('load', launch, { once: true });
+  // got there first? then everything at once
+  const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { io.disconnect(); hurry = true; more(); go(); } }, { rootMargin: '900px 0px' });
   io.observe(board);
 }
