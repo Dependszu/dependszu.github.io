@@ -89,7 +89,7 @@ function start() {
   scene.add(key, key.target);
   const back = new THREE.DirectionalLight(0xcfe0ff, 1.4); scene.add(back);
   const LIGHTS = [[hemi, 0.75], [key, 2.7], [back, 1.4]];
-  const orbLight = new THREE.PointLight(GLOW, 0, 0, 1.5);   // the green light the ult throws on everything scene.add(orbLight);
+  const orbLight = new THREE.PointLight(GLOW, 0, 0, 1.5); scene.add(orbLight);   // the green light the ult throws on everything
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 200);
   const FOV = 34;
 
@@ -487,9 +487,9 @@ function start() {
         orb.smoke.scale.setScalar(T * 6 * k); orb.smoke.material.rotation = t / 380; orb.smoke.material.opacity = 0.8 * gone;
       }
       orbLight.position.copy(oc);
-      orbLight.intensity = reduce ? 0 : t > FUSE && t < IMPACT ? 40 * T * T * (1 - 0.3 * fade(t, FORM, HANG)) : t >= IMPACT ? Math.max(0, 1 - (t - IMPACT) / 900) * 200 * T * T : charge * 15 * T * T;
-      if (t >= IMPACT) orbLight.position.copy(cpos).setY(T * 1.5);
-      if (done || reduce) orbLight.intensity = Math.max(orbLight.intensity, (overKing ? 45 : 32) * T * T * (1 + Math.sin(s * 3) * 0.15));   // she lights the board green around her
+      orbLight.intensity = reduce ? 0 : t > FUSE && t < IMPACT ? 40 * T * T * (1 - 0.3 * fade(t, FORM, HANG)) : t >= IMPACT ? Math.max(0, 1 - (t - IMPACT) / 900) * 60 * T * T : charge * 15 * T * T;
+      if (t >= IMPACT || reduce) orbLight.position.copy(cpos).setY(T * (reduce ? 3.4 : 1.5 + 1.9 * fade(t, IMPACT, IMPACT + 900)));   // then it hangs high, so the green spreads wide and the squares under her don't burn out
+      if (done || reduce) orbLight.intensity = Math.max(orbLight.intensity, (overKing ? 34 : 24) * T * T * (1 + Math.sin(s * 3) * 0.15));   // she lights the board green around her
 
       // ---- green ghost smoke spiraling into the middle ----
       const vp = vortex.geometry.attributes.position, vk = reduce ? 0 : fade(t, ARRIVE - 300, ARRIVE + 200) * (1 - fade(t, FORMED, HANG));
