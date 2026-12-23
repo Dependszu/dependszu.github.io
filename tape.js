@@ -244,7 +244,7 @@ function drop(e) {
 // the first press turns the sound on and the second one enters.
 let woke = false;
 const goText = boot.querySelector('.b-go span');
-function bootSays(on) { woke = on; boot.classList.toggle('asleep', !on); goText.textContent = on ? 'press play' : 'sound on'; boot.setAttribute('aria-label', on ? 'enter the site' : 'turn the music on'); }
+function bootSays(on) { woke = on; boot.classList.toggle('asleep', !on); goText.textContent = on ? 'press play' : (TOUCH ? 'tap' : 'click') + ' for sound'; boot.setAttribute('aria-label', on ? 'enter the site' : 'turn the music on'); }
 function press(e) {
   if (booted) return;
   if (woke) { drop(e); return; }
