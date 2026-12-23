@@ -42,19 +42,30 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='s'><feTurbulence type='fractalNoise' baseFrequency='1.6' numOctaves='1'/><feColorMatrix values='0 0 0 1 0  0 0 0 1 0  0 0 0 1 0  0 0 0 0 1'/></filter><rect width='100%' height='100%' filter='url(%23s)'/></svg>"); }
 #static.on { opacity: .22; }
 
-/* 0. boot: an old vcr waiting for a tape. the way in only fades and slides things (no blur or stretching), so phones stay smooth */
-#boot { position: fixed; inset: 0; z-index: 90; background: var(--ink); display: grid; place-items: center; cursor: pointer; overflow: hidden;
-  transition: opacity 900ms ease; }
-#boot.out { opacity: 0; pointer-events: none; }
-#snow { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; opacity: .06; }
-#boot.play #snow { animation: snow-up 700ms steps(5) forwards; }
-@keyframes snow-up { to { opacity: .3; } }
-#boot::after { content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.85) 100%), repeating-linear-gradient(0deg, rgba(0,0,0,.35) 0 2px, transparent 2px 4px); }
-.vcr { position: absolute; z-index: 1; margin: 0; font-size: clamp(15px, 4vw, 20px); letter-spacing: 2px; text-shadow: var(--glow); }
-.vcr-tl { top: max(18px, env(safe-area-inset-top)); left: max(20px, env(safe-area-inset-left)); }
-.vcr-br { bottom: max(22px, env(safe-area-inset-bottom)); right: max(20px, env(safe-area-inset-right)); color: var(--dim); text-shadow: none; }
-#boot.play .vcr-tl { animation: monitor 260ms steps(1) 2; }
+/* 0. the start: only the chrome name in the dark (bg.js draws it), and one line. everything else waits, then comes up out of the black */
+#boot { position: fixed; inset: 0; z-index: 90; cursor: pointer; -webkit-tap-highlight-color: transparent; outline: none; }
+#boot.out { pointer-events: none; }
+.b-low { position: absolute; left: 0; right: 0; bottom: max(9svh, calc(28px + env(safe-area-inset-bottom))); text-align: center; animation: b-in 1.2s ease 500ms both; }
+@keyframes b-in { from { opacity: 0; } }
+.b-go { display: flex; align-items: center; justify-content: center; gap: 14px; font-size: clamp(20px, 5.4vw, 30px); letter-spacing: .14em; text-shadow: var(--glow); }
+.b-go .ic { width: .72em; height: .72em; filter: drop-shadow(0 0 6px rgba(255,255,255,.8)); }
+.b-go::before, .b-go::after { content: ""; height: 1px; width: clamp(28px, 14vw, 220px); background: linear-gradient(90deg, transparent, rgba(255,255,255,.75)); transform-origin: right; animation: b-line 2.8s ease-in-out infinite; }
+.b-go::after { background: linear-gradient(90deg, rgba(255,255,255,.75), transparent); transform-origin: left; }
+@keyframes b-line { 50% { transform: scaleX(.45); opacity: .5; } }
+#boot:focus-visible .b-go, #boot:hover .b-go { color: #fff; }
+.b-hint { margin-top: 10px; font-size: 14px; color: var(--dim); }
+#boot.out .b-low { animation: b-out 260ms steps(4) both; }
+@keyframes b-out { to { opacity: 0; transform: translateY(10px); } }
+.booting main, .booting .end, .booting .deck, .booting .osd, .booting .rail, .booting .verity, .booting::before { visibility: hidden; }
+.entering main { animation: come-up 1500ms ease 450ms both; }
+.entering .osd, .entering .rail, .entering .verity, .entering::before { animation: come-up 900ms ease 900ms both; }
+.entering .deck { animation: deck-up 760ms var(--out) 620ms both; }
+@keyframes come-up { from { opacity: 0; } }
+@keyframes deck-up { from { transform: translateY(110%); } }
+@media (max-height: 460px) { .b-low { bottom: 18px; } .b-hint { margin-top: 2px; } }
+@media (prefers-reduced-motion: reduce) { .b-go::before, .b-go::after, .b-low { animation: none; } }
+
+/* "the end" screen, when the tape comes out (ui.js) */
 .boot-wrap { position: relative; z-index: 1; width: min(760px, 88vw); text-align: center; }
 .boot-title { font-size: clamp(30px, 10vw, 72px); letter-spacing: .22em; padding-left: .22em; text-shadow: var(--glow); }
 /* the tape waits above the slot, then slides in */
@@ -67,20 +78,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .boot-hint { color: var(--dim); font-size: 14px; margin-top: clamp(16px, 4svh, 34px); }
 .touch-yes { display: none; }
 @media (hover: none) { .touch-yes { display: inline; } .touch-no { display: none; } }
-#boot.play .cas { animation: tape-in 620ms cubic-bezier(.5,0,.75,0) forwards; }
-@keyframes tape-in { 0% { transform: translateY(-9px); } 18% { transform: translateY(-14px); } 100% { transform: translateY(104%); } }
-#boot.play .bay-slot { animation: slot-hit 260ms steps(3) 600ms; }
-@keyframes slot-hit { 0% { box-shadow: 0 0 60px rgba(255,255,255,.8); transform: translateY(4px); } }
-#boot.play .boot-wrap { animation: jolt 700ms steps(1) 600ms forwards; }
-@keyframes jolt { 0% { transform: translateX(0); } 15% { transform: translateX(-6px); opacity: .9; } 30% { transform: translateX(4px); opacity: .5; }
-  45% { transform: translateX(-2px); opacity: .8; } 60% { transform: none; opacity: .3; } 100% { opacity: 0; } }
 @media (max-height: 460px) { .boot-title { font-size: 34px; } .bay { margin-top: 12px; } .boot-hint { margin-top: 10px; } }
-.track { position: absolute; left: 0; right: 0; top: 0; z-index: 2; height: 22vh; pointer-events: none; opacity: 0;
-  background: linear-gradient(transparent, rgba(255,255,255,.08) 30%, rgba(255,255,255,.28) 50%, rgba(255,255,255,.08) 70%, transparent); }
-#boot.play .track { animation: track 1s cubic-bezier(.5,0,.6,1) 450ms forwards; }
-@keyframes track { 0% { transform: translateY(-25vh); opacity: 1; } 100% { transform: translateY(105vh); opacity: 1; } }
-
-/* the cassette: drawn in ui.js. used in the boot screen, the player and side b */
+/* the cassette: drawn in ui.js. used in the player, side b and "the end" screen */
 .cas { width: 100%; height: auto; overflow: visible; }
 .cas text { font-family: goth, vcr, monospace; }
 .cas .cas-song { font-family: vcr, monospace; }
@@ -365,7 +364,7 @@ body.quake main { animation: quake 560ms linear 120ms; }
 /* the edges of the screen go dark around her for a moment */
 #vign { position: fixed; inset: 0; z-index: 84; pointer-events: none; opacity: 0; transition: opacity 1100ms;
   background: radial-gradient(ellipse at center, transparent 28%, rgba(0,0,0,.88) 100%); }
-body.dim #vign { opacity: 1; transition: opacity 120ms; }
+body.shade #vign { opacity: 1; transition: opacity 120ms; }
 /* the card slams back in from close up when the cut ends */
 .hero-card.shame .card-in { animation: slam 900ms cubic-bezier(.2,.7,.2,1); }
 @keyframes slam { 0% { transform: scale(1.14); } 12% { transform: scale(.97); } 17% { transform: translate(11px, 7px) rotate(1.6deg) scale(.985); }
@@ -554,9 +553,18 @@ body.dim #vign { opacity: 1; transition: opacity 120ms; }
 .bars button.hit { background: var(--light); box-shadow: 0 0 34px rgba(255,255,255,.8); transform: scale(.92); transition: none; }
 @media (hover: hover) { .bars button:hover { border-color: #fff; } }
 
-/* 5. links: a tracklist */
+/* 5. links: the playlist button, then a tracklist */
+.mix { display: flex; align-items: center; gap: clamp(16px, 2.6vw, 32px); min-height: 104px; margin-bottom: 28px; padding: 16px clamp(16px, 2.4vw, 30px) 16px 16px; text-decoration: none; color: var(--light); border: 1px solid transparent; background: linear-gradient(100deg, #202020, #0a0a0a 55%, #161616) padding-box, var(--rim) border-box; box-shadow: 0 26px 60px rgba(0,0,0,.8); transition: color 160ms, transform 300ms var(--out); position: relative; overflow: hidden; }
+.mix::before { content: ""; position: absolute; inset: 0; background: #fff; transform: translateX(-101%); transition: transform 420ms var(--out); } .mix > * { position: relative; }
+.mix-key { width: 72px; height: 72px; flex: none; display: grid; place-items: center; background: var(--light); color: var(--ink); font-size: 26px; box-shadow: 0 0 34px rgba(255,255,255,.28); transition: background 200ms, color 200ms; }
+.mix-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; } .mix-t b { font-weight: normal; font-size: clamp(26px, 5vw, 52px); line-height: 1; text-shadow: var(--glow); } .mix-t span { color: var(--dim); font-size: 15px; line-height: 1.3; }
+.mix-bars { display: flex; align-items: flex-end; gap: 5px; height: 48px; flex: none; } .mix-bars i { width: 6px; height: 100%; background: currentColor; transform-origin: bottom; transform: scaleY(var(--b, .12)); }
+.mix:focus-visible { color: var(--ink); } .mix:focus-visible::before { transform: none; } .mix:active { transform: scale(.985); }
+@media (hover: hover) { .mix:hover { color: var(--ink); } .mix:hover::before { transform: none; } .mix:hover .mix-key { background: var(--ink); color: var(--light); } .mix:hover b { text-shadow: none; } .mix:hover .mix-t span { color: #333; } }
+.mix:focus-visible .mix-key { background: var(--ink); color: var(--light); } .mix:focus-visible .mix-t span { color: #333; } .mix:focus-visible b { text-shadow: none; }
+@media (max-width: 560px) { .mix { min-height: 88px; padding: 12px; gap: 14px; } .mix-key { width: 60px; height: 60px; font-size: 22px; } .mix-bars { display: none; } }
 .links { padding: clamp(96px, 12vw, 160px) 0 64px; }
-.tracks { list-style: none; border-top: 1px solid var(--line); }
+.tracks { background: rgba(0,0,0,.5); list-style: none; border-top: 1px solid var(--line); }
 .tracks li { border-bottom: 1px solid var(--line); }
 /* pointing at a row floods it white from the left */
 .tracks a { display: flex; gap: clamp(12px, 2vw, 24px); align-items: center; padding: clamp(14px, 1.8vw, 22px) 14px; text-decoration: none; font-size: clamp(18px, 2.2vw, 26px);
@@ -567,9 +575,16 @@ body.dim #vign { opacity: 1; transition: opacity 120ms; }
 .tracks .to { color: var(--dim); }
 .tracks a:hover, .tracks a:focus-visible { background-size: 100% 100%; color: var(--ink); outline: none; padding-left: 30px; }
 .tracks a:hover *, .tracks a:focus-visible * { color: var(--ink); text-shadow: none; }
-/* side b: the tv, and the tape that's playing in it */
+/* side b: the player. a screen that draws the real sound, the tape, the keys and the songs */
+.screen-v { position: relative; width: 100%; aspect-ratio: 1 / 1; max-height: min(78svh, 640px); overflow: hidden; border: 1px solid transparent; background: linear-gradient(#050505, #000) padding-box, var(--rim) border-box; box-shadow: 0 30px 70px #000, 0 0 90px rgba(255,255,255,.07); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.screen-v canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sv-top { position: absolute; left: 18px; right: 18px; top: 14px; display: flex; justify-content: space-between; font-size: 14px; color: var(--dim); pointer-events: none; }
+.sv-low { position: absolute; left: 18px; right: 18px; bottom: 16px; pointer-events: none; text-shadow: 0 0 12px #000, 0 0 4px #000; }
+.sv-title { font-size: clamp(26px, 4.4vw, 46px); line-height: 1.05; overflow-wrap: anywhere; text-shadow: var(--glow), 0 0 18px #000; } .sv-artist { color: var(--dim); margin-top: 6px; font-size: 15px; }
+.keys { display: flex; gap: 10px; margin-top: 22px; } .keys .d-btn { flex: 1; width: auto; min-width: 0; height: 56px; } .keys .d-play { flex: 1.7; }
+#k-loop[aria-pressed="true"] { background: var(--light); color: var(--ink); }
 .now { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); align-items: start; }
-.songs { list-style: none; margin-top: 22px; border-top: 1px solid var(--line); }
+.songs { background: rgba(0,0,0,.66); list-style: none; margin-top: 22px; border-top: 1px solid var(--line); }
 .songs button { display: flex; width: 100%; min-height: 46px; align-items: center; gap: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; transition: background 160ms; }
 .songs button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .songs button em { font-style: normal; font-size: 14px; color: var(--dim); white-space: nowrap; }
@@ -579,12 +594,6 @@ body.dim #vign { opacity: 1; transition: opacity 120ms; }
 .songs button:hover { background: var(--light); color: var(--ink); text-shadow: none; } .songs button:hover em { color: var(--ink); }
 @media (max-width: 860px) { .now { grid-template-columns: minmax(0, 1fr); justify-items: center; } .now-r { width: 100%; max-width: 480px; } }
 #static.burst { opacity: .5; transition: none; }
-
-/* the music video, shown as an old tv. sits above the scanlines (nothing is drawn over the player) */
-.tv { position: relative; z-index: 81; width: 100%; aspect-ratio: 4 / 3; min-height: 200px; border: 1px solid transparent; padding: 10px; background: linear-gradient(#050505, #050505) padding-box, var(--rim) border-box; box-shadow: 0 0 90px rgba(255,255,255,.1), 0 30px 60px #000; }
-/* the video is pinned to the inside edges of the box. (iphone safari got "height: 100%" wrong inside a fixed-shape box and the video spilled out) */
-.tv iframe, .tv #yt { position: absolute; top: 10px; left: 10px; width: calc(100% - 20px); height: calc(100% - 20px); display: block; border: 0; }
-.player iframe { width: 100%; height: 352px; border: 0; display: block; border-radius: 12px; filter: grayscale(1) contrast(1.15); }
 
 /* 6. end: rule 9, end on black */
 .end { min-height: calc(100svh - var(--deck-h)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 48px; padding: 48px 20px; }
@@ -610,14 +619,13 @@ body.dim #vign { opacity: 1; transition: opacity 120ms; }
 @media (max-width: 560px) {
   html { font-size: 15px; }
   .abilities { gap: 10px; } .ab .card-in { min-height: 124px; padding: 14px 12px 14px 16px; } .ab-name { font-size: 16px; } .ab-k { font-size: 13px; }
-  .player iframe { height: 380px; }
   .label { padding: 20px 18px 10px; } .label::before { padding: 4px 18px; } .label dt { width: 6.2em; }
   .osd.tl { flex-direction: column; align-items: flex-start; gap: 6px; }   /* speed buttons go under play on phones */
 }
 /* short screens (phones sideways, laptop windows squashed) */
 @media (max-height: 520px) and (orientation: landscape) {
   :root { --deck-h: 54px; }
-  .d-btn { height: 40px; width: 46px; } .d-tape { display: none; }
+  .deck .d-btn { height: 40px; width: 46px; } .d-tape { display: none; }
   .d-wave { height: 22px; } .d-title { font-size: 14px; line-height: 16px; }
   .hero { padding: 56px 0 12px; }
   .collage-wrap { width: min(100%, 560px); }
@@ -626,7 +634,7 @@ body.dim #vign { opacity: 1; transition: opacity 120ms; }
   .rail { top: 54px; bottom: calc(var(--deck-h) + 12px); }
   .chapter { font-size: 48px; }
   .ti-eyes { max-height: none; }
-  .tv { max-width: calc((100svh - var(--deck-h) - 40px) * 4 / 3); }
+  .keys .d-btn { height: 48px; }
 }
 /* very wide screens (ultrawide monitors) */
 @media (min-width: 1800px) { main { max-width: 1480px; } html { font-size: 19px; } }
@@ -838,12 +846,10 @@ body.late .v-ball { transition: transform 300ms, rotate 300ms; }
 
 /* ---------- the background: chrome logo, glowing dot mesh, sparkles ---------- */
 #bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; --mx: 50vw; --my: 40vh; --par: 0px; }
-.bg-art { position: absolute; left: 50%; top: 50%; width: min(1500px, 128vw); aspect-ratio: 1600 / 403;
-  transform: translate(-50%, calc(-50% + var(--par))) rotate(-4deg); }
-.bg-float { position: absolute; inset: 0; animation: bg-float 22s ease-in-out infinite alternate; }
-@keyframes bg-float { 0% { transform: translate(-1.5%, 2%) rotate(-1deg) scale(1); } 50% { transform: translate(1%, -2%) rotate(.6deg) scale(1.03); } 100% { transform: translate(2%, 1.5%) rotate(1.2deg) scale(.99); } }
-.bg-logo { position: absolute; inset: 0; background: url("img/bg-chrome.webp?v=2") center / 100% 100% no-repeat; opacity: .2;
-  filter: drop-shadow(0 0 3px rgba(255,255,255,.35)) drop-shadow(0 0 24px rgba(255,255,255,.25)); }
+/* the chrome letters: bg.js draws them on #chrome. lvh = the tallest the screen gets, so a phone's address bar sliding away moves nothing */
+#bg { bottom: auto; height: 100vh; height: 100lvh; }
+#chrome { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 900ms ease; } #bg.on #chrome { opacity: 1; }
+.bg-art { position: absolute; inset: 0; }
 .bg-halo { position: absolute; left: 50%; top: 50%; width: 130vmax; height: 60vmax; transform: translate(-50%, calc(-50% + var(--par))) rotate(-4deg);
   background: radial-gradient(closest-side, rgba(255,255,255,.075), rgba(255,255,255,.02) 55%, transparent); transition: opacity 600ms ease-out; opacity: .8; }
 #bg.beat .bg-halo { opacity: 1.3; transition: none; }
@@ -860,8 +866,8 @@ body.late .v-ball { transition: transform 300ms, rotate 300ms; }
   background: linear-gradient(90deg, transparent, rgba(255,255,255,.95) 45%, #fff 50%, rgba(255,255,255,.95) 55%, transparent); }
 .bg-spark::after { transform: rotate(90deg); }
 @keyframes spark { 0% { transform: scale(0) rotate(-30deg); opacity: 0; } 25% { opacity: 1; } 45% { transform: scale(1) rotate(0); opacity: 1; } 100% { transform: scale(0) rotate(25deg); opacity: 0; } }
-@media (max-width: 760px) { .bg-art { width: 150vw; } .bg-logo { opacity: .2; } }
-@media (prefers-reduced-motion: reduce) { .bg-float { animation: none; } }
+
+
 
 /* ---------- games: four chess pieces on a dark board. light all four and they become a king ---------- */
 .gm-grid { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 1fr); gap: clamp(28px, 6vw, 88px); align-items: center; }
@@ -988,15 +994,16 @@ body.late .v-ball { transition: transform 300ms, rotate 300ms; }
   .d-seek #d-dur::before { content: "/ "; }
   .d-wave { position: absolute; left: 0; right: 0; top: -15px; height: 28px; }   /* the song's shape runs along the top edge */
   .d-wave canvas { top: 0; height: 15px; }
-  .d-btn { width: 44px; height: 48px; border: 0; background: none; box-shadow: none; }
-  .d-btn:hover, .d-btn[aria-pressed="true"] { background: none; color: var(--light); }
-  .d-btn:active, .playing .d-play { transform: none; box-shadow: none; } .d-btn:active { opacity: .5; }
+  .deck .d-btn { width: 44px; height: 48px; border: 0; background: none; box-shadow: none; }
+  .deck .d-btn:hover, .deck .d-btn[aria-pressed="true"] { background: none; color: var(--light); }
+  .deck .d-btn:active, .playing .deck .d-play { transform: none; box-shadow: none; } .deck .d-btn:active { opacity: .5; }
+  .keys .d-btn:not([aria-pressed="true"]):hover { background: linear-gradient(#242424, #101010); color: var(--light); } .keys .d-btn:active { opacity: .6; }
   .d-play { width: 46px; font-size: 22px; }
   .d-mute { font-size: 17px; color: var(--dim); }
   .chapter { gap: 12px; } .mini#shuffle { order: -1; flex: none; } .mark { margin-top: 20px; flex-wrap: nowrap; gap: 14px; width: 100%; padding-right: 56px; justify-content: flex-start; font-size: 13px; letter-spacing: 0; } .mark > span:first-child { display: none; } .mini { min-height: 44px; }
   .card-top { font-size: 13px; letter-spacing: 0; gap: 10px; } .brk { inset: -9px; }
 }
-@media (hover: none) and (max-width: 340px) { .d-btn { width: 40px; } .osd.secrets { padding: 0 4px; letter-spacing: 0; } }
+@media (hover: none) and (max-width: 340px) { .deck .d-btn { width: 40px; } .osd.secrets { padding: 0 4px; letter-spacing: 0; } }
 
 /* ---------- things to play with (ui.js) ---------- */
 /* a developed photo: pick it up, throw it, tap the x to put it away */
@@ -1026,7 +1033,7 @@ body.late .v-ball { transition: transform 300ms, rotate 300ms; }
 .star-pop i { position: absolute; left: 50%; top: 50%; width: 44px; height: 2px; background: linear-gradient(90deg, #fff, transparent); transform-origin: 0 50%; rotate: var(--a); animation: star-pop 520ms var(--out) both; }
 .star-pop b { position: absolute; left: 100%; top: 50%; font-weight: normal; font-size: 18px; text-shadow: var(--glow); transform: translateY(-50%); }
 @keyframes star-pop { from { transform: translateX(4px) scaleX(.2); opacity: 1; } to { transform: translateX(44px) scaleX(1); opacity: 0; } }
-#bg.lit { z-index: 60; } #bg.lit .bg-logo { opacity: 1; transition: opacity 900ms; } #bg .bg-logo { transition: opacity 1600ms; }
+#bg.lit { z-index: 60; } 
 #bg.lit::before { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.86); animation: pola-in 700ms both; }
 /* fast rewind */
 #rewfx { position: fixed; inset: 0; z-index: 8900; pointer-events: none; overflow: hidden; background: repeating-linear-gradient(0deg, rgba(0,0,0,.45) 0 3px, transparent 3px 6px); }

@@ -1,0 +1,7 @@
+// made by add_music.py: the songs in this folder. don't edit by hand.
+'use strict';
+const SONGS = [
+  {"id": "test-beat-blank-tape", "title": "blank tape", "artist": "test beat", "bpm": 140, "start": 0.0, "dur": 63.71, "gain": 0.298, "wave": "GiYyKy4zGiAtLik1IhYnMiovMRkhLywqNZLalePH4Jjh57S748L11JHtx9WU6uWwt+vB7eCP/cngkfvpubX8yO7Ujv7R2I3+67ex/dDvtaLl4LuZ5ue4ruvd6rm22Nu9rNzjv73f2v6rv+Hysb3k6r7K5uNPHC0pJjMVFSYuJS4pDRohJCInEBQfIyImHuyd08HundLlucbbvuL9lum2/5jk5MrC5sTt8pXxu/WX7uLGv++59NmT5srbmOLqsLrkxvTQke7G1JPs5LC268Tu24/+yt6R/Om5s/zKpyMtNig2KyIqNSUqJQsEAgEBAAAA"},
+  {"id": "test-beat-no-signal", "title": "no signal", "artist": "test beat", "bpm": 124, "start": 0.0, "dur": 71.68, "gain": 0.31, "wave": "HygqKjEtGxsqLCgxIh8qMSo5LBkeNC4uN3LpmODP75vksOnJ19ar5Jjf1+ya6LPqxN7Std6X59Xnmee95MPhzb3nleTj75b7vfHC5szE0pLy1N2T6MrawuXFy82R8tzYk+zN2b3tvc7KkPPlzpLvz9W78bZqGi0sKTYiESMwJzIwERYiJCUqHQ8fIiUoJ8fEi/njy4z11NC287LbvY774siJ9dfPtPSw5sKU8/XMkf/X5bLvvNy7lvrkv5zr3sqx/J7orZz57LOn5+LGsvug6K2g9+6xs9/ixrT7mlAsMzA0OSMaMTUtLx4GAwIBAAAA"},
+  {"id": "test-beat-tracking", "title": "tracking", "artist": "test beat", "bpm": 132, "start": 0.0, "dur": 67.45, "gain": 0.287, "wave": "FyQpJTAjGBsnJykqIBgjLCcrKhgdKSojL4DukufH85Pj4Ja75b/904/dw9SR3N+tteGx8t+N8c3mju3Uo7Xtyf++iujKyYvl1bK05r3w0of62NWI9sevsPXM97uJ6c2/huncsKrnyO/ImPbey433v7ep+taiGCYnIiwcER0pIycpDBUlISgmExAfJCIpHteku8jhpbPP173C0dbxs8rX67fD467AyeLl7JnMveacyM/Cws3F2fWk08/zqdDpksTY0unqltKz5ZzL3bLC0L/W/Jrdxfmc2OmKwt3L5zMpLywwLB8jLS0gJhoHAwEBAAAA"},
+];

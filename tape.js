@@ -5,14 +5,7 @@
 // Don't let other sites wrap this page inside theirs.
 if (window.top !== window.self) { try { window.top.location = window.self.location.href; } catch (e) { document.documentElement.hidden = true; } }
 
-// The playlist. Each song sets the site's tempo (BPMs from songbpm.com and hooktheory; null = unknown, keep the last tempo).
-const SONGS = [
-  { id: 'SmTWi6kz3-k', title: 'pale flesh', artist: 'crystal castles', bpm: 140 },
-  { id: '2dK3Tzf8KwA', title: 'air war', artist: 'crystal castles', bpm: 120 },
-  { id: 'NBaM8eutHOg', title: 'child i will hurt you', artist: 'crystal castles', bpm: 130 },  // listed as 65; 130 is the same pulse counted twice
-  { id: 'IffPAJC9G9Q', title: 'mercenary', artist: 'crystal castles', bpm: 127 },
-  { id: '35zyk6xCmAw', title: 'back homë', artist: 'yeat', bpm: 114 },   // aftërlyfe, 2023. bpm from hooktheory
-];
+// The songs come from music/songs.js (made by add_music.py). Each song sets the site's tempo.
 // shuffled on every visit (Fisher-Yates: each order is equally likely). skip and back follow this order.
 for (let i = SONGS.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [SONGS[i], SONGS[j]] = [SONGS[j], SONGS[i]]; }
 let song = 0;
@@ -32,7 +25,8 @@ function setTempo(bpm) {
 }
 setTempo(BPM);
 document.getElementById('d-cue').textContent = SONGS[0].title;          // the deck shows the first song of this visit's order
-document.getElementById('d-artist').textContent = '— ' + SONGS[0].artist;
+document.getElementById('d-artist').textContent = SONGS[0].artist ? '— ' + SONGS[0].artist : '';
+document.getElementById('d-dur').textContent = `${Math.floor(SONGS[0].dur / 60)}:${String(Math.floor(SONGS[0].dur % 60)).padStart(2, '0')}`;
 
 /* ---------- sound effects ---------- */
 // Dull, dark and muffled, like a tape deck in a basement. Everything is low and soft, nothing bright:
@@ -46,7 +40,7 @@ const PHONE_LEVEL = 0.95;
 const PHONE_TRIM = { found: 0.22, hiss: 0.25, scream: 1.35 };   // these already carry well on a phone (measured), so they're turned down. the scare is the loudest thing
 const sfx = (() => {
   let ac = null, out = null, clear = null, honorBuf = null;
-  const files = {};   // solomon's own ult sounds (placeholders, ok'd by jordan): loaded once, played by name   // clear: skips the muffling filter (the ult's bright crackle and chime)
+  const files = {};   // solomon's own ult sounds (placeholders): loaded once, played by name   // clear: skips the muffling filter (the ult's bright crackle and chime)
   let cur = '';   // the sound being played right now
   const last = {}, TAU = Math.PI * 2;
   const rnd = () => Math.random() * 2 - 1;
@@ -227,112 +221,84 @@ const sfx = (() => {
   };
 })();
 
-/* ---------- 0. boot: an old vcr, waiting for a tape ---------- */
-// faint static, a breathing name, a tape counter. tap: "play", a tracking band rolls down, the site fades in from the dark.
-// only opacity and movement are animated (no blur, no stretching the page), so phones stay smooth.
-const snow = $('#snow'), sx = snow.getContext('2d'), snowImg = sx.createImageData(snow.width, snow.height);
-const vcrMode = $('#vcr-mode'), vcrClock = $('#vcr-clock'), bootT0 = performance.now();
-let booted = false;
-(function drawSnow() {
-  if (!snow.isConnected) return;
-  const d = snowImg.data;
-  for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
-  sx.putImageData(snowImg, 0, 0);
-  if (!booted) { const s = Math.floor((performance.now() - bootT0) / 1000); vcrClock.textContent = `0:${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
-  setTimeout(() => requestAnimationFrame(drawSnow), 70);
-})();
-
+/* ---------- 0. the start: the chrome name alone in the dark, lit by your pointer ---------- */
+// the name itself is drawn by bg.js. one tap: a wave runs out from your finger, the letters are thrown apart, the music hits,
+// and they settle behind the page as it comes up from the dark.
 const boot = $('#boot');
-function drop() {
+let booted = false;
+function drop(e) {
   if (booted) return;
   booted = true;
   play();                                  // must happen right inside the click, or browsers block the sound
   sfx.init(); sfx.tape();
   if (!isIOS) askMotion();
   startBeat();
+  const at = e && e.clientX ? [e.clientX, e.clientY] : [innerWidth / 2, innerHeight * 0.4];
+  letters.enter(at[0], at[1]);
   setTimeout(checkStarted, 2000);
-  if (reduce) { boot.remove(); document.body.classList.remove('booting'); return; }
-  vcrMode.textContent = '▶ play';
-  boot.classList.add('play');
-  setTimeout(() => { boot.classList.add('out'); document.body.classList.remove('booting'); }, 1050);
-  setTimeout(() => boot.remove(), 2050);
+  boot.classList.add('out'); document.body.classList.replace('booting', 'entering');
+  setTimeout(() => { boot.remove(); }, reduce ? 0 : 700);
+  setTimeout(() => { document.body.classList.remove('entering'); }, reduce ? 0 : 2200);
 }
 boot.addEventListener('click', drop);
-addEventListener('keydown', (e) => { if (!booted && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); drop(); } });
-boot.focus();
+// any letter, number, space or enter starts it. keys like f5, tab and shift keep doing their own job
+addEventListener('keydown', (e) => { if (!booted && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === 'Enter')) { e.preventDefault(); drop(); } });
+boot.focus({ preventScroll: true });
 
-/* ---------- music: youtube player, driven by our own deck ---------- */
+/* ---------- music: our own files (player.js), driven by our own deck ---------- */
 const deck = $('#deck'), btnPlay = $('#d-play'), btnMute = $('#d-mute'), vol = $('#d-vol'), seek = $('#d-seek');
 const posEl = $('#d-pos'), durEl = $('#d-dur'), cue = $('#d-cue'), artistEl = $('#d-artist'), btnPrev = $('#d-prev'), btnNext = $('#d-next');
 const isIOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 if (isIOS) vol.hidden = true;  // iphones only allow the side buttons to change volume
-let yt = null, ready = false, wantPlay = false, playing = false, seeking = false;
-let volume = 70, muted = false;
+let playing = false, seeking = false, volume = 70, muted = false;
 try { const v = parseInt(localStorage.getItem('vol'), 10); if (v >= 0 && v <= 100) volume = v; } catch (e) {}
 vol.value = volume;
-// the music's real volume: your setting, a bit lower on phones, times how far it's ducked. iphones ignore this (only mute works there)
+// the music's real volume: your setting (squared, because that's how ears work), a bit lower on phones, times how far it's ducked
 let duckK = 1, duckT = 0, hushed = false;
-function musicVol() { if (ready && !isIOS) yt.setVolume(Math.round(volume * (TOUCH ? 0.75 : 1) * (hushed ? 0 : duckK))); }
+function musicVol() { music.volume(Math.pow(volume / 100, 1.6) * (TOUCH ? 0.75 : 1) * duckK); music.mute(muted || hushed); }
 // phones: while an effect plays, the music dips under it, then comes back up in small steps
 function duck(ms) {
-  if (!TOUCH || isIOS || !ready || !playing || muted || hushed || ms < 60) return;
+  if (!TOUCH || isIOS || !playing || muted || hushed || ms < 60) return;
   clearTimeout(duckT); const to = ms > 500 ? 0.3 : 0.5; if (duckK > to) { duckK = to; musicVol(); }
   duckT = setTimeout(function up() { duckK = Math.min(1, duckK + 0.12); musicVol(); if (duckK < 1) duckT = setTimeout(up, 60); }, Math.min(ms, 2500));
 }
-// the jumpscare's silence. mute() also works on iphones, where volume doesn't
-function hush(on) {
-  if (!ready) return; hushed = on; clearTimeout(duckT); duckK = 1;
-  if (on) { if (!muted) yt.mute(); return; }
-  const was = playing; if (!muted) yt.unMute(); musicVol();
-  if (was) setTimeout(() => { if (!playing && !starting && !document.hidden) yt.playVideo(); }, 600);   // some phones pause a video when a page un-mutes it
-}
+// the jumpscare's silence. muting works on every phone
+function hush(on) { hushed = on; clearTimeout(duckT); duckK = 1; musicVol(); }
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const fill = (el) => el.style.setProperty('--fill', (el.value / el.max * 100) + '%');
 fill(vol);
 
-window.onYouTubeIframeAPIReady = () => {
-  yt = new YT.Player('yt', {
-    host: 'https://www.youtube-nocookie.com',   // no tracking cookies until someone presses play
-    videoId: SONGS[0].id,
-    playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 1, origin: location.origin },
-    events: {
-      onReady: () => { ready = true; musicVol(); if (wantPlay) play(); },
-      onStateChange: (e) => {
-        playing = e.data === YT.PlayerState.PLAYING;
-        if (playing) fails = 0;
-        if (playing) starting = false;   // (youtube says "paused" for a moment while swapping songs, so only a real start counts)
-        if (e.data === YT.PlayerState.ENDED) goTo(song + 1, true);   // next song; after the last one, back to the first
-        render();
-      },
-      // a video that won't play (removed, or blocked on other sites) is skipped, but never more than once round the list
-      onError: () => { if (++fails < SONGS.length) goTo(song + 1, true); },
-    },
-  });
-};
-const api = document.createElement('script');
-api.src = 'https://www.youtube.com/iframe_api';
-document.head.appendChild(api);
-
-let fails = 0, starting = false, startT = 0;
-// "starting": we asked for a song and it hasn't begun yet (loading, or YouTube is showing an ad first). Gives up after 40 s.
-function startingNow(ms = 40000) { starting = true; clearTimeout(startT); startT = setTimeout(() => { starting = false; render(); }, ms); }
-// the drop screen's try: phones often block it, so after 4 s the play button starts blinking
-function play() { if (!ready) { wantPlay = true; return; } wantPlay = false; startingNow(4000); yt.playVideo(); }
-// change song. autoplay = start it right away (true when it was already playing)
+let starting = false, startT = 0;
+// "starting": we asked for a song and it hasn't begun yet (still loading). Gives up after 15 s.
+function startingNow(ms = 15000) { starting = true; clearTimeout(startT); startT = setTimeout(() => { starting = false; render(); }, ms); }
+music.on.state = (on) => { playing = on; if (on) { starting = false; clearTimeout(startT); beatAgain(); } render(); };
+music.on.blocked = () => { starting = false; render(); };
+music.on.ended = () => { playing = false; goTo(song + 1, true); };                    // after the last song, back to the first
+music.on.error = (n) => { if (n < SONGS.length) goTo(song + 1, playing || starting); else { starting = playing = false; render(); } };   // a file that won't load is skipped, but never more than once round the list
+music.load(SONGS[0]); musicVol(); tellPhone();
+function play() { startingNow(); music.play(); }
+function pause() { starting = false; clearTimeout(startT); music.pause(); render(); }
+function toggle() { sfx.init(); if (playing || starting) pause(); else { play(); render(); } }
+// change song. autoplay = start it right away
 function goTo(n, autoplay) {
   song = (n + SONGS.length) % SONGS.length;
   const s = SONGS[song];
-  setTempo(s.bpm);
-  posEl.textContent = '0:00'; seek.value = 0; fill(seek);
-  if (ready) { if (autoplay) { startingNow(); yt.loadVideoById(s.id); } else yt.cueVideoById(s.id); }
+  setTempo(s.bpm); music.load(s); musicVol(); tellPhone();
+  posEl.textContent = '0:00'; durEl.textContent = fmt(s.dur); seek.value = 0; fill(seek); playing = false;
+  if (autoplay) play(); else { starting = false; clearTimeout(startT); }
   render();
 }
-btnNext.addEventListener('click', () => goTo(song + 1, true));   // pressing skip always starts the song
 // back: restart the song if it's more than 3 seconds in, otherwise go to the one before (like a normal music app)
-btnPrev.addEventListener('click', () => {
-  if (ready && (yt.getCurrentTime() || 0) > 3) { yt.seekTo(0, true); return; }
-  goTo(song - 1, true);
-});
+function back() { if (music.time > 3) { music.seek(0); if (!playing) play(); return; } goTo(song - 1, true); }
+btnNext.addEventListener('click', () => goTo(song + 1, true));   // pressing skip always starts the song
+btnPrev.addEventListener('click', back);
+// the lock screen, headphones and keyboard media keys control it too
+function tellPhone() {
+  if (!('mediaSession' in navigator) || !window.MediaMetadata) return;
+  navigator.mediaSession.metadata = new MediaMetadata({ title: SONGS[song].title, artist: SONGS[song].artist, album: 'dependszu.vhs', artwork: [{ src: 'img/cover.png', sizes: '512x512', type: 'image/png' }] });
+}
+if ('mediaSession' in navigator) for (const [k, fn] of [['play', () => play()], ['pause', () => pause()], ['nexttrack', () => goTo(song + 1, true)], ['previoustrack', back], ['seekto', (d) => music.seek(d.seekTime)]]) { try { navigator.mediaSession.setActionHandler(k, booted0(fn)); } catch (e) {} }
+function booted0(fn) { return (d) => { if (booted) fn(d); }; }
 function render() {
   btnPlay.dataset.s = playing ? 'pause' : 'play'; document.body.classList.toggle('playing', playing);   // the reels turn while it plays
   btnPlay.setAttribute('aria-label', playing ? 'pause music' : 'play music');
@@ -345,35 +311,28 @@ function checkStarted() {
   const blocked = booted && !playing && !starting;
   deck.classList.toggle('nudge', blocked && !reduce);
   cue.textContent = blocked ? 'press play' : starting && !playing ? 'starting… ' + SONGS[song].title : SONGS[song].title;
-  artistEl.textContent = '— ' + (blocked ? SONGS[song].title + ' · ' : '') + SONGS[song].artist;
+  artistEl.textContent = [blocked ? SONGS[song].title : '', SONGS[song].artist].filter(Boolean).join(' · ').replace(/^(.)/, '— $1');
   $('#d-track').textContent = `${song + 1}/${SONGS.length}`;
 }
-btnPlay.addEventListener('click', () => { if (!ready) { wantPlay = true; return; } if (playing) { starting = false; yt.pauseVideo(); } else { startingNow(); yt.playVideo(); } render(); });
+btnPlay.addEventListener('click', toggle);
 btnMute.addEventListener('click', () => {
-  if (!ready || hushed) return;
-  if (!muted && volume === 0) { volume = 70; vol.value = volume; fill(vol); musicVol(); render(); return; }   // phones have no slider: a tap brings the sound back
-  muted = !muted; muted ? yt.mute() : yt.unMute(); render();
+  if (volume === 0) { volume = 70; vol.value = volume; fill(vol); muted = false; } else muted = !muted;   // phones have no slider: a tap brings the sound back
+  musicVol(); render();
 });
 vol.addEventListener('input', () => {
-  volume = +vol.value; fill(vol);
-  if (ready) { musicVol(); if (muted && volume > 0) { muted = false; yt.unMute(); } }
+  volume = +vol.value; fill(vol); if (volume > 0) muted = false; musicVol();
   try { localStorage.setItem('vol', volume); } catch (e) {}
   render();
 });
-seek.addEventListener('input', () => { seeking = true; fill(seek); });
-seek.addEventListener('change', () => {
-  if (ready) yt.seekTo(seek.value / 1000 * (yt.getDuration() || 0), true);
-  seeking = false;
-});
+seek.addEventListener('input', () => { seeking = true; fill(seek); posEl.textContent = fmt(seek.value / 1000 * music.dur); });
+seek.addEventListener('change', () => { music.seek(seek.value / 1000 * music.dur); seeking = false; beatAgain(); });
 setInterval(() => {
-  if (!ready || typeof yt.getCurrentTime !== 'function') return;
-  const t = yt.getCurrentTime() || 0, d = yt.getDuration() || 0;
-  if (d) durEl.textContent = fmt(d);
+  const t = music.time, d = music.dur; durEl.textContent = fmt(d);
   if (!seeking) { posEl.textContent = fmt(t); seek.value = d ? Math.round(t / d * 1000) : 0; fill(seek); }
 }, 250);
-// space bar = music play / pause (unless you're on a control)
+// space bar = music play / pause (unless you're on a control, or something else already used the key)
 addEventListener('keydown', (e) => {
-  if (booted && e.code === 'Space' && !/INPUT|BUTTON|A/.test(document.activeElement.tagName)) { e.preventDefault(); btnPlay.click(); }
+  if (booted && !e.defaultPrevented && !e.repeat && e.code === 'Space' && !document.activeElement.closest('input, button, a, [role="button"]')) { e.preventDefault(); toggle(); }
 });
 
 /* ---------- the play button, top left: the tape plays itself (auto-scroll) ---------- */
@@ -395,7 +354,6 @@ function setAuto(on) {
   setBtn(on ? 'pause' : (atEnd ? 'rewind' : 'play'));
   autoBtn.setAttribute('aria-pressed', String(on));
   speedsEl.hidden = !on;   // 1x 2x 3x 4x only while it's scrolling
-  autoBtn.setAttribute('aria-label', on ? 'pause: stop scrolling' : 'play: scroll through the page by itself');
 }
 function autoStep(t) {
   if (!auto) return;
@@ -732,8 +690,13 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && !vBusy) hideBox()
 const beatHandlers = [];
 const onBeat = (fn) => beatHandlers.push(fn);
 let beatN = 0;
-// each beat schedules the next one, so a tempo change (new song) takes effect right away
-function startBeat() { (function tick() { beatN++; beatHandlers.forEach((fn) => fn(beatN)); setTimeout(tick, BEAT); })(); }
+// while a song plays, the beat is read from the song itself (its tempo and where its first beat falls), so it never drifts off.
+// with no music it keeps going by the clock.
+let beatT = 0;
+function nextBeat() { if (!playing) return BEAT; const b = 60 / SONGS[song].bpm, p = (music.time - (SONGS[song].start || 0)) / b; return (Math.ceil(p + 0.3) - p) * b * 1000; }
+function tick() { beatN++; beatHandlers.forEach((fn) => fn(beatN)); clearTimeout(beatT); beatT = setTimeout(tick, nextBeat()); }
+function startBeat() { tick(); }
+function beatAgain() { if (!booted) return; clearTimeout(beatT); beatT = setTimeout(tick, nextBeat()); }   // a song just started or jumped: find its beat again
 const dot = $('#beatdot');
 onBeat(() => { dot.classList.add('on'); setTimeout(() => dot.classList.remove('on'), STEP); });
 
@@ -1229,9 +1192,9 @@ hcard.addEventListener('click', () => {
     setTimeout(() => { if (hcard.classList.contains('dishonor')) sfx.flatline(); }, 1100);   // "flatlined" shows up
     if (!reduce) {
       tearArt(800); restart(impactEl, 'on');
-      restart(document.body, 'quake'); document.body.classList.add('dim');
+      restart(document.body, 'quake'); document.body.classList.add('shade');
       setTimeout(() => document.body.classList.remove('quake'), 800);
-      setTimeout(() => document.body.classList.remove('dim'), 1500);
+      setTimeout(() => document.body.classList.remove('shade'), 1500);
     }
   }, CUT);
 });
@@ -1608,14 +1571,14 @@ setInterval(() => {
 
 // --- the tab title changes when you leave ---
 const baseTitle = document.title, AWAY = ['verity is watching…', 'come back.', 'the tape is still running', '▮▮ paused?'];
-let awayT = 0, awayI = 0, wasAway = false;
+let awayT = 0, awayI = 0, wasAway = false, backT = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    if (!booted) return; wasAway = true; awayI = 0; document.title = AWAY[0];
+    if (!booted) return; clearTimeout(backT); wasAway = true; awayI = 0; document.title = AWAY[0];
     clearInterval(awayT); awayT = setInterval(() => { document.title = AWAY[++awayI % AWAY.length]; }, 2000);
   } else {
     clearInterval(awayT);
-    if (wasAway) { wasAway = false; document.title = 'welcome back :)'; setTimeout(() => { document.title = baseTitle; }, 2500); egg('away'); }
+    if (wasAway) { wasAway = false; document.title = 'welcome back :)'; clearTimeout(backT); backT = setTimeout(() => { document.title = baseTitle; }, 2500); egg('away'); }
   }
 });
 
@@ -1720,14 +1683,9 @@ const STICKER_URL = 'https://clemenstime.github.io/';
   addEventListener('pageshow', () => { going = false; tag.classList.remove('on'); $('#static').classList.remove('burst'); });   // coming back with the back button
 })();
 
-/* ---------- the background: the chrome logo drifts, sparkles pop on its shiny spots, the dot mesh glows near you ---------- */
+/* ---------- the background: the dot mesh glows near you (the chrome letters are in bg.js) ---------- */
 (() => {
-  const bg = $('#bg'), art = $('.bg-art'); if (!bg) return;
-  // the brightest spots on the chrome logo, as % across and down (found from the picture)
-  const SHINE = [[17,41.2],[75.9,59.1],[34.4,67.5],[90.2,74.4],[19.2,46.2],[38.5,48.1],[10,78.9],[33.4,34.7],[95.4,81.4],[24.8,57.1],[67.1,44.7],[64.5,66.5],
-    [70.5,64.5],[11.9,23.8],[52.4,45.2],[43.2,54.6],[27.4,66.5],[68.1,66.5],[38.9,31.8],[89.9,62],[71.5,53.6],[55.9,57.6],[60.4,48.1],[57.2,29.3],[70.5,34.7],
-    [33.8,45.7],[96.9,52.6],[66.4,31.3],[62.3,33.7],[85.1,57.6],[57.6,47.1],[83.6,39.7],[8.9,64.5],[94.6,70.5],[46.6,57.6],[92.4,51.1],[61.1,62.5],[65.8,58.1],
-    [42.9,25.8],[19,26.3],[52.2,55.6],[27,34.7],[24,40.7],[19.8,35.7],[24.6,30.3],[52.5,34.7],[37.6,61],[17.9,81.9]];
+  const bg = $('#bg');
   let raf = 0, mx = innerWidth / 2, my = innerHeight * 0.4;
   const paint = () => { raf = 0; bg.style.setProperty('--mx', mx + 'px'); bg.style.setProperty('--my', my + 'px');
     if (!reduce) bg.style.setProperty('--par', -Math.min(scrollY * 0.05, 260) + 'px'); };
@@ -1740,13 +1698,6 @@ const STICKER_URL = 'https://clemenstime.github.io/';
   }
   paint();
   if (reduce) return;
-  // sparkles, a few at a time
-  setInterval(() => {
-    if (document.hidden || art.childElementCount > 5) return;
-    const [x, y] = SHINE[Math.floor(Math.random() * SHINE.length)], s = document.createElement('i');
-    s.className = 'bg-spark'; s.style.left = x + '%'; s.style.top = y + '%'; s.style.setProperty('--s', Math.round(rand(20, 52)) + 'px');
-    s.addEventListener('animationend', () => s.remove()); art.appendChild(s);
-  }, 620);
   onBeat(() => restart(bg, 'beat'));
 })();
 
@@ -1762,7 +1713,7 @@ const KING_URL = 'https://cory-chess.pages.dev/';
   const lit = () => pieces.filter((p) => p.classList.contains('on')).length;
   function setSay(t, big) { say.textContent = t; say.classList.toggle('big', !!big); }
   function reset() {
-    busy = false; board.classList.remove('merge', 'crowned', 'done', 'ult'); kingBtn.hidden = true; pieces.forEach((p) => { p.classList.remove('on'); p.setAttribute('aria-pressed', 'false'); p.style.removeProperty('--dx'); });
+    timers.forEach(clearTimeout); timers = []; busy = false; board.classList.remove('merge', 'crowned', 'done', 'ult'); kingBtn.hidden = true; pieces.forEach((p) => { p.classList.remove('on'); p.setAttribute('aria-pressed', 'false'); p.style.removeProperty('--dx'); });
     count.textContent = '0/4'; setSay(SAY[0]);
   }
   function spark(n) {
@@ -1774,7 +1725,7 @@ const KING_URL = 'https://cory-chess.pages.dev/';
   }
   // the timeline (ms after the 4th piece). games3d.js draws the same moments.
   const ARRIVE = 900, FUSE = 2050, FORM = 2600, IMPACT = 3650, LINES = 4350, POP = 95, MATE = LINES + 3 * POP + 250, BOXES = IMPACT + 950;
-  const later = (ms, fn) => setTimeout(fn, reduce ? 0 : ms);
+  let timers = []; const later = (ms, fn) => { timers.push(setTimeout(fn, reduce ? 0 : ms)); };
   function merge() {
     busy = true;
     setSay('…');
@@ -1813,7 +1764,7 @@ const KING_URL = 'https://cory-chess.pages.dev/';
     if (busy || p.classList.contains('on')) return;
     p.classList.add('on'); p.setAttribute('aria-pressed', 'true');
     const n = lit(); count.textContent = `${n}/4`; sfx.blip(260 + n * 110); sfx.thock(0.25);
-    if (n < 4) setSay(SAY[n]); else { busy = true; setTimeout(merge, 420); }
+    if (n < 4) setSay(SAY[n]); else { busy = true; later(420, merge); }
   }));
   addEventListener('pageshow', (e) => { if (e.persisted) reset(); });   // back button: the board is fresh again
 })();

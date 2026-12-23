@@ -3,7 +3,7 @@
 'use strict';
 
 /* ---------- the cassette ---------- */
-// one drawing, used three times: the start screen, the player, and side b
+// one drawing, used in the player, on side b, and on "the end" screen
 (() => {
   const teeth = Array.from({ length: 6 }, (_, i) => `<rect x="-3" y="-17" width="6" height="8" transform="rotate(${i * 60})"/>`).join('');
   const reel = (x, side) => `<circle class="pack ${side}" cx="${x}" cy="88" r="34" fill="#171717" stroke="#3d3d3d"/><circle class="pack2 ${side}" cx="${x}" cy="88" r="27" fill="none" stroke="#2b2b2b"/>
@@ -43,7 +43,7 @@
     const at = (e) => { if (!byAngle) return e.clientX / 26; const r = hit.getBoundingClientRect(); return Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2); };
     hit.addEventListener('pointerdown', (e) => {
       if (e.button) return; on = true; last = at(e); total = turn = 0; lt = performance.now(); was = playing || starting; hit.setPointerCapture(e.pointerId); document.body.classList.add('scratching');
-      if (was && ready) yt.pauseVideo(); e.preventDefault();
+      if (was) pause(); e.preventDefault();
     });
     hit.addEventListener('pointermove', (e) => {
       if (!on) return; const a = at(e); let d = a - last; last = a;
@@ -55,9 +55,8 @@
     });
     const end = () => {
       if (!on) return; on = false; document.body.classList.remove('scratching');
-      if (!ready) return;
-      if (Math.abs(turn) > 0.4) { const D = yt.getDuration() || 0; yt.seekTo(Math.max(0, Math.min(Math.max(0, D - 2), (yt.getCurrentTime() || 0) + turn * 1.6)), true); }
-      if (was) { startingNow(); yt.playVideo(); render(); }
+      if (Math.abs(turn) > 0.4) music.seek(Math.min(music.dur - 2, music.time + turn * 1.6));
+      if (was) { play(); render(); }
     };
     hit.addEventListener('pointerup', end); hit.addEventListener('pointercancel', end);
   }
@@ -68,13 +67,11 @@
 
 /* ---------- the player: the song's wave, and the list on side b ---------- */
 (() => {
-  // youtube doesn't share the sound itself, so each song gets its own made-up wave (always the same one for the same song)
+  // the real shape of the song: 240 loudness values, worked out when the song was added
   const c = $('#d-wave'), g = c.getContext('2d'); let W = 0, H = 0, bars = [], forSong = -1, kick = 0, pointer = -1;
   function shape() {
-    let h = 2166136261; for (const ch of SONGS[song].id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-    const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
-    const n = Math.max(30, Math.floor(W / dpr() / 5)), parts = Array.from({ length: 9 }, () => 0.35 + rnd() * 0.65);
-    bars = Array.from({ length: n }, (_, i) => { const p = i / n * 8, k = Math.floor(p), edge = Math.min(1, i / n * 14, (1 - i / n) * 10); return Math.max(0.08, (parts[k] * 0.7 + (i % 4 === 0 ? 0.3 : 0.06) + rnd() * 0.24) * edge); });
+    const raw = Uint8Array.from(atob(SONGS[song].wave), (x) => x.charCodeAt(0)), n = Math.max(30, Math.floor(W / dpr() / 5));
+    bars = Array.from({ length: n }, (_, i) => { const a = Math.floor(i / n * raw.length), b = Math.max(a + 1, Math.floor((i + 1) / n * raw.length)); let m = 0; for (let k = a; k < b; k++) m = Math.max(m, raw[k]); return Math.max(0.06, m / 255); });
     forSong = song;
   }
   const dpr = () => Math.min(2, devicePixelRatio || 1);
@@ -94,14 +91,54 @@
   seek.addEventListener('pointerleave', () => { pointer = -1; paint(); });
   onBeat(() => { if (!playing || reduce) return; kick = 1; paint(); setTimeout(() => { kick = 0.4; paint(); }, STEP); setTimeout(() => { kick = 0; paint(); }, STEP * 2); });
 
-  const list = $('#songs');
+  const list = $('#songs'), kPlay = $('#k-play'), kLoop = $('#k-loop'), svT = $('#sv-title'), svA = $('#sv-artist'), svN = $('#sv-n'), svTime = $('#sv-time');
   SONGS.forEach((s, i) => {
     const li = document.createElement('li'), b = document.createElement('button'), a = document.createElement('span'), e = document.createElement('em');
-    b.type = 'button'; a.textContent = s.title; e.textContent = s.artist; b.append(a, e); li.append(b); list.append(li);
-    b.addEventListener('click', () => { sfx.blip(700); if (i === song && playing) return; goTo(i, true); mark(); });
+    b.type = 'button'; a.textContent = s.title; e.textContent = fmt(s.dur); b.append(a, e); li.append(b); list.append(li);
+    b.addEventListener('click', () => { sfx.blip(700); if (i === song) { if (!playing) { play(); render(); } return; } goTo(i, true); mark(); });
   });
-  function mark() { [...list.querySelectorAll('button')].forEach((b, i) => b.setAttribute('aria-current', String(i === song))); }
-  mark(); setInterval(mark, 700);
+  function mark() {
+    [...list.querySelectorAll('button')].forEach((b, i) => b.setAttribute('aria-current', String(i === song)));
+    const s = SONGS[song]; svT.textContent = s.title; svA.textContent = s.artist; svN.textContent = `${song + 1}/${SONGS.length}`; svTime.textContent = `${fmt(music.time)} / ${fmt(music.dur)}`;
+    kPlay.dataset.s = playing ? 'pause' : 'play'; kPlay.setAttribute('aria-label', playing ? 'pause music' : 'play music');
+  }
+  $('#k-prev').addEventListener('click', () => { back(); mark(); }); $('#k-next').addEventListener('click', () => { goTo(song + 1, true); mark(); }); kPlay.addEventListener('click', () => { toggle(); mark(); });
+  kLoop.addEventListener('click', () => { music.loop = !music.loop; kLoop.setAttribute('aria-pressed', String(music.loop)); });
+  mark(); setInterval(mark, 250);
+})();
+
+/* ---------- the screen on side b: the real sound as moving hills. each line is one moment of the song, deep notes in the middle ---------- */
+(() => {
+  const box = $('#screen-v'), c = $('#viz'), g = c.getContext('2d'), N = 57, mix = [...document.querySelectorAll('.mix-bars i')]; let W = 0, H = 0, k = 1, rows = [], seen = false, seenMix = false, last = 0, step = 0, px = -1, py = -1, pull = 0, hit = 0;
+  const DEPTH = () => (W / k < 420 ? 24 : 32), GAP = 62;   // GAP: ms between two lines
+  function size() { k = Math.min(2, devicePixelRatio || 1); W = Math.round(box.clientWidth * k); H = Math.round(box.clientHeight * k); if (!W || !H) return; c.width = W; c.height = H; paint(); }
+  function line() {
+    const b = music.bands(), a = new Float32Array(N); let prev = 0;
+    for (let i = 0; i < N; i++) { const x = Math.abs(i / (N - 1) * 2 - 1), f = x * 15, n = Math.floor(f), v = (b[n] * (1 - f + n) + b[Math.min(15, n + 1)] * (f - n)) / 255, j = Math.random() * 0.75 + 0.35; prev = prev * 0.35 + v * v * j * 0.65; a[i] = (prev * 1.25 + 0.012 * Math.random() + hit * Math.exp(-Math.pow((i / (N - 1) - hx) * 9, 2))) * Math.exp(-x * x * 3.1); }
+    hit *= 0.62; rows.push(a); while (rows.length > DEPTH() + 1) rows.shift();
+  }
+  let hx = 0.5;
+  function paint() {
+    if (!W) return; const n = DEPTH(), sh = step / GAP, low = Math.max(0.4, Math.min(0.62, 1 - 0.2 - (W / k < 420 ? 104 : 124) * k / H)); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.lineJoin = 'round'; while (rows.length < n + 1) rows.unshift(new Float32Array(N));
+    for (let r = 0; r <= n; r++) {   // far to near, each line hides what's behind it
+      const z = Math.max(0, (r - sh) / n), y = H * (0.2 + low * Math.pow(z, 1.25)), w = W * (0.5 + 0.44 * z), x0 = (W - w) / 2, amp = H * (0.1 + 0.2 * z), a = rows[rows.length - n - 1 + r]; if (!a) continue;
+      const near = pull * Math.exp(-Math.pow((y - py * H) / (H * 0.09), 2)); g.beginPath();
+      for (let i = 0; i < N; i++) { const x = x0 + w * i / (N - 1), v = a[i] + near * 0.34 * Math.exp(-Math.pow((x - px * W) / (W * 0.085), 2)); i ? g.lineTo(x, y - v * amp) : g.moveTo(x, y - v * amp); }
+      g.fillStyle = '#000'; g.fill(); g.strokeStyle = `rgba(255,255,255,${(0.12 + 0.83 * z * z).toFixed(3)})`; g.lineWidth = k * (0.7 + 0.9 * z); g.stroke();
+    }
+  }
+  let raf = 0; const go = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); };   // only ever one loop
+  function frame(now) {
+    if (!seen && !seenMix) { last = 0; return; } go(); if (document.hidden) return; const dt = last ? Math.min(100, now - last) : 16; if (dt < (reduce ? 90 : 15)) return; last = now;
+    if (seenMix) { const b = music.bands(); mix.forEach((m, i) => m.style.setProperty('--b', Math.max(0.1, b[i * 2] / 255).toFixed(2))); }
+    if (!seen) return; pull += ((px >= 0 ? 1 : 0) - pull) * 0.12; step += dt; while (step >= GAP) { step -= GAP; line(); } paint();
+  }
+  const watch = (el, set) => new IntersectionObserver((es) => { set(es[es.length - 1].isIntersecting); if (seen || seenMix) go(); }).observe(el);
+  watch(box, (v) => { seen = v; }); watch($('.mix'), (v) => { seenMix = v; }); new ResizeObserver(size).observe(box); size();
+  const at = (e) => { const r = c.getBoundingClientRect(); px = (e.clientX - r.left) / r.width; py = (e.clientY - r.top) / r.height; };
+  box.addEventListener('pointermove', at); for (const ev of ['pointerleave', 'pointerup', 'pointercancel']) box.addEventListener(ev, (e) => { if (ev !== 'pointerup' || e.pointerType !== 'mouse') px = -1; });
+  box.addEventListener('pointerdown', at);
+  box.addEventListener('click', (e) => { const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width; hx = Math.max(0, Math.min(1, (x - 0.5) / 0.94 + 0.5)); hit = 1.5; sfx.thock(0.8); });   // tap: throws up a mountain
 })();
 
 /* ---------- title cards: each one cuts in when you get to it ---------- */
@@ -179,7 +216,7 @@ $('#rew').addEventListener('click', (e) => {
 (() => {
   let got = 0, last = 0;
   addEventListener('pointerdown', (e) => {
-    if (!booted || e.button || (e.target.closest && e.target.closest('a, button, input, .verity, .v-box, .sec-list, .pola, .duel, .collage-wrap, .board, .deck, iframe'))) return;
+    if (!booted || e.button || (e.target.closest && e.target.closest('a, button, input, .verity, .v-box, .sec-list, .pola, .duel, .collage-wrap, .board, .deck, .screen-v'))) return;
     const near = [...document.querySelectorAll('.bg-art .bg-spark')].map((s) => { const r = s.getBoundingClientRect(); return { s, x: r.left + r.width / 2, y: r.top + r.height / 2, d: Math.hypot(r.left + r.width / 2 - e.clientX, r.top + r.height / 2 - e.clientY) }; })
       .filter((o) => o.d < (TOUCH ? 58 : 40)).sort((a, b) => a.d - b.d)[0];
     if (!near) return;
@@ -187,8 +224,8 @@ $('#rew').addEventListener('click', (e) => {
     const p = document.createElement('div'); p.className = 'star-pop'; p.style.left = near.x + 'px'; p.style.top = near.y + 'px';
     p.innerHTML = '<i></i>'.repeat(8) + `<b>${got}/5</b>`; p.querySelectorAll('i').forEach((r, i) => r.style.setProperty('--a', i * 45 + 'deg')); fx.append(p); setTimeout(() => p.remove(), 700);
     if (got < 5) return; got = 0; egg('stars');
-    const bg = $('#bg'); bg.classList.add('lit'); sfx.ultCrystal();   // the chrome name steps out of the dark for a moment
-    setTimeout(() => bg.classList.remove('lit'), 4200);
+    const bg = $('#bg'); bg.classList.add('lit'); letters.lit(true); sfx.ultCrystal();   // the chrome name steps out of the dark for a moment
+    setTimeout(() => { bg.classList.remove('lit'); letters.lit(false); }, 4200);
   }, { passive: true });
 })();
 
@@ -247,7 +284,7 @@ $('#rew').addEventListener('click', (e) => {
   b.addEventListener('pointerdown', (e) => { if (!e.button) down(); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, up);
   b.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); down(); } }); b.addEventListener('keyup', up); b.addEventListener('contextmenu', (e) => e.preventDefault());
   function eject() {   // the picture collapses like an old tv, and the tape comes out
-    const was = playing || starting; if (ready) yt.pauseVideo(); starting = false; setAuto(false); render(); sfx.tvOff();
+    const was = playing || starting; pause(); setAuto(false); sfx.tvOff();
     out = document.createElement('div'); out.id = 'eject'; out.setAttribute('role', 'button'); out.tabIndex = 0; out.setAttribute('aria-label', 'the tape came out. press to put it back in');
     out.innerHTML = `<i class="tvoff"></i><div class="boot-wrap"><p class="boot-title">the end</p><div class="bay"><div class="bay-tape"></div><i class="bay-slot"><b>eject</b></i></div><p class="boot-hint">${TOUCH ? 'tap' : 'click'} to put the tape back in</p></div>`;
     drawTape(out.querySelector('.bay-tape')); document.body.append(out); document.body.classList.add('booting');
@@ -255,7 +292,7 @@ $('#rew').addEventListener('click', (e) => {
     setTimeout(() => { mine.classList.add('ready'); sfx.tape(); egg('eject'); }, reduce ? 0 : 750); setTimeout(() => { ok = true; mine.focus(); }, reduce ? 200 : 1500);
     const back = (e) => {
       if (!ok) return; if (e.type === 'keydown') { if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Escape') return; e.preventDefault(); e.stopPropagation(); }
-      ok = false; mine.classList.add('in'); sfx.tape(); if (was && ready) { startingNow(); yt.playVideo(); render(); }
+      ok = false; mine.classList.add('in'); sfx.tape(); if (was) { play(); render(); }
       setTimeout(() => { document.body.classList.remove('booting'); scrollTo({ top: 0, behavior: 'instant' }); mine.classList.add('gone'); }, reduce ? 0 : 750); setTimeout(() => { mine.remove(); out = null; }, reduce ? 50 : 1500);
     };
     mine.addEventListener('click', back); mine.addEventListener('keydown', back);
