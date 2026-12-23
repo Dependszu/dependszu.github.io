@@ -16,6 +16,6 @@ Black and white only, scanlines on everything, and the whole page moves on one b
 - `fonts/` — VCR OSD Mono by Riciery Leal, and Jacquard 24 (only on the cassette label, open font license)
 - `robots.txt` — asks AI bots not to copy the site (search engines are allowed)
 
-Music: for now, three simple test beats made for this site.
+Music: "Celestica", "Child I Will Hurt You" and "Pale Flesh" by Crystal Castles, "Back Homë" by Yeat, "(astral realm)" by Overpade. All rights belong to them.
 
 © 2026 dependszu. All rights reserved. The code is public so GitHub can host it, but that does not make it free to reuse.

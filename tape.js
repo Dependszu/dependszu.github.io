@@ -20,8 +20,8 @@ const rand = (a, b) => a + Math.random() * (b - a);
 function setTempo(bpm) {
   if (bpm) { BPM = bpm; BEAT = 60000 / BPM; STEP = BEAT / 4; }
   document.documentElement.style.setProperty('--beat', BEAT + 'ms');
-  $('#bpm').textContent = (bpm ? '' : '~') + BPM;
-  $('#site-bpm').textContent = BPM;
+  $('#bpm').textContent = (bpm ? '' : '~') + Math.round(BPM);
+  $('#site-bpm').textContent = Math.round(BPM);
 }
 setTempo(BPM);
 document.getElementById('d-cue').textContent = SONGS[0].title;          // the deck shows the first song of this visit's order
