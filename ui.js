@@ -102,7 +102,7 @@
     const s = SONGS[song]; svT.textContent = s.title; svA.textContent = s.artist; svN.textContent = `${song + 1}/${SONGS.length}`; svTime.textContent = `${fmt(music.time)} / ${fmt(music.dur)}`;
     kPlay.dataset.s = playing ? 'pause' : 'play'; kPlay.setAttribute('aria-label', playing ? 'pause music' : 'play music');
   }
-  $('#k-prev').addEventListener('click', () => { back(); mark(); }); $('#k-next').addEventListener('click', () => { goTo(song + 1, true); mark(); }); kPlay.addEventListener('click', () => { toggle(); mark(); });
+  $('#k-prev').addEventListener('click', () => { back(); mark(); }); $('#k-next').addEventListener('click', () => { next(); mark(); }); kPlay.addEventListener('click', () => { toggle(); mark(); });
   kLoop.addEventListener('click', () => { music.loop = !music.loop; kLoop.setAttribute('aria-pressed', String(music.loop)); });
   mark(); setInterval(mark, 250);
 })();

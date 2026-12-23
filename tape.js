@@ -6,8 +6,10 @@
 if (window.top !== window.self) { try { window.top.location = window.self.location.href; } catch (e) { document.documentElement.hidden = true; } }
 
 // The songs come from music/songs.js (made by add_music.py). Each song sets the site's tempo.
-// shuffled on every visit (Fisher-Yates: each order is equally likely). skip and back follow this order.
+// always random: the list is shuffled on every visit, it never opens with the song you got last time, and every next song is drawn at random
+// from the ones you haven't heard yet (see nextSong).
 for (let i = SONGS.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [SONGS[i], SONGS[j]] = [SONGS[j], SONGS[i]]; }
+try { if (SONGS.length > 1 && localStorage.getItem('lastsong') === SONGS[0].id) SONGS.push(SONGS.shift()); localStorage.setItem('lastsong', SONGS[0].id); } catch (e) {}
 let song = 0;
 let BPM = SONGS[0].bpm || 140;
 let BEAT = 60000 / BPM;        // ~429 ms
@@ -248,7 +250,7 @@ function bootSays(on) { woke = on; boot.classList.toggle('asleep', !on); goText.
 function press(e) {
   if (booted) return;
   if (woke) { drop(e); return; }
-  bootSays(true); sfx.init(); music.hum().catch(() => {});   // if it can't play, the next press still gets you in
+  bootSays(true); sfx.init(); music.hum(true).catch(() => {});   // if it can't play, the next press still gets you in
   letters.tap(e && e.clientX ? e.clientX : innerWidth / 2, e && e.clientY ? e.clientY : innerHeight * 0.4);
 }
 boot.addEventListener('click', press);
@@ -285,16 +287,24 @@ let starting = false, startT = 0;
 function startingNow(ms = 15000) { starting = true; clearTimeout(startT); startT = setTimeout(() => { starting = false; render(); }, ms); }
 music.on.state = (on) => { playing = on; if (on) { starting = false; clearTimeout(startT); beatAgain(); } render(); };
 music.on.blocked = () => { starting = false; render(); };
-music.on.ended = () => { playing = false; goTo(song + 1, true); };                    // after the last song, back to the first
-music.on.error = (n) => { if (n < SONGS.length) goTo(song + 1, playing || starting); else { starting = playing = false; render(); } };   // a file that won't load is skipped, but never more than once round the list
+music.on.ended = () => { playing = false; next(); };
+music.on.error = (n) => { if (n < SONGS.length) { goTo(nextSong(), booted && (playing || starting)); if (!booted && woke) music.hum().catch(() => {}); } else { starting = playing = false; render(); } };   // a file that won't load is skipped, but never more than once round the list
 music.load(SONGS[0]); musicVol(); tellPhone();
 if (document.hidden) bootSays(false); else music.hum().then(() => { if (!booted) bootSays(true); }).catch(() => { if (!booted && !woke) bootSays(false); });
 function play() { startingNow(); music.play(); }
 function pause() { starting = false; clearTimeout(startT); music.pause(); render(); }
 function toggle() { sfx.init(); if (playing || starting) pause(); else { play(); render(); } }
 // change song. autoplay = start it right away
-function goTo(n, autoplay) {
-  song = (n + SONGS.length) % SONGS.length;
+// random, but every song gets its turn: drawn from a bag without looking, and the bag is only filled again once it's empty
+let bag = [], past = [];
+function nextSong() {
+  if (!bag.length) bag = SONGS.map((s, i) => i).filter((i) => i !== song || SONGS.length < 2);
+  return bag.splice(Math.floor(Math.random() * bag.length), 1)[0];
+}
+function next() { goTo(nextSong(), true); }
+function goTo(n, autoplay, goingBack) {
+  if (!goingBack) { past.push(song); if (past.length > 50) past.shift(); }
+  song = (n + SONGS.length) % SONGS.length; bag = bag.filter((i) => i !== song);
   const s = SONGS[song];
   setTempo(s.bpm); music.load(s); musicVol(); tellPhone();
   posEl.textContent = '0:00'; durEl.textContent = fmt(s.dur); seek.value = 0; fill(seek); playing = false;
@@ -302,15 +312,15 @@ function goTo(n, autoplay) {
   render();
 }
 // back: restart the song if it's more than 3 seconds in, otherwise go to the one before (like a normal music app)
-function back() { if (music.time > 3) { music.seek(0); if (!playing) play(); return; } goTo(song - 1, true); }
-btnNext.addEventListener('click', () => goTo(song + 1, true));   // pressing skip always starts the song
+function back() { if (music.time > 3 || !past.length) { music.seek(0); if (!playing) play(); beatAgain(); return; } goTo(past.pop(), true, true); }
+btnNext.addEventListener('click', next);   // pressing skip always starts the song
 btnPrev.addEventListener('click', back);
 // the lock screen, headphones and keyboard media keys control it too
 function tellPhone() {
   if (!('mediaSession' in navigator) || !window.MediaMetadata) return;
   navigator.mediaSession.metadata = new MediaMetadata({ title: SONGS[song].title, artist: SONGS[song].artist, album: 'dependszu.vhs', artwork: [{ src: 'img/cover.png', sizes: '512x512', type: 'image/png' }] });
 }
-if ('mediaSession' in navigator) for (const [k, fn] of [['play', () => play()], ['pause', () => pause()], ['nexttrack', () => goTo(song + 1, true)], ['previoustrack', back], ['seekto', (d) => music.seek(d.seekTime)]]) { try { navigator.mediaSession.setActionHandler(k, booted0(fn)); } catch (e) {} }
+if ('mediaSession' in navigator) for (const [k, fn] of [['play', () => play()], ['pause', () => pause()], ['nexttrack', next], ['previoustrack', back], ['seekto', (d) => music.seek(d.seekTime)]]) { try { navigator.mediaSession.setActionHandler(k, booted0(fn)); } catch (e) {} }
 function booted0(fn) { return (d) => { if (booted) fn(d); }; }
 function render() {
   btnPlay.dataset.s = playing ? 'pause' : 'play'; document.body.classList.toggle('playing', playing);   // the reels turn while it plays
