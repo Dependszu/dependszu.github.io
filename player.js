@@ -6,9 +6,10 @@
 'use strict';
 
 const music = (() => {
-  const BANDS = 16, FPS = 20, SHUT = 700, OPEN_S = 1.3, maps = {}, out = new Uint8Array(BANDS), on = {}, IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const BANDS = 16, FPS = 20, SHUT = 1150, OPEN_S = 1.3, maps = {}, out = new Uint8Array(BANDS), on = {}, IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const first = new Audio(), rest = new Audio(); first.preload = 'auto'; rest.preload = 'none'; for (const a of [first, rest]) a.setAttribute('playsinline', '');
   let cur = first, over = false, vol = 1, muted = false, loop = false, tries = 0, track = null, want = 0, err = 0;   // over: you're in
+  // SHUT: how muffled the start screen is, in Hz (lower = more muffled). add_music.py has the same number: change both
   let ac = null, lp = [], lift = null, gain = null;   // the filter: song -> two low-passes -> lift (keeps it equally loud) -> your volume
   const say = (name, x) => { if (over && on[name]) on[name](x); }, url = (t) => `music/${t.id}.mp3`;
   // the level map of a song. loaded once, when the song is picked

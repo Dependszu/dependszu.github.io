@@ -43,6 +43,7 @@ const PHONE_TRIM = { found: 0.22, hiss: 0.25, scream: 1.35 };   // these already
 const sfx = (() => {
   let ac = null, out = null, clear = null, honorBuf = null;
   const files = {};   // solomon's own ult sounds (placeholders): loaded once, played by name   // clear: skips the muffling filter (the ult's bright crackle and chime)
+  let deckSnd = null;   // the tape going in, while it plays
   let cur = '';   // the sound being played right now
   const last = {}, TAU = Math.PI * 2;
   const rnd = () => Math.random() * 2 - 1;
@@ -98,6 +99,17 @@ const sfx = (() => {
       play(1.5, (t) => thud(a, t, 160, 55, 40, 26) * 0.9 + n1(rnd()) * 1.6 * Math.exp(-t * 30)
         + (t > 0.22 ? thud(b, t - 0.22, 120, 45, 40, 20) * 0.8 + n1(rnd()) * Math.exp(-(t - 0.22) * 30) : 0)
         + (t > 0.35 ? (Math.sin(m(48 + 12 * Math.min(1, (t - 0.35) * 2))) * 0.25 + n2(rnd()) * 1.4) * Math.min(1, (t - 0.35) * 4) * Math.max(0, 1 - (t - 0.35) / 1.15) : 0), 0.7); },
+    // the song changes: a cassette goes in the player. plastic slides in, it drops into place, the lid snaps shut, play is pressed, the motor turns
+    insert() { if (!ac || ac.state !== 'running' || !ok('insert', 150)) return;   // asleep (locked phone): skip it, or it would play late
+      if (deckSnd) try { deckSnd.stop(); } catch (e) {}                            // skipping fast: only the newest tape is heard
+      const a = osc(), b = osc(), c = osc(), m = osc(), s1 = lp(0.5), s2 = lp(0.12), n1 = lp(0.45), n2 = lp(0.3), n3 = lp(0.6), h = lp(0.03);
+      const hit = (t, at, dec) => (t < at ? 0 : Math.exp(-(t - at) * dec)), ring = (t, at, f, dec) => (t < at ? 0 : Math.sin(TAU * f * (t - at)) * Math.exp(-(t - at) * dec));
+      deckSnd = play(1.25, (t) => { const r = rnd(), sl = s1(r) - s2(r);           // the slide: scratchy, no deep part, with little bumps
+        return (t < 0.24 ? sl * 0.5 * Math.sin(Math.PI * t / 0.24) * (0.6 + 0.4 * Math.sin(TAU * 38 * t)) : 0)
+          + (t > 0.25 ? thud(a, t - 0.25, 210, 85, 45, 30) * 0.75 : 0) + n1(rnd()) * hit(t, 0.25, 90) * 0.7 + ring(t, 0.25, 1240, 70) * 0.2 + ring(t, 0.285, 1710, 90) * 0.14
+          + (t > 0.52 ? thud(b, t - 0.52, 280, 110, 50, 38) * 0.6 : 0) + n2(rnd()) * hit(t, 0.52, 75) * 0.9 + ring(t, 0.52, 930, 55) * 0.2
+          + (t > 0.74 ? thud(c, t - 0.74, 340, 150, 60, 60) * 0.45 : 0) + n3(rnd()) * hit(t, 0.74, 150) * 0.7 + ring(t, 0.755, 2300, 130) * 0.15
+          + (t > 0.8 ? (Math.sin(m(70 + 40 * Math.min(1, (t - 0.8) * 5))) * 0.1 + h(rnd()) * 0.7) * Math.min(1, (t - 0.8) * 12) * Math.max(0, 1 - (t - 0.8) / 0.45) : 0); }, 0.6, true); },
     // hovering a photo: a soft, low wooden tap, each photo its own note
     tick(i) { if (!ok('tick', 60)) return; const o = osc(), f = LOW[i % LOW.length] * 2, n = lp(0.15);
       play(0.18, (t) => Math.sin(o(f)) * Math.exp(-t * 30) + n(rnd()) * Math.exp(-t * 90) * 0.8, 0.3); },
@@ -287,7 +299,7 @@ let starting = false, startT = 0;
 function startingNow(ms = 15000) { starting = true; clearTimeout(startT); startT = setTimeout(() => { starting = false; render(); }, ms); }
 music.on.state = (on) => { playing = on; if (on) { starting = false; clearTimeout(startT); beatAgain(); } render(); };
 music.on.blocked = () => { starting = false; render(); };
-music.on.ended = () => { playing = false; next(); };
+music.on.ended = () => next();
 music.on.error = (n) => { if (n < SONGS.length) { goTo(nextSong(), booted && (playing || starting)); if (!booted && woke) music.hum().catch(() => {}); } else { starting = playing = false; render(); } };   // a file that won't load is skipped, but never more than once round the list
 music.load(SONGS[0]); musicVol(); tellPhone();
 if (document.hidden) bootSays(false); else music.hum().then(() => { if (!booted) bootSays(true); }).catch(() => { if (!booted && !woke) bootSays(false); });
@@ -303,6 +315,7 @@ function nextSong() {
 }
 function next() { goTo(nextSong(), true); }
 function goTo(n, autoplay, goingBack) {
+  if (booted && autoplay) sfx.insert();   // first, while "playing" is still true, so phones dip the music under it
   if (!goingBack) { past.push(song); if (past.length > 50) past.shift(); }
   song = (n + SONGS.length) % SONGS.length; bag = bag.filter((i) => i !== song);
   const s = SONGS[song];
