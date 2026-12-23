@@ -229,7 +229,7 @@ let booted = false;
 function drop(e) {
   if (booted) return;
   booted = true;
-  play();                                  // must happen right inside the click, or browsers block the sound
+  music.open(); play();                    // must happen right inside the click, or browsers block the sound
   sfx.init(); sfx.tape();
   if (!isIOS) askMotion();
   startBeat();
@@ -240,9 +240,21 @@ function drop(e) {
   setTimeout(() => { boot.remove(); }, reduce ? 0 : 700);
   setTimeout(() => { document.body.classList.remove('entering'); }, reduce ? 0 : 2200);
 }
-boot.addEventListener('click', drop);
+// the music already plays here, muffled. browsers only allow that after a tap (some let it start by itself), so when it's blocked
+// the first press turns the sound on and the second one enters.
+let woke = false;
+const goText = boot.querySelector('.b-go span');
+function bootSays(on) { woke = on; boot.classList.toggle('asleep', !on); goText.textContent = on ? 'press play' : 'sound on'; boot.setAttribute('aria-label', on ? 'enter the site' : 'turn the music on'); }
+function press(e) {
+  if (booted) return;
+  if (woke) { drop(e); return; }
+  bootSays(true); sfx.init(); music.hum().catch(() => {});   // if it can't play, the next press still gets you in
+  letters.tap(e && e.clientX ? e.clientX : innerWidth / 2, e && e.clientY ? e.clientY : innerHeight * 0.4);
+}
+boot.addEventListener('click', press);
+document.addEventListener('visibilitychange', () => { if (booted || !woke) return; if (document.hidden) music.hold(); else music.hum().catch(() => { if (!booted) bootSays(false); }); });   // quiet while you're in another tab
 // any letter, number, space or enter starts it. keys like f5, tab and shift keep doing their own job
-addEventListener('keydown', (e) => { if (!booted && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === 'Enter')) { e.preventDefault(); drop(); } });
+addEventListener('keydown', (e) => { if (!booted && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === 'Enter')) { e.preventDefault(); if (!e.repeat) press(); } });
 boot.focus({ preventScroll: true });
 
 /* ---------- music: our own files (player.js), driven by our own deck ---------- */
@@ -276,6 +288,7 @@ music.on.blocked = () => { starting = false; render(); };
 music.on.ended = () => { playing = false; goTo(song + 1, true); };                    // after the last song, back to the first
 music.on.error = (n) => { if (n < SONGS.length) goTo(song + 1, playing || starting); else { starting = playing = false; render(); } };   // a file that won't load is skipped, but never more than once round the list
 music.load(SONGS[0]); musicVol(); tellPhone();
+if (document.hidden) bootSays(false); else music.hum().then(() => { if (!booted) bootSays(true); }).catch(() => { if (!booted && !woke) bootSays(false); });
 function play() { startingNow(); music.play(); }
 function pause() { starting = false; clearTimeout(startT); music.pause(); render(); }
 function toggle() { sfx.init(); if (playing || starting) pause(); else { play(); render(); } }

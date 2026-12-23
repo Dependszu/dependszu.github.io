@@ -50,6 +50,7 @@ const letters = (() => {
     void main() {
       vec2 o = vec2(sin(p.y * .021 + T * 1.3), cos(p.x * .018 + T * 1.1)) * liquid; float ring = 0.;
       for (int i = 0; i < 3; i++) { vec2 v = p - rip[i].xy; float d = length(v) + .001, w = (d - rip[i].z * 950.) / 75.; w = exp(-w * w) * rip[i].w * exp(-rip[i].z * 1.9); o += v / d * w * 26.; ring += w; }
+      float far = 22. * pos.z; o *= far / max(far, length(o));   // never bend further than the empty edge around a letter, or it gets cut flat
       float s = sin(-pos.w), k = cos(-pos.w); o = vec2(o.x * k - o.y * s, o.x * s + o.y * k);
       vec2 c = clamp(q - o / (size * pos.z), .004, .996), t = box.xy + c * box.zw;
       float m = texture2D(A, t).r, h = texture2D(D, t).r, g = texture2D(A, t, 4.6).r; vec2 e = vec2(1.6 / 1024., 1.6 / 512.);
@@ -88,7 +89,7 @@ const letters = (() => {
   let ripN = 0, last = 0, amb = 0, spot = 0, flash = 0, lit = false, kick = 0, touched = 0, tilt = 0, scrollV = 0, lastY = scrollY, t00 = performance.now(), hot = 0, bandFrom = -1e4;
   function draw(now) {
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016), T = (now - t00) / 1000; last = now;
-    const lv = music.bands(), loud = home ? 1 : 0, ease = 1 - Math.exp(-dt * 3);
+    const lv = music.bands(), loud = home ? 1 : 0.8, ease = 1 - Math.exp(-dt * 3);
     amb += ((lit ? 1 : home ? 0.11 : 0.34) - amb) * (reduce ? 1 : ease); spot += ((lit ? 0.5 : home ? 0.34 : 1.1) - spot) * ease; kick *= Math.exp(-dt * 7); flash *= Math.exp(-dt * 5);
     if (TOUCH && now - touched > 1600 || !TOUCH && !home && !touched) { light.tx = W * (0.5 + 0.38 * Math.sin(T * 0.7)); light.ty = innerHeight * (0.42 + 0.26 * Math.sin(T * 1.13 + 1)); }   // no pointer: the light wanders by itself
     const le = 1 - Math.exp(-dt * 9); light.x += (light.tx - light.x) * le; light.y += (light.ty - light.y) * le;
@@ -146,6 +147,7 @@ const letters = (() => {
       ripple(x, y, 2.4); flash = 0.75; hot = performance.now() + 3200;
       for (const l of L) { const dx = l.px - x, dy = l.py - y, d = Math.hypot(dx, dy) || 1; l.vx += dx / d * rand(900, 1700); l.vy += dy / d * rand(700, 1300) + rand(-200, 200); l.vr += rand(-7, 7); l.vs += l.s * rand(1.5, 4); }
     },
+    tap(x, y) { if (!live || reduce) return; ripple(x, y, 1.6); flash = 0.35; },   // the first press on the start screen
     lit(on) { lit = on; hot = performance.now() + 1600; if (!gl && live) flat(); if (on && !reduce) { ripple(W / 2, H / 2, 1.4); flash = 0.5; } },
     get state() { return { gl: !!gl, live, home, W, H, L, rows: new Set(L.map((l) => Math.round(l.ty / 60))).size }; },
   };

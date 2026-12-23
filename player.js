@@ -5,6 +5,7 @@
 
 const music = (() => {
   const el = new Audio(), BANDS = 16, FPS = 20, maps = {}, out = new Uint8Array(BANDS), on = {}; el.preload = 'metadata'; el.setAttribute('playsinline', '');
+  const low = new Audio(); low.preload = 'auto'; low.loop = true; low.setAttribute('playsinline', ''); let fade = 0, vol = 1;   // low: the muffled copy, only for the start screen
   let track = null, want = 0, err = 0, quiet = 0;
   const say = (name, x) => { if (on[name]) on[name](x); };
   // the level map of a song. loaded once, when the song is picked
@@ -13,8 +14,17 @@ const music = (() => {
   el.addEventListener('pause', () => { if (!el.ended) say('state', false); });
   el.addEventListener('ended', () => say('ended'));
   el.addEventListener('error', () => { if (track && el.getAttribute('src')) say('error', ++err); });
+  // you're in: the moment the real song is running, the muffled one drops out under it
+  function clearUp() { if (low.paused || fade) return; const t = performance.now(), v = low.volume; fade = setInterval(() => { const k = 1 - (performance.now() - t) / 220; if (k > 0) low.volume = v * k; else { clearInterval(fade); low.pause(); low.removeAttribute('src'); low.load(); } }, 20); }
+  el.addEventListener('playing', clearUp);
   return {
     on,
+    // the start screen: the song as if it's playing behind a wall. gives back a promise: it fails if the browser wants a tap first
+    hum() { if (!low.getAttribute('src')) low.src = `music/${track.id}.low.mp3`; el.preload = 'auto'; return low.play(); },
+    hold() { low.pause(); },
+    get humming() { return !low.paused; },
+    // carry on from the same spot in the real song
+    open() { if (low.currentTime > 0.3) this.seek(low.currentTime + 0.05); },
     load(t) { track = t; want = 0; el.src = `music/${t.id}.mp3`; map(t); },
     // must run inside a tap the first time, or the browser blocks it
     play() { if (!track) return; if (el.error) el.load(); el.play().catch((e) => { if (e.name === 'NotAllowedError') say('blocked'); }); },
@@ -23,12 +33,12 @@ const music = (() => {
     get dur() { return track ? (isFinite(el.duration) && el.duration) || track.dur : 0; },
     seek(s) { s = Math.max(0, Math.min(this.dur - 0.25, s)); if (el.readyState >= 1) el.currentTime = s; else { want = s; el.addEventListener('loadedmetadata', () => { if (want) el.currentTime = want; want = 0; }, { once: true }); } },
     // 0 to 1. loud songs carry a "gain" below 1, so every song sounds about as loud. iphones ignore this (only their side buttons work)
-    volume(v) { el.volume = Math.max(0, Math.min(1, v * (track ? track.gain : 1))); },
-    mute(m) { el.muted = m; },
+    volume(v) { vol = Math.max(0, Math.min(1, v * (track ? track.gain : 1))); el.volume = vol; if (!fade) low.volume = vol; },
+    mute(m) { el.muted = low.muted = m; },
     set loop(v) { el.loop = v; }, get loop() { return el.loop; },
     // 16 levels (0 to 255), deep to bright, for this very moment. they sink to 0 when the music stops
     bands() {
-      const m = track && maps[track.id], t = el.currentTime * FPS, i = Math.floor(t), f = t - i, live = !el.paused && m && m.length > (i + 2) * BANDS; quiet = live ? 1 : quiet * 0.9;
+      const m = track && maps[track.id], src = el.paused ? low : el, t = src.currentTime * FPS, i = Math.floor(t), f = t - i, live = !src.paused && m && m.length > (i + 2) * BANDS; quiet = live ? 1 : quiet * 0.9;
       for (let b = 0; b < BANDS; b++) out[b] = live ? m[i * BANDS + b] * (1 - f) + m[(i + 1) * BANDS + b] * f : out[b] * 0.9;
       return out;
     },
