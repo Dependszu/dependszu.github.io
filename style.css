@@ -48,7 +48,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .b-low { position: absolute; left: 0; right: 0; bottom: max(9svh, calc(28px + env(safe-area-inset-bottom))); text-align: center; animation: b-in 1.2s ease 500ms both; }
 @keyframes b-in { from { opacity: 0; } }
 .b-go { display: flex; align-items: center; justify-content: center; gap: 14px; font-size: clamp(20px, 5.4vw, 30px); letter-spacing: .14em; text-shadow: var(--glow); }
-.b-go .ic { width: .72em; height: .72em; filter: drop-shadow(0 0 6px rgba(255,255,255,.8)); }
+.b-go span { white-space: nowrap; } .b-go .ic { flex: none; width: .72em; height: .72em; filter: drop-shadow(0 0 6px rgba(255,255,255,.8)); }
 .b-go::before, .b-go::after { content: ""; height: 1px; width: clamp(28px, 14vw, 220px); background: linear-gradient(90deg, transparent, rgba(255,255,255,.75)); transform-origin: right; animation: b-line 2.8s ease-in-out infinite; }
 .b-go::after { background: linear-gradient(90deg, rgba(255,255,255,.75), transparent); transform-origin: left; }
 @keyframes b-line { 50% { transform: scaleX(.45); opacity: .5; } }
