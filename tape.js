@@ -159,6 +159,16 @@ const sfx = (() => {
       play(0.22, (t) => Math.sin(o(150 + 190 * Math.exp(-t * 26) * (0.6 + k * 0.6))) * Math.exp(-t * 20) + n(rnd()) * Math.exp(-t * 90) * 0.8, 0.2 + 0.4 * k); },
     whoosh() { if (!ok('whoosh', 200)) return; const n = lp(0.22); play(0.4, (t, x) => n(rnd()) * 2 * Math.sin(Math.PI * Math.pow(x, 0.6)), 0.35); },
     purr() { if (!ok('purr', 300)) return; const o = osc(), n = lp(0.1); play(0.5, (t, x) => (Math.sin(o(88)) * 0.7 + n(rnd())) * (0.5 + 0.5 * Math.sin(TAU * 24 * t)) * Math.sin(Math.PI * x), 0.3); },
+    // a reel turned by hand: the tape dragged past the head, higher the faster it goes
+    scratch(v) { if (!ok('scratch', 55)) return; const o = osc(), n = lp(0.12 + 0.3 * v), f = 90 + 420 * v;
+      play(0.11, (t, x) => (n(rnd()) * 1.8 + Math.sin(o(f * (1 - 0.4 * x))) * 0.5) * Math.sin(Math.PI * x), 0.25 + 0.3 * v); },
+    // fast rewind: a motor winding up, chattering tape, and a clunk at the end
+    rewind(L) { if (!ok('rewind', 600)) return; const o = osc(), n = lp(0.3), c = osc();
+      play(L, (t, x) => (Math.sin(o(120 + 420 * Math.sin(Math.PI * Math.min(1, x * 1.15)))) * 0.25 + n(rnd()) * (0.5 + 0.5 * Math.sin(TAU * 34 * t)) * 0.9) * Math.min(1, t * 8) * (x > 0.9 ? 0 : 1)
+        + (x > 0.9 ? thud(c, t - L * 0.9, 130, 45, 40, 22) : 0), 0.4); },
+    // a sparkle caught: a small glassy note, higher each time
+    chime(i = 0) { if (!ok('chime', 60)) return; const a = osc(), b = osc(), f = [392, 466, 587, 698, 932][i % 5];
+      play(0.9, (t) => (Math.sin(a(f)) + Math.sin(b(f * 2.01)) * 0.4) * Math.exp(-t * 6), 0.3, true); },
     // peeling the sticker off: a rising papery rip
     peel() { if (!ok('peel', 400)) return; const n = lp(0.3);
       play(0.45, (t, x) => n(rnd()) * (Math.floor(t * 90 * (1 + x * 3)) % 2 ? 1 : 0.3) * Math.sin(Math.PI * Math.min(1, x * 1.3)), 0.35); },
@@ -244,8 +254,8 @@ function drop() {
   if (reduce) { boot.remove(); document.body.classList.remove('booting'); return; }
   vcrMode.textContent = '▶ play';
   boot.classList.add('play');
-  setTimeout(() => { boot.classList.add('out'); document.body.classList.remove('booting'); }, 700);
-  setTimeout(() => boot.remove(), 1700);
+  setTimeout(() => { boot.classList.add('out'); document.body.classList.remove('booting'); }, 1050);
+  setTimeout(() => boot.remove(), 2050);
 }
 boot.addEventListener('click', drop);
 addEventListener('keydown', (e) => { if (!booted && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); drop(); } });
@@ -324,9 +334,9 @@ btnPrev.addEventListener('click', () => {
   goTo(song - 1, true);
 });
 function render() {
-  btnPlay.textContent = playing ? '▮▮' : '►';
+  btnPlay.dataset.s = playing ? 'pause' : 'play'; document.body.classList.toggle('playing', playing);   // the reels turn while it plays
   btnPlay.setAttribute('aria-label', playing ? 'pause music' : 'play music');
-  btnMute.textContent = muted || volume === 0 ? 'mute' : 'vol';
+  btnMute.classList.toggle('off', muted || volume === 0);
   btnMute.setAttribute('aria-pressed', String(muted));
   checkStarted();
 }
@@ -334,7 +344,7 @@ function render() {
 function checkStarted() {
   const blocked = booted && !playing && !starting;
   deck.classList.toggle('nudge', blocked && !reduce);
-  cue.textContent = blocked ? '► press play' : starting && !playing ? 'starting… ' + SONGS[song].title : SONGS[song].title;
+  cue.textContent = blocked ? 'press play' : starting && !playing ? 'starting… ' + SONGS[song].title : SONGS[song].title;
   artistEl.textContent = '— ' + (blocked ? SONGS[song].title + ' · ' : '') + SONGS[song].artist;
   $('#d-track').textContent = `${song + 1}/${SONGS.length}`;
 }
@@ -373,8 +383,8 @@ let auto = false, autoY = 0, lastT = 0, speedX = 1;
 const speedsEl = $('#speeds');
 const maxY = () => document.documentElement.scrollHeight - innerHeight;
 // the button is just an icon: play, pause, or rewind at the end of the tape
-const BTN = { play: ['►', 'play: scroll through the page by itself'], pause: ['▮▮', 'pause the scrolling'], rewind: ['↺', 'rewind to the top and play'] };
-function setBtn(k) { if (autoBtn.dataset.s === k) return; autoBtn.dataset.s = k; autoBtn.textContent = BTN[k][0]; autoBtn.setAttribute('aria-label', BTN[k][1]); }
+const BTN = { play: 'play: scroll through the page by itself', pause: 'pause the scrolling', rewind: 'rewind to the top and play' };
+function setBtn(k) { if (autoBtn.dataset.s === k) return; autoBtn.dataset.s = k; autoBtn.setAttribute('aria-label', BTN[k]); }
 function setAuto(on) {
   auto = on;
   if (on) {
@@ -405,7 +415,7 @@ speedsEl.querySelectorAll('button').forEach((b) => b.addEventListener('click', (
   if (auto && !(e.target.closest && e.target.closest('.deck, .osd'))) setAuto(false);
 }, { passive: true }));
 addEventListener('keydown', (e) => { if (auto && /Arrow|Page|Home|End/.test(e.key)) setAuto(false); });
-$('#rew').addEventListener('click', () => { setTimeout(() => setAuto(false), 50); });
+
 
 // small sounds for links and buttons
 addEventListener('pointerover', (e) => {
@@ -753,84 +763,102 @@ function stretch(L, gamma) {   // darkest 2% -> black, brightest 1% -> white
 /* ---------- 1. the collage ---------- */
 // Laid out like a moodboard: photos of different sizes packed edge to edge, a few lying on top of the others.
 // Every visit shuffles which photo goes in which spot, and sometimes mirrors the whole layout.
-// Spots, in a 100 x 100 square: [x, y, width, height, on top?]. The "on top" ones come last so they're drawn over the rest.
-const SLOTS = [
-  [0, 0, 24, 36, 0], [54, 0, 46, 40, 0], [0, 36, 24, 28, 0], [24, 40, 34, 24, 0],
-  [0, 64, 30, 36, 0], [58, 72, 22, 28, 0], [80, 72, 20, 28, 0],
-  [24, 0, 30, 40, 1], [30, 64, 28, 36, 1], [58, 40, 42, 32, 1],
-];
+// Two boards: a wide one (computers, tablets sideways) that fits every photo, and a tall one (phones) with fewer, bigger spots.
+// On the tall board the photos that didn't fit take turns: every few seconds one swaps in (see cyclePhotos).
+// Spots: [x, y, width, height, on top?], measured in hundredths of the board's short side.
+const BOARDS = {
+  wide: { w: 150, h: 100, slots: [
+    [0, 0, 30, 44, 0], [0, 44, 30, 28, 0], [0, 72, 30, 28, 0],
+    [30, 0, 18, 30, 0], [48, 0, 18, 30, 0], [30, 74, 36, 26, 0],
+    [66, 0, 26, 28, 0], [66, 28, 26, 26, 0], [66, 54, 26, 22, 0], [66, 76, 26, 24, 0],
+    [124, 0, 26, 32, 0], [124, 32, 26, 34, 0], [92, 46, 32, 27, 0], [92, 73, 16, 27, 0], [108, 73, 16, 27, 0],
+    [30, 30, 36, 44, 1], [92, 0, 32, 46, 1], [124, 66, 26, 34, 1],
+  ] },
+  tall: { w: 100, h: 150, slots: [
+    [56, 0, 22, 34, 0], [78, 0, 22, 34, 0], [0, 46, 30, 38, 0], [30, 46, 26, 38, 0],
+    [0, 84, 40, 36, 0], [40, 84, 28, 30, 0], [68, 84, 32, 30, 0], [0, 120, 40, 30, 0], [70, 114, 30, 36, 0],
+    [0, 0, 56, 46, 1], [56, 34, 44, 50, 1], [40, 114, 30, 36, 1],
+  ] },
+};
 // How each photo is cropped, whatever spot it gets: [focus x, focus y, trim, brightness, tall spots only?]
 const LOOK = {
   0: [.3, .35, 0, .8, 0], 1: [.45, .35, 0, 1, 0], 2: [.45, .4, 0, 1.05, 0], 3: [.74, .36, 0, 1, 1],   // 3: a tall crop hides the sword
   4: [.5, .3, 0, 1, 0], 5: [.5, .4, 0, 1, 0], 6: [.5, .4, 0, 1, 0], 7: [.5, .27, 0, 1.05, 0],
   8: [.5, .35, 0, 1, 0], 9: [.5, .45, .08, 1, 0],
+  10: [.55, .4, 0, 1.05, 0], 11: [.47, .34, 0, 1, 0], 12: [.5, .42, 0, 1, 0], 13: [.53, .4, 0, 1.05, 0],
+  14: [.42, .36, 0, .92, 0], 15: [.42, .36, 0, 1, 0], 16: [.5, .3, 0, .95, 0], 17: [.5, .42, 0, .85, 0],
 };
+const PHOTOS = Object.keys(LOOK).map(Number);
+const wideScreen = () => innerWidth > 760 || innerWidth > innerHeight * 1.15;
+let board2 = wideScreen() ? 'wide' : 'tall', spare = [];
 function shuffleTiles() {
-  const files = Object.keys(LOOK).map(Number);
+  const { w: BW, h: BH, slots } = BOARDS[board2], files = [...PHOTOS];
   for (let i = files.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [files[i], files[j]] = [files[j], files[i]]; }
+  spare = files.splice(slots.length);
   // a "tall spots only" photo that landed in a wide spot swaps with a photo in a random tall spot
-  const tall = (n) => SLOTS[n][2] / SLOTS[n][3] <= 0.9;
+  const tall = (n) => slots[n][2] / slots[n][3] <= 0.9;
   files.forEach((f, n) => {
     if (!LOOK[f][4] || tall(n)) return;
-    const options = SLOTS.map((_, m) => m).filter((m) => tall(m) && !LOOK[files[m]][4]);
+    const options = slots.map((_, m) => m).filter((m) => tall(m) && !LOOK[files[m]][4]);
     const m = options[Math.floor(Math.random() * options.length)];
     [files[n], files[m]] = [files[m], files[n]];
   });
   const flipX = Math.random() < 0.5, flipY = Math.random() < 0.5;
-  return SLOTS.map(([x, y, w, h, top], n) => {
-    const f = files[n], [fx, fy, trim, gain] = LOOK[f];
-    return [f, flipX ? 100 - x - w : x, flipY ? 100 - y - h : y, w, h, fx, fy, trim, top, gain];
-  });
+  return slots.map(([x, y, w, h, top], n) => tileOf(files[n], flipX ? BW - x - w : x, flipY ? BH - y - h : y, w, h, top));
 }
+function tileOf(f, x, y, w, h, top) { const [fx, fy, trim, gain] = LOOK[f]; return [f, x, y, w, h, fx, fy, trim, top, gain]; }
 // [file, x, y, width, height, focus x, focus y, trim, on top?, brightness]
-const TILES = shuffleTiles();
+let TILES = shuffleTiles();
 const col = $('#collage'), cx = col.getContext('2d', { willReadFrequently: true }), wrap = $('#collage-wrap');
 const pics = {};
-let S = 0, rects = [], base = null, hitFrame = null, work = null;
-Promise.all(TILES.map(([f]) => new Promise((ok) => { const im = new Image(); im.onload = () => { pics[f] = im; ok(); }; im.onerror = ok; im.src = `img/collage/${f}.jpg`; })))
-  .then(buildCollage);
-function buildCollage() {
+let CW = 0, CH = 0, rects = [], base = null, hitFrame = null, work = null;   // CW x CH: the board's size in pixels
+const tileC = document.createElement('canvas'), tileX = tileC.getContext('2d', { willReadFrequently: true });
+wrap.classList.toggle('tall', board2 === 'tall');
+function loadPic(f) { return new Promise((ok) => { if (pics[f]) return ok(); const im = new Image(); im.onload = () => { pics[f] = im; ok(); }; im.onerror = ok; im.src = `img/collage/${f}.jpg`; }); }
+Promise.all(TILES.map(([f]) => loadPic(f))).then(() => { buildCollage(); spare.forEach(loadPic); });
+// one photo, cropped to its spot, in grey with its own contrast, then a soft "matte print" tone: blacks lifted a bit, whites toned down
+function drawPhoto([f, , , , , fx, fy, trim, , gain], tw, th) {
+  const im = pics[f]; if (!im) return false;
+  const iw = im.naturalWidth * (1 - trim * 2), ih = im.naturalHeight * (1 - trim * 2), ox = im.naturalWidth * trim, oy = im.naturalHeight * trim;
+  const scale = Math.max(tw / iw, th / ih), sw = tw / scale, sh = th / scale;   // "cover" crop around the focus point
+  const sx = ox + Math.min(iw - sw, Math.max(0, iw * fx - sw / 2)), sy = oy + Math.min(ih - sh, Math.max(0, ih * fy - sh / 2));
+  tileC.width = tw; tileC.height = th;
+  tileX.drawImage(im, sx, sy, sw, sh, 0, 0, tw, th);
+  const L = stretch(lumOf(tileX, 0, 0, tw, th), 1), img = tileX.getImageData(0, 0, tw, th), d = img.data;
+  for (let i = 0; i < L.length; i++) { const v = Math.min(228, 16 + 196 * Math.pow(L[i] / 255, 1.18) * gain); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; }
+  tileX.putImageData(img, 0, 0);
+  return true;
+}
+// darker toward the board's edges, plus film grain
+const shade = (v, x, y) => { const dx = x / CW - 0.5, dy = y / CH - 0.48; return v * Math.max(0.55, 1 - (dx * dx + dy * dy) * 1.3) + (Math.random() - 0.5) * 16; };
+function buildCollage(force) {
   // sharp on every screen: draw at the real pixel size of the screen (capped so phones stay fast)
-  const css = col.getBoundingClientRect().width || 500;
-  const want = Math.round(Math.min(1000, Math.max(320, css * Math.min(2, devicePixelRatio || 1))));
-  if (base && Math.abs(want - S) < S * 0.12) return;
-  S = want; col.width = col.height = S;
-  const u = S / 100, lift = 1.3 * u;   // photos on top stick out a little past their spot
-  cx.fillStyle = '#0b0b0b'; cx.fillRect(0, 0, S, S);
+  const B = BOARDS[board2], css = col.getBoundingClientRect().width ? wrap.offsetWidth : 500;
+  const want = Math.round(Math.min(board2 === 'wide' ? 1280 : 660, Math.max(320, css * Math.min(2, devicePixelRatio || 1))));
+  if (!force && base && Math.abs(want - CW) < CW * 0.12) return;
+  CW = want; CH = Math.round(CW * B.h / B.w); col.width = CW; col.height = CH;
+  const u = CW / B.w, lift = 1.3 * u;   // photos on top stick out a little past their spot
+  cx.fillStyle = '#0b0b0b'; cx.fillRect(0, 0, CW, CH);
   rects = [];
-  const tc = document.createElement('canvas'), tx = tc.getContext('2d', { willReadFrequently: true });
-  for (const [f, X, Y, W, H, fx, fy, trim, top, gain] of TILES) {
-    let x = Math.round(X * u), y = Math.round(Y * u), tw = Math.round((X + W) * u) - x, th = Math.round((Y + H) * u) - y;
-    if (top) { x = Math.round(x - lift); y = Math.round(y - lift); tw = Math.round(tw + lift * 2); th = Math.round(th + lift * 2); }
+  for (const t of TILES) {
+    const [, X, Y, W, H] = t, top = t[8];
+    let x = Math.round(X * u), y = Math.round(Y * u), tw = Math.min(CW, Math.round((X + W) * u)) - x, th = Math.min(CH, Math.round((Y + H) * u)) - y;
+    if (top) { const x1 = Math.min(CW, Math.round(x + tw + lift)), y1 = Math.min(CH, Math.round(y + th + lift)); x = Math.max(0, Math.round(x - lift)); y = Math.max(0, Math.round(y - lift)); tw = x1 - x; th = y1 - y; }
     rects.push({ x, y, w: tw, h: th });
-    const im = pics[f]; if (!im) continue;
-    // "cover" crop around the focus point
-    const iw = im.naturalWidth * (1 - trim * 2), ih = im.naturalHeight * (1 - trim * 2), ox = im.naturalWidth * trim, oy = im.naturalHeight * trim;
-    const scale = Math.max(tw / iw, th / ih), sw = tw / scale, sh = th / scale;
-    const sx = ox + Math.min(iw - sw, Math.max(0, iw * fx - sw / 2)), sy = oy + Math.min(ih - sh, Math.max(0, ih * fy - sh / 2));
-    tc.width = tw; tc.height = th;
-    tx.drawImage(im, sx, sy, sw, sh, 0, 0, tw, th);
-    // grey, own contrast per photo, then a soft "matte print" tone: blacks lifted a bit, whites toned down
-    const L = stretch(lumOf(tx, 0, 0, tw, th), 1), img = tx.getImageData(0, 0, tw, th), d = img.data;
-    for (let i = 0; i < L.length; i++) { const v = Math.min(228, 16 + 196 * Math.pow(L[i] / 255, 1.18) * gain); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; }
-    tx.putImageData(img, 0, 0);
+    if (!drawPhoto(t, tw, th)) continue;
     cx.save();
     if (top) { cx.shadowColor = 'rgba(0,0,0,.8)'; cx.shadowBlur = 2.4 * u; cx.shadowOffsetY = 0.7 * u; }
-    cx.drawImage(tc, x, y);
+    cx.drawImage(tileC, x, y);
     cx.restore();
     cx.strokeStyle = top ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.55)'; cx.lineWidth = Math.max(1, u * 0.25);
     cx.strokeRect(x + cx.lineWidth / 2, y + cx.lineWidth / 2, tw - cx.lineWidth, th - cx.lineWidth);
   }
-  // the whole board: darker toward the edges, plus film grain
-  const all = cx.getImageData(0, 0, S, S), d = all.data;
-  for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i += 4) {
-    const dx = x / S - 0.5, dy = y / S - 0.48, v = Math.max(0.55, 1 - (dx * dx + dy * dy) * 1.5), g = (Math.random() - 0.5) * 16;
-    d[i] = d[i + 1] = d[i + 2] = d[i] * v + g;
-  }
+  const all = cx.getImageData(0, 0, CW, CH), d = all.data;
+  for (let y = 0, i = 0; y < CH; y++) for (let x = 0; x < CW; x++, i += 4) d[i] = d[i + 1] = d[i + 2] = shade(d[i], x, y);
   base = all;
   // the beat frame: a quick lift in brightness
-  hitFrame = new ImageData(Uint8ClampedArray.from(d, (c, i) => (i & 3) === 3 ? c : c * 1.22 + 8), S, S);
-  work = cx.createImageData(S, S);
+  hitFrame = new ImageData(Uint8ClampedArray.from(d, (c, i) => (i & 3) === 3 ? c : c * 1.22 + 8), CW, CH);
+  work = cx.createImageData(CW, CH);
   dmg = null;   // the damage map starts over at the new size
   // every photo becomes its own tile, so each one can turn, zoom and light up on its own (like deadlock's hero portraits).
   // the board underneath keeps the shadows; the tiles copy their part of it.
@@ -839,7 +867,7 @@ function buildCollage() {
     const r = rects[n], el = document.createElement('div'), inner = document.createElement('div'), c = document.createElement('canvas');
     el.className = 'tile' + (t[8] ? ' top' : ''); el.setAttribute('aria-hidden', 'true');
     inner.className = 'tile-in'; c.width = r.w; c.height = r.h;
-    Object.assign(el.style, { left: r.x / S * 100 + '%', top: r.y / S * 100 + '%', width: r.w / S * 100 + '%', height: r.h / S * 100 + '%' });
+    Object.assign(el.style, { left: r.x / CW * 100 + '%', top: r.y / CH * 100 + '%', width: r.w / CW * 100 + '%', height: r.h / CH * 100 + '%' });
     inner.innerHTML = '<i class="t-light"></i><i class="t-sweep"></i>';
     inner.prepend(c); el.append(inner);
     inner.querySelector('.t-sweep').addEventListener('animationend', () => el.classList.remove('reveal'));
@@ -849,6 +877,27 @@ function buildCollage() {
   focused = null; wrap.classList.remove('focus');
   present(base);
 }
+// deal the photos again (the shuffle button, or the screen changed shape)
+async function reshuffle() { TILES = shuffleTiles(); wrap.classList.toggle('tall', board2 === 'tall'); await Promise.all(TILES.map(([f]) => loadPic(f))); buildCollage(true); }
+// a rip of static across the board, starting at (x, y)
+function ripCollage(x, y, power = 1.4) { if (reduce || !base) return; gx = x; gy = y; glitch = 1; startGlitch(); hurt(x, y, power); }
+// the tall board: one of the big photos on top swaps for one that's waiting. only that spot is redrawn, so it's cheap
+function cyclePhotos() {
+  if (!spare.length || !base || !collageVisible || document.hidden || hovering || glitchTimer || focused || !booted) return;
+  const tops = TILES.map((t, n) => n).filter((n) => TILES[n][8] && !LOOK[spare[0]][4]), f = spare.shift();
+  if (!tops.length || !pics[f]) { spare.push(f); return; }
+  const n = tops[cycleN++ % tops.length], t = TILES[n], r = rects[n]; spare.push(t[0]);
+  TILES[n] = tileOf(f, t[1], t[2], t[3], t[4], t[8]);
+  drawPhoto(TILES[n], r.w, r.h);
+  const s = tileX.getImageData(0, 0, r.w, r.h).data;
+  for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) {
+    const v = shade(s[(y * r.w + x) * 4], x + r.x, y + r.y), i = ((y + r.y) * CW + x + r.x) * 4;
+    base.data[i] = base.data[i + 1] = base.data[i + 2] = v; hitFrame.data[i] = hitFrame.data[i + 1] = hitFrame.data[i + 2] = v * 1.22 + 8;
+  }
+  if (reduce) present(base); else ripCollage(r.x + r.w / 2, r.y + r.h / 2, 1);
+}
+let cycleN = 0;
+setInterval(cyclePhotos, 4500);
 let layers = [];
 function present(frame) {
   cx.putImageData(frame, 0, 0);
@@ -873,17 +922,20 @@ function focusTileAt(x, y) {
 }
 function unfocusTiles() { focusTileAt(-1, -1); }
 let resizeT = 0;
-addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (Object.keys(pics).length) buildCollage(); }, 250); });
+addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => {
+  if (!Object.keys(pics).length) return;
+  const b = wideScreen() ? 'wide' : 'tall'; if (b !== board2) { board2 = b; reshuffle(); } else buildCollage();   // turned the phone? the other board
+}, 250); });
 
 // the vhs glitch: hover or touch the collage and the part under you tears, shifts and loses tracking
 let glitch = 0, gx = 0, gy = 0, hovering = false, glitchTimer = 0, lastMove = null, collageVisible = true;
 new IntersectionObserver(([e]) => { collageVisible = e.isIntersecting; }).observe(col);
-function toCanvas(e) { const r = col.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * S, (e.clientY - r.top) / r.height * S]; }
+function toCanvas(e) { const r = col.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * CW, (e.clientY - r.top) / r.height * CH]; }
 wrap.addEventListener('pointermove', (e) => {
   if (!base) return;
   if (e.pointerType === 'mouse' && !reduce) focusTileAt(e.clientX, e.clientY);
   const [x, y] = toCanvas(e);
-  const speed = lastMove ? Math.hypot(x - lastMove[0], y - lastMove[1]) / S : 0;
+  const speed = lastMove ? Math.hypot(x - lastMove[0], y - lastMove[1]) / Math.min(CW, CH) : 0;
   if (lastMove) { gvx = gvx * 0.5 + (x - lastMove[0]) * 0.9; gvy = gvy * 0.5 + (y - lastMove[1]) * 0.9; }
   lastMove = [x, y]; gx = x; gy = y; hovering = true;
   glitch = Math.min(1, glitch + 0.12 + speed * 3);
@@ -900,12 +952,12 @@ wrap.addEventListener('pointerleave', (e) => { hovering = false; lastMove = null
 wrap.addEventListener('pointercancel', () => { hovering = false; lastMove = null; });
 // the damage map: the collage is split into small blocks. your pointer hurts the blocks around it, and they heal over about a second.
 // the more a block is hurt, the worse it looks: dull and grey, then interlaced, then smashed into flat blocks, then smeared along your movement.
-let dmg = null, DB = 8, DG = 0, prevOut = null, gvx = 0, gvy = 0, melt = [];
-function initDamage() { DB = Math.max(6, Math.round(14 * S / 1000)); DG = Math.ceil(S / DB); dmg = new Float32Array(DG * DG); prevOut = new Uint8ClampedArray(base.data); melt = []; }
+let dmg = null, DB = 8, DG = 0, DGY = 0, prevOut = null, gvx = 0, gvy = 0, melt = [];
+function initDamage() { DB = Math.max(6, Math.round(14 * CW / 1000)); DG = Math.ceil(CW / DB); DGY = Math.ceil(CH / DB); dmg = new Float32Array(DG * DGY); prevOut = new Uint8ClampedArray(base.data); melt = []; }
 function hurt(x, y, power) {
   if (!dmg) return;
-  const R = S * (0.09 + 0.11 * power), bx0 = Math.max(0, Math.floor((x - R) / DB)), bx1 = Math.min(DG - 1, Math.floor((x + R) / DB));
-  const by0 = Math.max(0, Math.floor((y - R) / DB)), by1 = Math.min(DG - 1, Math.floor((y + R) / DB));
+  const R = Math.min(CW, CH) * (0.09 + 0.11 * power), bx0 = Math.max(0, Math.floor((x - R) / DB)), bx1 = Math.min(DG - 1, Math.floor((x + R) / DB));
+  const by0 = Math.max(0, Math.floor((y - R) / DB)), by1 = Math.min(DGY - 1, Math.floor((y + R) / DB));
   for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) {
     const dx = (bx + 0.5) * DB - x, dy = (by + 0.5) * DB - y, f = 1 - Math.hypot(dx, dy) / (R * (0.75 + Math.random() * 0.5));   // ragged edge
     if (f > 0) { const n = by * DG + bx; dmg[n] = Math.min(1, dmg[n] + f * (0.25 + 0.55 * power)); }
@@ -924,25 +976,25 @@ function glitchFrame() {
     return;
   }
   const src = base.data, d = work.data; d.set(src);
-  let tile = { x: 0, y: 0, w: S, h: S };   // the photo under the pointer (the top one, if two overlap)
+  let tile = { x: 0, y: 0, w: CW, h: CH };   // the photo under the pointer (the top one, if two overlap)
   for (const r of rects) if (gx >= r.x && gx < r.x + r.w && gy >= r.y && gy < r.y + r.h) tile = r;
-  const k = glitch, unit = S / 560, t = performance.now();
+  const k = glitch, unit = Math.min(CW, CH) / 560, t = performance.now();
   // 1. vertical hold slips: now and then the photo under you rolls up or down
   if (k > 0.35 && Math.random() < 0.12 * k) {
     const roll = Math.round(rand(0.1, 0.4) * tile.h) * (Math.random() < 0.5 ? 1 : -1);
     for (let y = tile.y; y < tile.y + tile.h; y++) {
       let sy = y - roll; if (sy < tile.y) sy += tile.h; if (sy >= tile.y + tile.h) sy -= tile.h;
-      d.copyWithin((y * S + tile.x) * 4, (sy * S + tile.x) * 4, (sy * S + tile.x + tile.w) * 4);
+      d.copyWithin((y * CW + tile.x) * 4, (sy * CW + tile.x) * 4, (sy * CW + tile.x + tile.w) * 4);
     }
     // the seam where it wrapped is a bright line
-    const seam = tile.y + ((roll % tile.h) + tile.h) % tile.h; for (let x = tile.x; x < tile.x + tile.w; x++) { const i = (seam * S + x) * 4; if (seam < S) d[i] = d[i + 1] = d[i + 2] = 235; }
+    const seam = tile.y + ((roll % tile.h) + tile.h) % tile.h; for (let x = tile.x; x < tile.x + tile.w; x++) { const i = (seam * CW + x) * 4; if (seam < CH) d[i] = d[i + 1] = d[i + 2] = 235; }
   }
   // 2. torn rows: wide bands near your pointer rip sideways
   const bands = 3 + Math.round(k * 8);
   for (let b = 0; b < bands; b++) {
     const y0 = Math.round(gy + rand(-0.7, 0.7) * tile.h * 0.6), h = Math.round(rand(2, 22) * unit), shift = Math.round(rand(-1, 1) * tile.w * 0.35 * k);
     for (let y = Math.max(tile.y, y0); y < Math.min(tile.y + tile.h, y0 + h); y++) {
-      const row = y * S;
+      const row = y * CW;
       for (let x = tile.x; x < tile.x + tile.w; x++) {
         let sx = x - shift; if (sx < tile.x) sx += tile.w; if (sx >= tile.x + tile.w) sx -= tile.w;
         const i = (row + x) * 4, j = (row + sx) * 4; d[i] = d[i + 1] = d[i + 2] = d[j];
@@ -951,14 +1003,14 @@ function glitchFrame() {
   }
   // 3. the damage: every hurt block is dulled, and the worst ones break apart
   const prev = prevOut, mvx = Math.round(gvx), mvy = Math.round(gvy);
-  for (let by = 0; by < DG; by++) for (let bx = 0; bx < DG; bx++) {
+  for (let by = 0; by < DGY; by++) for (let bx = 0; bx < DG; bx++) {
     const v = dmg[by * DG + bx]; if (!v) continue;
-    const x0 = bx * DB, y0 = by * DB, x1 = Math.min(S, x0 + DB), y1 = Math.min(S, y0 + DB);
+    const x0 = bx * DB, y0 = by * DB, x1 = Math.min(CW, x0 + DB), y1 = Math.min(CH, y0 + DB);
     const r = Math.random();
     if (v > 0.5 && r < (v - 0.4) * 0.9) {
       // datamosh: this block keeps what was here last frame, dragged along with your movement
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-        const sx = Math.min(S - 1, Math.max(0, x - mvx)), sy = Math.min(S - 1, Math.max(0, y - mvy)), i = (y * S + x) * 4, j = (sy * S + sx) * 4;
+        const sx = Math.min(CW - 1, Math.max(0, x - mvx)), sy = Math.min(CH - 1, Math.max(0, y - mvy)), i = (y * CW + x) * 4, j = (sy * CW + sx) * 4;
         d[i] = d[i + 1] = d[i + 2] = prev[j] * 0.97;
       }
       continue;
@@ -968,29 +1020,29 @@ function glitchFrame() {
       const off = Math.random() < 0.4, ox = off ? Math.round(rand(-2, 2)) * DB : 0, oy = off ? Math.round(rand(-2, 2)) * DB : 0;
       let sum = 0, cnt = 0;
       for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) {
-        const sx = Math.min(S - 1, Math.max(0, x + ox)), sy = Math.min(S - 1, Math.max(0, y + oy)); sum += src[(sy * S + sx) * 4]; cnt++;
+        const sx = Math.min(CW - 1, Math.max(0, x + ox)), sy = Math.min(CH - 1, Math.max(0, y + oy)); sum += src[(sy * CW + sx) * 4]; cnt++;
       }
       let g = sum / cnt; g = g * (1 - 0.55 * v) + 62 * v;                 // dull it
       g = Math.round(g / 24) * 24;                                       // crush it to a few greys
       if (v > 0.85 && Math.random() < 0.05) g = 255 - g;                 // now and then a block flips
-      for (let y = y0; y < y1; y++) { const i0 = (y * S + x0) * 4; for (let i = i0; i < i0 + (x1 - x0) * 4; i += 4) d[i] = d[i + 1] = d[i + 2] = g; }
+      for (let y = y0; y < y1; y++) { const i0 = (y * CW + x0) * 4; for (let i = i0; i < i0 + (x1 - x0) * 4; i += 4) d[i] = d[i + 1] = d[i + 2] = g; }
       continue;
     }
     // dull: contrast drains out toward a dead grey, and every other line goes dim (interlace)
     const flat = 1 - 0.75 * v, lift = 72 * v;
     for (let y = y0; y < y1; y++) {
       const dim = v > 0.22 && (y & 1) ? 0.55 : 1;
-      for (let x = x0; x < x1; x++) { const i = (y * S + x) * 4; d[i] = d[i + 1] = d[i + 2] = (d[i] * flat + lift) * dim; }
+      for (let x = x0; x < x1; x++) { const i = (y * CW + x) * 4; d[i] = d[i + 1] = d[i + 2] = (d[i] * flat + lift) * dim; }
     }
   }
   // 4. melting: bright streaks drip down from where you are (pixel sorting)
-  if (hovering && Math.random() < 0.35 + 0.5 * k) melt.push({ x: Math.round(gx + rand(-1, 1) * S * 0.08), y: Math.round(gy + rand(-1, 1) * S * 0.03), len: 0, max: rand(40, 180) * unit * (0.4 + k), w: Math.round(rand(1, 4) * unit) });
+  if (hovering && Math.random() < 0.35 + 0.5 * k) melt.push({ x: Math.round(gx + rand(-1, 1) * CW * 0.08), y: Math.round(gy + rand(-1, 1) * CH * 0.03), len: 0, max: rand(40, 180) * unit * (0.4 + k), w: Math.round(rand(1, 4) * unit) });
   melt = melt.filter((m) => {
     m.len = Math.min(m.max, m.len + rand(12, 30) * unit);
-    const ys = Math.max(0, Math.min(S - 1, m.y));
-    for (let x = Math.max(0, m.x); x < Math.min(S, m.x + m.w); x++) {
-      const top = Math.max(src[(ys * S + x) * 4], 150);
-      for (let y = ys; y < Math.min(S, ys + m.len); y++) { const i = (y * S + x) * 4, f = 1 - (y - ys) / m.max; d[i] = d[i + 1] = d[i + 2] = Math.max(d[i], top * f * f + 20 * f); }
+    const ys = Math.max(0, Math.min(CH - 1, m.y));
+    for (let x = Math.max(0, m.x); x < Math.min(CW, m.x + m.w); x++) {
+      const top = Math.max(src[(ys * CW + x) * 4], 150);
+      for (let y = ys; y < Math.min(CH, ys + m.len); y++) { const i = (y * CW + x) * 4, f = 1 - (y - ys) / m.max; d[i] = d[i + 1] = d[i + 2] = Math.max(d[i], top * f * f + 20 * f); }
     }
     return m.len < m.max || Math.random() < 0.6;
   }).slice(-40);
@@ -998,11 +1050,11 @@ function glitchFrame() {
   if (k > 0.2) {
     const ty = tile.y + Math.round((beatN * 37 + t / 5) % tile.h), th = Math.round(rand(5, 18) * unit);
     for (let y = ty; y < Math.min(tile.y + tile.h, ty + th); y++) for (let x = tile.x; x < tile.x + tile.w; x++) {
-      const i = (y * S + x) * 4; d[i] = d[i + 1] = d[i + 2] = Math.random() < 0.5 ? Math.random() * 255 : d[i] * 0.3;
+      const i = (y * CW + x) * 4; d[i] = d[i + 1] = d[i + 2] = Math.random() < 0.5 ? Math.random() * 255 : d[i] * 0.3;
     }
   }
   // 6. dropped lines across the whole collage
-  for (let n = 0; n < Math.round(k * 6); n++) { const y = Math.floor(rand(0, S)), o = y * S * 4; for (let x = 0; x < S; x++) { const i = o + x * 4; d[i] = d[i + 1] = d[i + 2] = Math.random() < 0.1 ? 200 : 0; } }
+  for (let n = 0; n < Math.round(k * 6); n++) { const y = Math.floor(rand(0, CH)), o = y * CW * 4; for (let x = 0; x < CW; x++) { const i = o + x * 4; d[i] = d[i + 1] = d[i + 2] = Math.random() < 0.1 ? 200 : 0; } }
   prevOut.set(d);
   present(work);
   wrap.classList.add('glitch'); wrap.classList.toggle('crushed', worst > 0.7);
@@ -1283,7 +1335,7 @@ document.querySelectorAll('.clip').forEach((c) => c.addEventListener('pointerent
   if (reduce || e.pointerType !== 'mouse' || now - lastHit < BEAT) return;
   lastHit = now; c.classList.add('hit'); setTimeout(() => c.classList.remove('hit'), STEP); sfx.hiss(0.6);
 }));
-const aura = $('.s-aura'), ae = $('.s-ae'), aeTc = $('.ae-tc'), siteBars = [...document.querySelectorAll('#bars b')];
+const aura = $('.s-aura'), ae = $('.s-ae'), aeTc = $('.ae-tc'), siteBars = [...document.querySelectorAll('#bars button')];
 let aePos = 0;
 onBeat((n) => {
   aura.style.setProperty('--hp', (n % 8 === 0 ? 100 : Math.max(10, 100 - (n % 8) * 12)) + '%');
@@ -1327,7 +1379,7 @@ function onScroll() {
   if (scrollY >= M - 2) i = secs.length - 1;
   const ch = secs[i] && secs[i].dataset.ch;
   if (ch !== current) {
-    current = ch;
+    current = ch; $('#osd-ch').textContent = railLinks[ch].querySelector('span').textContent; document.body.dataset.ch = ch;
     Object.values(railLinks).forEach((a) => a.classList.toggle('on', a.dataset.ch === ch));
     const now = performance.now();
     if (booted && !reduce && now - lastStatic > BEAT) { lastStatic = now; staticEl.classList.add('on'); setTimeout(() => staticEl.classList.remove('on'), STEP * 2); sfx.hiss(0.5); }
@@ -1343,7 +1395,8 @@ layoutRail();
 
 /* ---------- extras ---------- */
 const EGGS = { honor: 'honor lost', offer: "verity's offer", terminal: 'the terminal', idle: 'screensaver',
-  away: 'come back', late: '3:33', shake: 'shaken', sticker: 'stuck on her cheek' };
+  away: 'come back', late: '3:33', shake: 'shaken', sticker: 'stuck on her cheek',
+  film: 'developed', duel: 'quicker than tiana', scratch: 'scratched the tape', pads: 'in the pocket', stars: 'five stars', eject: 'ejected', code: 'the old code' };
 // locked: each entry opens only with the right phrase. the phrases are not in this repo.
 const VAULT = {
   '1622d8a0cc7868bcd17e052f1ef4f3cf': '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',
@@ -1362,7 +1415,11 @@ const secretsEl = $('#secrets'), toastEl = $('#toast'), fx = $('#fx');
 const HINTS = { honor: 'holliday has her pride. knock on her card.', offer: "verity has a deal for you. don't stop poking him.",
   terminal: 'keep time with the bpm counter, up in the corner.', idle: 'leave the tape running. hands off.',
   away: 'leave. then come back.', late: 'visit at the strangest hour of the night.', shake: 'on a phone: shake things up.',
-  sticker: "tiana's cheek has company." };
+  sticker: "tiana's cheek has company.",
+  film: 'the photos on top of the page are only prints. knock twice on one.', duel: 'read what tiana likes. then ask her.',
+  scratch: 'every tape has two reels. put a finger on one and turn it.', pads: 'one of the clips has four squares. they make noise. stay on the beat.',
+  stars: 'the background sparkles. be quick.', eject: 'at the very end, one small light. press it, and don\'t let go.',
+  code: 'up, up, down, down… you know the rest. (no keyboard? the terminal takes u, d, l, r.)' };
 const PHRASE_HINT = 'a phrase. 15 letters. type it anywhere, or find the terminal.';
 let names = {};
 try { names = JSON.parse(localStorage.getItem('eggnames') || '{}') || {}; } catch (e) {}
@@ -1518,6 +1575,7 @@ termIn.addEventListener('keydown', async (e) => {
   const w = termIn.value.trim().toLowerCase(); termIn.value = '';
   if (w === 'help') termOut.textContent = `there are ${EGG_N} secrets. some are phrases. some are not.`;
   else if (w === 'exit' || w === 'quit') term.hidden = true;
+  else if (window.isOld && window.isOld(w)) { term.hidden = true; termIn.blur(); window.oldCode(); }
   else if (await unlock(w)) { term.hidden = true; termIn.blur(); }
   else { termOut.textContent = `unknown: "${w.slice(0, 24)}"`; sfx.hiss(0.4); }
 });

@@ -23,7 +23,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ccircle cx='8' cy='8' r='3' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/vcr-osd-mono.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=54">
+<link rel="stylesheet" href="style.css?v=55">
 </head>
 <body class="scan booting">
 <!-- the background: dependszu's own chrome logo, a dot mesh that glows around the pointer, and sparkles -->
@@ -42,27 +42,28 @@
 <div id="vign" aria-hidden="true"></div>
 <div id="cut" aria-hidden="true"><b data-t="honor lost">honor lost</b><span class="meter"><i>honor</i><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s></span></div>
 
-<!-- 0. boot -->
+<!-- boot -->
 <div id="boot" role="button" tabindex="0" aria-label="enter the site (starts music)">
   <canvas id="snow" width="72" height="128" aria-hidden="true"></canvas>
   <p class="vcr vcr-tl" id="vcr-mode">■ stop</p>
   <p class="vcr vcr-br" id="vcr-clock">0:00:00</p>
   <div class="boot-wrap">
     <p class="boot-title">dependszu</p>
-    <p class="boot-sub">insert tape</p>
+    <div class="bay" aria-hidden="true"><div class="bay-tape" data-cassette></div><i class="bay-slot"><b>insert tape</b></i></div>
     <p class="boot-hint"><span class="touch-no">click or press any key</span><span class="touch-yes">tap anywhere</span> <span class="dim">· sound on</span></p>
   </div>
   <i class="track" aria-hidden="true"></i>
 </div>
 
 <!-- VCR on-screen display -->
-<div class="osd tl"><button id="autoplay" class="osd-btn" aria-label="play: scroll through the page by itself" data-s="play">►</button>
-  <div class="speeds" id="speeds" role="group" aria-label="scroll speed" hidden><button data-x="1" aria-pressed="true">1x</button><button data-x="2" aria-pressed="false">2x</button><button data-x="3" aria-pressed="false">3x</button><button data-x="4" aria-pressed="false">4x</button></div></div>
+<div class="osd tl"><button id="autoplay" class="osd-btn" aria-label="play: scroll through the page by itself" data-s="play"><svg class="ic ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg><svg class="ic ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg><svg class="ic ic-rew" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5v14L2 12zM21 5v14l-9-7z"/></svg></button>
+  <div class="speeds" id="speeds" role="group" aria-label="scroll speed" hidden><button data-x="1" aria-pressed="true">1x</button><button data-x="2" aria-pressed="false">2x</button><button data-x="3" aria-pressed="false">3x</button><button data-x="4" aria-pressed="false">4x</button></div>
+  <span class="osd-ch" id="osd-ch" aria-hidden="true"></span></div>
 <div class="osd tr" aria-hidden="true"><span id="bpm">140</span> bpm <span class="beatdot" id="beatdot"></span></div>
 <div class="osd views" id="views" hidden><b id="views-n">0</b> views</div>
-<button class="osd secrets" id="secrets" type="button" aria-expanded="false" aria-controls="sec-list">secrets 0/15</button>
+<button class="osd secrets" id="secrets" type="button" aria-expanded="false" aria-controls="sec-list">secrets 0/22</button>
 <div class="sec-list" id="sec-list" hidden role="dialog" aria-label="secrets">
-  <p class="sec-head"><span>secrets</span><span id="sec-n">0/15</span></p>
+  <p class="sec-head"><span>secrets</span><span id="sec-n">0/22</span></p>
   <ol id="sec-items"></ol>
   <p class="sec-foot">tap a ??? for a hint.</p>
 </div>
@@ -73,41 +74,43 @@
 
 <!-- the tape deck: our own music controls -->
 <div class="deck" id="deck" role="region" aria-label="music player">
-  <button class="d-btn d-skip" id="d-prev" aria-label="previous song">◄◄</button>
-  <button class="d-btn d-play" id="d-play" aria-label="play music">►</button>
-  <button class="d-btn d-skip" id="d-next" aria-label="next song">►►</button>
+  <div class="d-tape" id="d-tape" data-cassette aria-hidden="true"></div>
+  <button class="d-btn d-skip" id="d-prev" aria-label="previous song"><svg class="ic ic-prev" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h3v14H4zM20 5v14L8 12z"/></svg></button>
+  <button class="d-btn d-play" id="d-play" aria-label="play music"><svg class="ic ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg><svg class="ic ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+  <button class="d-btn d-skip" id="d-next" aria-label="next song"><svg class="ic ic-next" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5h3v14h-3zM4 5l12 7-12 7z"/></svg></button>
   <div class="d-info">
-    <p class="d-title"><span class="dim d-track" id="d-track">1/5</span> <span id="d-cue">pale flesh</span> <span class="dim" id="d-artist">— crystal castles</span></p>
+    <p class="d-title"><span id="d-cue">pale flesh</span> <span class="dim" id="d-artist">— crystal castles</span> <span class="dim d-track" id="d-track">1/5</span></p>
     <div class="d-seek">
       <span id="d-pos">0:00</span>
-      <input type="range" id="d-seek" min="0" max="1000" value="0" step="1" aria-label="song position">
+      <span class="d-wave"><canvas id="d-wave" aria-hidden="true"></canvas><input type="range" id="d-seek" min="0" max="1000" value="0" step="1" aria-label="song position"></span>
       <span id="d-dur">3:00</span>
     </div>
   </div>
-  <button class="d-btn d-mute" id="d-mute" aria-label="mute">vol</button>
+  <button class="d-btn d-mute" id="d-mute" aria-label="mute"><svg class="ic ic-vol" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3z"/><path class="wv" d="M16 8q3 4 0 8M19 5q5 7 0 14"/><path class="mt" d="M16 9l6 6M22 9l-6 6"/></svg></button>
   <input type="range" id="d-vol" class="d-vol" min="0" max="100" value="70" step="1" aria-label="volume">
 </div>
 
 <nav class="rail" aria-label="tape position">
-  <a href="#top" data-ch="00">00</a><a href="#about" data-ch="01">01</a><a href="#live" data-ch="02">02</a><a href="#main" data-ch="03">03</a><a href="#tiana" data-ch="04">04</a><a href="#games" data-ch="05">05</a><a href="#clips" data-ch="06">06</a><a href="#links" data-ch="07">07</a><a href="#end" data-ch="08">08</a>
+  <a href="#top" data-ch="00"><b>00</b><span>top</span></a><a href="#about" data-ch="01"><b>01</b><span>about</span></a><a href="#live" data-ch="02"><b>02</b><span>live</span></a><a href="#main" data-ch="03"><b>03</b><span>main</span></a><a href="#tiana" data-ch="04"><b>04</b><span>oc</span></a><a href="#games" data-ch="05"><b>05</b><span>games</span></a><a href="#clips" data-ch="06"><b>06</b><span>clips</span></a><a href="#links" data-ch="07"><b>07</b><span>links</span></a><a href="#end" data-ch="08"><b>08</b><span>end</span></a>
   <i id="head"></i>
 </nav>
 
 <main>
-  <!-- 1. the collage -->
+  <!-- the collage -->
   <section id="top" class="hero" data-ch="00">
     <figure class="hero-fig">
       <div class="collage-wrap depth" id="collage-wrap">
-        <canvas id="collage" width="560" height="560" role="img" aria-label="a collage of 10 pictures in dark grey. hover or touch it to glitch it. hold it on a phone to tilt it."></canvas>
+        <canvas id="collage" width="900" height="600" role="img" aria-label="a collage of tifa pictures in dark grey, shuffled on every visit. hover or touch it to glitch it. hold it on a phone to tilt it."></canvas>
         <i class="sheen" aria-hidden="true"></i>
+        <i class="brk" aria-hidden="true"></i>
       </div>
-      <figcaption class="mark">dependszu <span class="dim touch-no">· hover to glitch</span><span class="dim touch-yes">· touch to glitch · hold to tilt</span></figcaption>
+      <figcaption class="mark"><span>dependszu</span><span class="dim touch-no">hover to glitch</span><span class="dim touch-yes">touch to glitch, hold to tilt</span><button class="mini" id="shuffle" type="button">shuffle</button></figcaption>
     </figure>
   </section>
 
-  <!-- 1. about -->
+  <!-- about -->
   <section id="about" class="about" data-ch="01">
-    <p class="chapter">01 · about</p>
+    <h2 class="chapter" data-t="about"><span>about</span><i>01</i></h2>
     <p class="subs" id="subs" aria-hidden="true"></p>
     <dl class="label" aria-label="about dependszu">
       <div><dt>age</dt><dd>18</dd></div>
@@ -119,9 +122,9 @@
     </dl>
   </section>
 
-  <!-- 2. live -->
+  <!-- live -->
   <section id="live" class="live" data-ch="02">
-    <p class="chapter">02 · live</p>
+    <h2 class="chapter" data-t="live"><span>live</span><i>02</i></h2>
     <div class="cards one">
       <article class="card tilt discord" id="discord" aria-live="polite">
         <div class="card-in">
@@ -144,9 +147,9 @@
   </section>
 
 
-  <!-- 3. main: holliday -->
+  <!-- main: holliday -->
   <section id="main" class="main" data-ch="03">
-    <p class="chapter">03 · main</p>
+    <h2 class="chapter" data-t="main"><span>main</span><i>03</i></h2>
     <div class="hero-grid depth" id="hero-grid">
       <article class="card hero-card" id="holliday">
         <div class="card-in">
@@ -177,9 +180,9 @@
     </div>
   </section>
 
-  <!-- 4. tiana -->
+  <!-- tiana -->
   <section id="tiana" class="tiana" data-ch="04">
-    <p class="chapter">04 · oc</p>
+    <h2 class="chapter" data-t="oc"><span>oc</span><i>04</i></h2>
     <figure class="ti-eyes" id="ti-eyes-fig">
       <canvas id="ti-eyes" width="450" height="238" role="img" aria-label="a close-up of tiana's red eyes"></canvas>
       <img class="ti-color" src="img/tiana-eyes.jpg" alt="" loading="lazy" decoding="async">
@@ -204,7 +207,7 @@
         <p class="ti-bio">tiana started as tifa lockhart's cowgirl outfit and grew into her own person: curly black hair, red eyes, piercings and a worn brown hat with three pink studs. she's confident and independent, the kind of person who already owns the room when she walks in. let her in, though, and she's warm and easy to talk to.</p>
         <dl class="ti-stats">
           <div><dt>personality</dt><dd>confident · independent · charismatic · warm · outgoing</dd></div>
-          <div><dt>likes</dt><dd>quick-draw duels</dd></div>
+          <div><dt>likes</dt><dd><button class="txt-btn" id="duel-btn" type="button">quick-draw duels</button></dd></div>
           <div><dt>look</dt><dd>curly black hair · red eyes · piercings · a hat with three pink studs</dd></div>
         </dl>
         <p class="ti-pal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><span class="dim">her colors</span></p>
@@ -213,9 +216,9 @@
     <p class="ti-credit dim">tiana is dependszu's oc · character sheet by <a href="https://vgen.co/hishiheto" target="_blank" rel="noopener noreferrer">hishi (hishimeto)</a> · first art by <a href="https://vgen.co/zenyillust" target="_blank" rel="noopener noreferrer">zenyillust</a> · outfit inspired by tifa lockhart</p>
   </section>
 
-  <!-- 5. games: four chess pieces. light all four and they become a king -->
+  <!-- games: four chess pieces. light all four and they become a king -->
   <section id="games" class="games" data-ch="05">
-    <p class="chapter">05 · games</p>
+    <h2 class="chapter" data-t="games"><span>games</span><i>05</i></h2>
     <div class="gm-grid">
       <div class="board" id="board">
         <svg width="0" height="0" class="pc-defs" aria-hidden="true"><defs>
@@ -247,14 +250,14 @@
     </div>
   </section>
 
-  <!-- 6. clips -->
+  <!-- clips -->
   <section id="clips" class="clips" data-ch="06">
-    <p class="chapter">06 · clips</p>
-
+    <h2 class="chapter" data-t="clips"><span>clips</span><i>06</i></h2>
+    <div class="shelf">
     <article class="clip">
       <div class="screen s-ae" aria-hidden="true"><div class="tl-rows"><i></i><i></i><i></i></div><span class="ph"></span><span class="ae-tc">0;00;00;00</span></div>
       <div class="meta"><p class="tcode">00:00:12:04</p>
-        <h2>video edits · after effects</h2>
+        <h3>video edits · after effects</h3>
         <p>edits cut on the beat. the same rules as this page: two colors, crushed contrast, a flash on the drop, and nothing moves off the grid.</p>
         <p class="tags">after effects · effectcraft · photoshop</p></div>
     </article>
@@ -262,7 +265,7 @@
     <article class="clip">
       <div class="screen s-aura" aria-hidden="true"><span class="cross">+</span><span class="ratio">21:9</span><span class="hp"><b></b></span></div>
       <div class="meta"><p class="tcode">00:00:31:18</p>
-        <h2>project aura</h2>
+        <h3>project aura</h3>
         <p>a game with no source code left, only the finished build. so i take the code out, patch it, and put it back: 21:9 ultrawide, new play and pause menus, skins on character select, spawn fixes, aim sensitivity.</p>
         <p class="tags">unity · c# · patching</p></div>
     </article>
@@ -272,7 +275,7 @@
         <div class="rpc"><b class="rpc-icon"></b><div><p>playing effectcraft</p><p class="dim">editing intro comp</p><p class="dim">selection tool · ⏸ 0:03 / 0:10</p><p class="dim" id="rpc-el">00:00 elapsed</p></div></div>
       </div>
       <div class="meta"><p class="tcode">00:01:02:09</p>
-        <h2>live discord status</h2>
+        <h3>live discord status</h3>
         <p>a tray app i run that tells discord what i'm making, live: the file, the tool, where the playhead is. works for any program. no window, starts with windows.</p>
         <p class="tags">powershell · discord rpc · mcp</p></div>
     </article>
@@ -280,48 +283,56 @@
     <article class="clip">
       <div class="screen s-obs" aria-hidden="true"><p><span class="rec">●</span> replay buffer</p><div class="buf"><b id="buf"></b></div><p class="dim"><span id="buf-s">0</span>s / 60s · alt + − to save</p></div>
       <div class="meta"><p class="tcode">00:01:44:27</p>
-        <h2>obs, tuned</h2>
+        <h3>obs, tuned</h3>
         <p>the last 60 seconds of every game, always kept. ultrawide at 60 fps on nvenc, quality-based (cqp 20) instead of a fixed bitrate, so fast fights stay sharp.</p>
         <p class="tags">obs · nvenc · cqp</p></div>
     </article>
 
     <article class="clip">
-      <div class="screen s-site" aria-hidden="true"><div class="bars" id="bars"><b></b><b></b><b></b><b></b></div><p><span id="site-bpm">140</span> bpm · 0 frameworks</p></div>
+      <div class="screen s-site"><div class="bars" id="bars" role="group" aria-label="drum pads"><button type="button" aria-label="kick"></button><button type="button" aria-label="low cowbell"></button><button type="button" aria-label="high cowbell"></button><button type="button" aria-label="crunch"></button></div><p id="pad-say" aria-live="polite"><span id="site-bpm">140</span> bpm · 0 frameworks</p></div>
       <div class="meta"><p class="tcode">00:02:10:00</p>
-        <h2>this website</h2>
+        <h3>this website</h3>
         <p>built from nothing: no template, no framework. your browser turns every picture into dots, and the whole page moves on one clock at the song's tempo.</p>
         <p class="tags">html · css · javascript</p></div>
     </article>
+    </div>
   </section>
 
-  <!-- 7. links -->
+  <!-- links -->
   <section id="links" class="links" data-ch="07">
-    <p class="chapter">07 · side a</p>
+    <h2 class="chapter" data-t="side a"><span>side a</span><i>07</i></h2>
     <ol class="tracks">
-      <li><a href="https://steamcommunity.com/id/dependszu/" target="_blank" rel="noopener noreferrer"><span class="no">01</span><span>steam</span><span class="dots"></span><span>dependszu</span></a></li>
-      <li><a href="https://discord.com/users/331643852383453184" target="_blank" rel="noopener noreferrer"><span class="no">02</span><span>discord</span><span class="dots"></span><span>add me</span></a></li>
-      <li><a href="https://open.spotify.com/playlist/09yzYVWlXr26s6WBWxOamq" target="_blank" rel="noopener noreferrer"><span class="no">03</span><span>spotify</span><span class="dots"></span><span>playlist</span></a></li>
-      <li><a href="https://github.com/Dependszu" target="_blank" rel="noopener noreferrer"><span class="no">04</span><span>github</span><span class="dots"></span><span>dependszu</span></a></li>
+      <li><a href="https://steamcommunity.com/id/dependszu/" target="_blank" rel="noopener noreferrer"><span class="no">01</span><span class="tk">steam</span><span class="dots"></span><span class="to">dependszu</span></a></li>
+      <li><a href="https://discord.com/users/331643852383453184" target="_blank" rel="noopener noreferrer"><span class="no">02</span><span class="tk">discord</span><span class="dots"></span><span class="to">add me</span></a></li>
+      <li><a href="https://open.spotify.com/playlist/09yzYVWlXr26s6WBWxOamq" target="_blank" rel="noopener noreferrer"><span class="no">03</span><span class="tk">spotify</span><span class="dots"></span><span class="to">playlist</span></a></li>
+      <li><a href="https://github.com/Dependszu" target="_blank" rel="noopener noreferrer"><span class="no">04</span><span class="tk">github</span><span class="dots"></span><span class="to">dependszu</span></a></li>
     </ol>
 
-    <p class="chapter side-b">side b · now playing</p>
-    <div class="tv"><div id="yt"></div></div>
+    <h2 class="chapter side-b" data-t="side b"><span>side b</span><i>now playing</i></h2>
+    <div class="now">
+      <div class="tv"><div id="yt"></div></div>
+      <div class="now-r">
+        <div class="big-tape" id="big-tape" data-cassette></div>
+        <ol class="songs" id="songs" aria-label="songs on this tape"></ol>
+      </div>
+    </div>
 
-    <p class="chapter side-b">side c · the playlist</p>
+    <h2 class="chapter side-b" data-t="side c"><span>side c</span><i>the playlist</i></h2>
     <div class="player"><iframe title="spotify playlist: miscellaneous" src="https://open.spotify.com/embed/playlist/09yzYVWlXr26s6WBWxOamq" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe></div>
   </section>
 </main>
 
-<!-- 8. end -->
+<!-- end -->
 <section id="end" class="end" data-ch="08" aria-label="end of tape">
-  <i class="dot"></i>
-  <a href="#top" id="rew">rewind ↺</a>
-  <p class="credit">© 2026 dependszu · all rights reserved<br>font: vcr osd mono by riciery leal · music: pale flesh, air war, child i will hurt you, mercenary by crystal castles · back homë by yeat<br>tiana's sheet by hishi (hishimeto) · holliday and deadlock belong to valve · art from the deadlock wiki</p>
+  <button class="dot-btn" id="dot-btn" type="button" aria-label="a small light"><i class="dot"></i></button>
+  <a href="#top" id="rew"><svg class="ic ic-rew" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5v14L2 12zM21 5v14l-9-7z"/></svg> rewind</a>
+  <p class="credit">© 2026 dependszu · all rights reserved<br>fonts: vcr osd mono by riciery leal, jacquard 24 by the soft type project · music: pale flesh, air war, child i will hurt you, mercenary by crystal castles · back homë by yeat<br>tiana's sheet by hishi (hishimeto) · holliday and deadlock belong to valve · art from the deadlock wiki</p>
 </section>
 
 <p class="stk-tag" id="stk-tag" aria-hidden="true"><b>simurgh</b><span>clemen's oc</span></p>
 
-<script src="tape.js?v=59"></script>
+<script src="tape.js?v=60"></script>
+<script src="ui.js?v=1"></script>
 <script type="module" src="games3d.js?v=48"></script>
 </body>
 </html>
