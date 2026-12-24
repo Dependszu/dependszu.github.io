@@ -206,17 +206,18 @@ main { overflow-x: clip; }   /* tilted things never cause sideways scrolling on 
 .tile { position: absolute; z-index: 1; --tx: 0; --ty: 0; --try: 0deg; --trx: 0deg; }
 .tile.top { z-index: 2; transform: translate(calc(var(--px) * 7px), calc(var(--py) * 7px)); }
 .tile.on { z-index: 6; }
-/* the photos move like the tag boxes under a hero's name in deadlock ("EVASIVE", "DISRUPTOR"...). these are the game's own numbers
-   (TagGroove1 to 3 in its menu styles): a tilt is held for half a second, then snaps to the next in 0.02 s. 4 tilts, a 2 second loop,
-   in the game all boxes snap together; here each photo has its own moment (the delay is set in tape.js). "rotate" is separate from "transform", so the 3d tilt and depth still work on top of it */
+/* the photos move like the tag boxes under a hero's name in deadlock ("EVASIVE", "DISRUPTOR"...). the numbers are the game's own, from its menu
+   styles: each box leans (-3, 3 or 5 degrees), and on top of that TagGroove tilts it. these are the two added up. a tilt is held dead still for
+   half a second, then snaps to the next in 0.02 s, and the three boxes snap together. tape.js picks which three photos (dealTags).
+   "rotate" is separate from "transform", so the 3d tilt and depth still work on top of it */
 .tile.top { scale: 1.05; }
-.tile.g1 { animation: TagGroove1 2s infinite; }
-.tile.g2 { animation: TagGroove2 2s infinite; }
-.tile.g3 { animation: TagGroove3 2s infinite; }
-@keyframes TagGroove1 { 0%, 25% { rotate: -3deg; } 26%, 50% { rotate: 2deg; } 51%, 75% { rotate: -1deg; } 76%, 100% { rotate: 0deg; } }
-@keyframes TagGroove2 { 0%, 25% { rotate: 4deg; } 26%, 50% { rotate: -1deg; } 51%, 75% { rotate: 0deg; } 76%, 100% { rotate: 2deg; } }
-@keyframes TagGroove3 { 0%, 25% { rotate: -3deg; } 26%, 50% { rotate: -1deg; } 51%, 75% { rotate: 2deg; } 76%, 100% { rotate: 0deg; } }
-.tile.on { rotate: 0deg !important; }   /* the one you point at holds still. its clock keeps running, so it picks up where it would have been */
+.tile.g1, .tile.g2, .tile.g3 { z-index: 3; animation: TagGroove1 2s infinite; }
+.tile.g2 { animation-name: TagGroove2; }
+.tile.g3 { animation-name: TagGroove3; }
+@keyframes TagGroove1 { 0%, 25% { rotate: -6deg; } 26%, 50% { rotate: -1deg; } 51%, 75% { rotate: -4deg; } 76%, 100% { rotate: -3deg; } }
+@keyframes TagGroove2 { 0%, 25% { rotate: 7deg; } 26%, 50% { rotate: 2deg; } 51%, 75% { rotate: 3deg; } 76%, 100% { rotate: 5deg; } }
+@keyframes TagGroove3 { 0%, 25% { rotate: 2deg; } 26%, 50% { rotate: 4deg; } 51%, 75% { rotate: 7deg; } 76%, 100% { rotate: 5deg; } }
+.tile.on { z-index: 6; rotate: 0deg !important; }   /* the one you point at holds still */
 .collage-wrap.away .tile { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .tile { animation: none !important; } }
 .tile-in { position: relative; width: 100%; height: 100%; overflow: hidden; background: #000;
@@ -224,6 +225,7 @@ main { overflow-x: clip; }   /* tilted things never cause sideways scrolling on 
   transition: transform 520ms cubic-bezier(.2,.8,.2,1), filter 380ms, box-shadow 380ms; }
 .tile-in { box-shadow: 0 0 1px #000, 0 2px 9px rgba(0,0,0,.7); }
 .tile.top .tile-in { box-shadow: calc(var(--px) * -8px) calc(var(--py) * -8px + 6px) 18px rgba(0,0,0,.75); }
+.tile:is(.g1, .g2, .g3) .tile-in { box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 10px 26px rgba(0,0,0,.85); }
 .tile.on .tile-in { transform: perspective(700px) rotateX(var(--trx)) rotateY(var(--try)) scale(1.08);
   transition-duration: 160ms, 260ms, 260ms; filter: brightness(1.18) contrast(1.06);
   box-shadow: 0 22px 46px rgba(0,0,0,.92), 0 0 0 1px rgba(255,255,255,.55); }

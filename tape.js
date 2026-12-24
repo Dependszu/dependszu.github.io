@@ -824,14 +824,24 @@ function drawPhoto([f, , , , , fx, fy, trim, , gain], tw, th) {
 }
 // darker toward the board's edges, plus film grain
 const shade = (v, x, y) => { const dx = x / CW - 0.5, dy = y / CH - 0.48; return v * Math.max(0.55, 1 - (dx * dx + dy * dy) * 1.3) + (Math.random() - 0.5) * 16; };
-// deal out 1, 2 and 3 so photos that touch rarely move the same way
-function grooves(rs) {
-  const out = [], used = [0, 0, 0, 0], near = (a, b) => a.x <= b.x + b.w + 3 && b.x <= a.x + a.w + 3 && a.y <= b.y + b.h + 3 && b.y <= a.y + a.h + 3;
-  rs.forEach((r, n) => {
-    const cost = (g) => out.reduce((s, o, m) => s + (o === g && near(r, rs[m]) ? 10 : 0), 0) + used[g];
-    const g = [1, 2, 3].sort((a, b) => cost(a) - cost(b))[0]; out[n] = g; used[g]++;
-  });
-  return out;
+// deadlock shows three tags at a time, so three photos at a time play its three tag moves (style.css, TagGroove1 to 3) while the rest hold still.
+// after one 2 second loop the next three take over, on the same beat. every photo gets a turn before any goes twice
+let queue = [];
+const near = (a, b) => a.x <= b.x + b.w + 3 && b.x <= a.x + a.w + 3 && a.y <= b.y + b.h + 3 && b.y <= a.y + a.h + 3;
+function dealTags() {
+  const was = layers.map((l, n) => n).filter((n) => /\bg\d/.test(layers[n].el.className));
+  was.forEach((n) => layers[n].el.classList.remove('g1', 'g2', 'g3'));
+  if (reduce || layers.length < 6) return;
+  if (queue.length < 6) {   // refill early, so there's always a choice
+    const more = layers.map((l, n) => n).filter((n) => !queue.includes(n) && !was.includes(n));
+    for (let i = more.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [more[i], more[j]] = [more[j], more[i]]; }
+    queue.push(...more);
+  }
+  const now = [];
+  for (let g = 1; g <= 3; g++) {
+    const free = queue.findIndex((n) => !now.some((m) => near(layers[n].r, layers[m].r)));   // photos that don't touch, where possible
+    const [n] = queue.splice(Math.max(0, free), 1); now.push(n); layers[n].el.classList.add('g' + g);
+  }
 }
 function buildCollage(force) {
   // sharp on every screen: draw at the real pixel size of the screen (capped so phones stay fast)
@@ -860,16 +870,10 @@ function buildCollage(force) {
   dmg = null;   // the damage map starts over at the new size
   // every photo becomes its own tile, so each one can turn, zoom and light up on its own (like deadlock's hero portraits).
   // the board underneath isn't shown; the tiles copy their part of it.
-  // g1, g2, g3: which of deadlock's three tag animations it does (style.css). touching photos get different ones where possible
-  const groove = grooves(rects);
-  // each photo snaps at its own moment: the half second between two snaps is split evenly, one slot per photo, in a shuffled order.
-  // on top of that each one starts at a random one of its 4 tilts
-  const turn = TILES.map((t, n) => n); for (let i = turn.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [turn[i], turn[j]] = [turn[j], turn[i]]; }
   layers.forEach((l) => l.el.remove()); layers = [];
   TILES.forEach((t, n) => {
     const r = rects[n], el = document.createElement('div'), inner = document.createElement('div'), c = document.createElement('canvas');
-    el.className = `tile g${groove[n]}` + (t[8] ? ' top' : ''); el.setAttribute('aria-hidden', 'true');
-    el.style.animationDelay = `-${Math.round((turn[n] / TILES.length + Math.floor(Math.random() * 4)) * 500)}ms`;
+    el.className = 'tile' + (t[8] ? ' top' : ''); el.setAttribute('aria-hidden', 'true');
     inner.className = 'tile-in'; c.width = r.w; c.height = r.h;
     Object.assign(el.style, { left: r.x / CW * 100 + '%', top: r.y / CH * 100 + '%', width: r.w / CW * 100 + '%', height: r.h / CH * 100 + '%' });
     inner.innerHTML = '<i class="t-light"></i><i class="t-sweep"></i>';
@@ -879,6 +883,7 @@ function buildCollage(force) {
     layers.push({ el, c, r });
   });
   focused = null; wrap.classList.remove('focus');
+  queue = []; dealTags();
   present(base);
 }
 // deal the photos again (the shuffle button, or the screen changed shape)
@@ -903,6 +908,7 @@ function cyclePhotos() {
 let cycleN = 0;
 setInterval(cyclePhotos, 4500);
 let layers = [];
+wrap.addEventListener('animationiteration', (e) => { if (e.animationName === 'TagGroove1') dealTags(); });   // the loop ended: next three
 function present(frame) {
   cx.putImageData(frame, 0, 0);
   layers.forEach(({ c, r }) => c.getContext('2d').drawImage(col, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h));
