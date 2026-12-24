@@ -1,7 +1,7 @@
 // real falling for the chess pieces. a small physics engine made for one thing: turned pieces (round, heavier at the foot) on a board.
 // every piece is a stack of round slices measured from its own 3D model, so it tips over its foot, rolls in a curve on its side like
 // a real one, and knocks into the others. units: T = one square. games3d.js draws; this file only moves things.
-const STEP = 1 / 120, ROUNDS = 8, SLICES = 9, GRIP = 0.42, BOUNCE = 0.32;
+const STEP = 1 / 120, ROUNDS = 10, SLICES = 9, GRIP = 0.42, BOUNCE = 0.32;
 
 // o: { T, inner (half the board's width), floor(x, z, t) -> height of the square there, hit(speed, body, other) }
 export function makePhysics(o) {
@@ -9,7 +9,7 @@ export function makePhysics(o) {
   let queen = null, time = 0;
 
   // measure a model: how wide it is at each height
-  function measure(points) {   // points: flat [x, y, z, ...] with the foot at y = 0
+  function measure(points, SLICES = 9) {   // points: flat [x, y, z, ...] with the foot at y = 0
     let h = 0; for (let i = 1; i < points.length; i += 3) h = Math.max(h, points[i]);
     const r = new Array(SLICES).fill(0);
     for (let i = 0; i < points.length; i += 3) { const k = Math.min(SLICES - 1, Math.max(0, Math.round(points[i + 1] / h * (SLICES - 1)))); r[k] = Math.max(r[k], Math.hypot(points[i], points[i + 2])); }
@@ -25,7 +25,7 @@ export function makePhysics(o) {
       x: [0, 0, 0], v: [0, 0, 0], w: [0, 0, 0], q: [0, 0, 0, 1], a: [0, 1, 0], ux: [1, 0, 0], uz: [0, 0, 1], awake: false, still: 0, popped: 0, at: balls.map(() => [0, 0, 0]) };
     bodies.push(b); rest(b); return b;
   }
-  function rest(b) { b.x = [b.home.x, b.home.y + b.hc, b.home.z]; b.v = [0, 0, 0]; b.w = [0, 0, 0]; b.q = [0, Math.sin(b.rot / 2), 0, Math.cos(b.rot / 2)]; b.awake = false; b.still = 0; b.popped = 0; turn(b); }
+  function rest(b) { b.x = [b.home.x, b.home.y + b.hc, b.home.z]; b.v = [0, 0, 0]; b.w = [0, 0, 0]; b.q = [0, Math.sin(b.rot / 2), 0, Math.cos(b.rot / 2)]; b.awake = false; b.still = 0; b.popped = 0; b.tick = 0; b.mark = null; turn(b); }
   function turn(b) {   // the piece's own directions, from its rotation
     const [x, y, z, w] = b.q;
     b.ux = [1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)];
@@ -59,16 +59,25 @@ export function makePhysics(o) {
     k.vx = x; k.vy = y; k.vz = z; return x * nx + y * ny + z * nz;
   }
 
-  // one point of a piece against the board: the squares under it, and a wall around them you can't see, so every piece stays on the board
+  // one point of a piece against the board: the squares under it
   function world(b, x, y, z) {
     const f = o.floor(x, z, time), deep = f - y;
     if (deep > 0) {
       const up = Math.max(-2 * T, Math.min(5 * T, (f - o.floor(x, z, time - STEP * 1000)) / STEP));
       touch(b, null, x, y, z, 0, 1, 0, deep, up);
     }
-    const ex = Math.abs(x) - o.inner, ez = Math.abs(z) - o.inner;
-    if (ex > 0) touch(b, null, x, y, z, -Math.sign(x), 0, 0, Math.min(ex, 0.1 * T), 0, 0);   // slippery, so nothing leans on it
-    if (ez > 0) touch(b, null, x, y, z, 0, 0, -Math.sign(z), Math.min(ez, 0.1 * T), 0, 0);
+  }
+  // the frame around the squares: a smooth wall that goes up further than you can see, so every piece stays on the board
+  function fence(b) {
+    const a = b.a, room = o.inner - b.h; if (Math.abs(b.x[0]) < room && Math.abs(b.x[2]) < room) return;
+    for (let k = 0; k < SLICES; k++) {
+      const d = b.h * k / (SLICES - 1) - b.hc, r = b.r[k], c = [b.x[0] + a[0] * d, b.x[1] + a[1] * d, b.x[2] + a[2] * d];
+      for (const i of [0, 2]) {
+        const g = Math.sign(c[i]) || 1, l = Math.sqrt(Math.max(0, 1 - a[i] * a[i])), deep = Math.abs(c[i]) + r * l - o.inner; if (deep <= 0) continue;
+        const p = c.slice(); if (l > 0.05) for (let m = 0; m < 3; m++) p[m] += ((m === i ? 1 : 0) - a[i] * a[m]) * g * r / l;   // the side of the slice nearest the frame
+        touch(b, null, p[0], p[1], p[2], i ? 0 : -g, 0, i ? -g : 0, Math.min(deep, 0.2 * T), 0, 0);
+      }
+    }
   }
   function grounded(b) {
     const a = b.a; let l = Math.sqrt(Math.max(0, 1 - a[1] * a[1]));
@@ -81,6 +90,27 @@ export function makePhysics(o) {
       world(b, b.x[0] + a[0] * d + (b.ux[0] * c + b.uz[0] * s) * r, b.x[1] + a[1] * d + (b.ux[1] * c + b.uz[1] * s) * r, b.x[2] + a[2] * d + (b.ux[2] * c + b.uz[2] * s) * r);
     }
   }
+  // the big crystal queen. she's solid and nobody moves her: every slice of a piece is checked against her real outline, wherever she is
+  // right now (the floor throws her up too). under her it's a solid column, so nothing can slip in below before she's back down
+  function solid(b) {
+    if (Math.hypot(b.x[0], b.x[2]) > queen.wide + b.h) return;
+    const low = queen.at(time), up = Math.max(-12 * T, Math.min(12 * T, (low - queen.at(time - STEP * 1000)) / STEP)), a = b.a, n = queen.r.length - 1, dh = queen.h / n;
+    // how deep a spot is inside her, and which way is out: sideways along her outline, or up and off at the very top
+    const inside = (p) => {
+      const y = (p[1] - low) / dh, l = Math.hypot(p[0], p[2]) || 1e-6; if (y >= n) return { deep: (n - y) * dh, nr: 0.5, ny: 0.866, l };
+      const i = Math.max(0, Math.min(n - 1, Math.floor(y))), f = Math.max(0, y - i), dr = queen.r[i + 1] - queen.r[i], slope = y < 0 ? 0 : dr / dh, c = Math.hypot(1, slope), deep = (queen.r[i] + dr * f - l) / c;
+      return (n - y) * dh < deep ? { deep: (n - y) * dh, nr: 0.5, ny: 0.866, l, y } : { deep, nr: 1 / c, ny: Math.max(-0.5, -slope / c), l, y };
+    };
+    for (let k = 0; k < SLICES; k++) {
+      const d = b.h * k / (SLICES - 1) - b.hc, r = b.r[k], cx = b.x[0] + a[0] * d, cy = b.x[1] + a[1] * d, cz = b.x[2] + a[2] * d, cl = Math.hypot(cx, cz) || 1e-6, ox = cx / cl, oz = cz / cl;
+      // the spot of this slice that sticks out most toward her
+      const lean = (nr, ny) => { const nx = ox * nr, nz = oz * nr, g = nx * a[0] + ny * a[1] + nz * a[2], x = g * a[0] - nx, y = g * a[1] - ny, z = g * a[2] - nz, l = Math.hypot(x, y, z); return l < 0.05 ? [cx, cy, cz] : [cx + x / l * r, cy + y / l * r, cz + z / l * r]; };
+      let best = null, bp = null;   // try straight sideways, straight down and along her slope, and keep the deepest
+      const look = (nr, ny) => { const p = lean(nr, ny), q = inside(p); if (p[0] * ox + p[2] * oz < 0 && q.y !== undefined && q.ny < 0.8) q.deep += q.l * q.nr * 2; if (!best || q.deep > best.deep) { best = q; bp = p; } return q; };
+      const q = look(1, 0); look(0, 1); look(q.nr, q.ny);
+      if (best.deep > 0) touch(b, null, bp[0], bp[1], bp[2], ox * best.nr, best.ny, oz * best.nr, Math.min(0.4 * T, best.deep), best.y < 0 ? 0 : up, 0.12);
+    }
+  }
   function pairs() {
     for (let i = 0; i < bodies.length; i++) { const b = bodies[i];
       for (let j = i + 1; j < bodies.length; j++) { const c = bodies[j]; if (!b.awake && !c.awake) continue;
@@ -90,11 +120,8 @@ export function makePhysics(o) {
           const d = Math.sqrt(d2), k = c.balls[n].r / d; const go = Math.hypot(...b.v) + Math.hypot(...c.v) > 0.5 * T; if (go) for (const e of [b, c]) if (!e.awake) { e.awake = true; e.still = 0; }   // a real bump wakes a resting piece, a tremble doesn't
           touch(b, c, q[0] + x * k, q[1] + y * k, q[2] + z * k, x / d, y / d, z / d, r - d);
         } }
-      if (queen && b.awake) for (let m = 0; m < 4; m++) {   // the crystal queen doesn't move for anyone
-        const p = b.at[m], r = b.balls[m].r, y = p[1] / queen.h; if (y > 1.05) continue;
-        const w = queen.r[Math.max(0, Math.min(SLICES - 1, Math.round(y * (SLICES - 1))))] + r * 0.9, x = p[0], z = p[2], d = Math.hypot(x, z) || 1e-3; if (d >= w) continue;
-        touch(b, null, x - x / d * r, p[1], z - z / d * r, x / d, 0, z / d, Math.min(w - d, 0.1 * T));
-      } }
+      if (queen && b.awake) solid(b);
+    }
   }
   function solve() {
     for (let n = 0; n < ROUNDS; n++) for (const k of contacts) {
@@ -111,7 +138,7 @@ export function makePhysics(o) {
       if (!b.awake) { if (Math.abs(o.floor(b.x[0], b.x[2], time) - o.floor(b.x[0], b.x[2], time - STEP * 1000)) > 0.002 * T) { b.awake = true; b.still = 0; } else { b.v[0] = b.v[1] = b.v[2] = b.w[0] = b.w[1] = b.w[2] = 0; continue; } }
       b.v[1] -= G * STEP;
     }
-    for (const b of bodies) if (b.awake) grounded(b);
+    for (const b of bodies) if (b.awake) { grounded(b); fence(b); }
     pairs(); solve();
     const held = new Set(); for (const k of contacts) { held.add(k.b); if (k.c) held.add(k.c); if (k.hard > 2.2 * T && k.j > 0) o.hit(k.hard / T, k.b, k.c); }
     for (const b of bodies) {
@@ -121,12 +148,15 @@ export function makePhysics(o) {
       const [x, y, z, w] = b.q, [p, q, r] = b.w, h = STEP / 2; b.q = [x + h * (p * w + q * z - r * y), y + h * (q * w + r * x - p * z), z + h * (r * w + p * y - q * x), w - h * (p * x + q * y + r * z)];
       const ql = Math.hypot(...b.q); for (let i = 0; i < 4; i++) b.q[i] /= ql; turn(b);
       b.still = Math.hypot(...b.v) < 0.25 * T && wl < 0.9 ? b.still + (on ? STEP : 0) : 0;
+      // trembling on the spot isn't moving: if it's still in the same place, leaning the same way, after 0.6 seconds, it's at rest too
+      if ((b.tick += STEP) > 0.6) { const m = b.mark, now = [...b.x, ...b.a.map((v) => v * T)]; if (on && m && now.every((v, i) => Math.abs(v - m[i]) < 0.05 * T)) b.still = 1; b.mark = now; b.tick = 0; }
       if (b.still > 0.5) { b.awake = false; b.v = [0, 0, 0]; b.w = [0, 0, 0]; }
     }
   }
   return {
     bodies, measure, add,
-    set queen(q) { queen = q; },
+    // { h, r: how wide she is at each height, at(t): how high she stands at moment t }
+    set queen(q) { queen = q; queen.wide = Math.max(...q.r); },
     reset(t) { bodies.forEach(rest); time = t; },
     get time() { return time; }, get busy() { return bodies.some((b) => b.awake); },
     // move on to moment t (ms). if you looked away it catches up, but never works too long in one go
@@ -134,7 +164,7 @@ export function makePhysics(o) {
     // throw a piece: speed in squares a second, spin in turns
     // it's aimed: if it would come down past the edge, it's thrown a bit less far (or back toward the middle)
     toss(b, vx, vy, vz, wx, wy, wz) {
-      b.awake = true; b.still = 0; b.v[1] = Math.max(b.v[1], vy * T); const air = 2 * b.v[1] / G, edge = o.inner - b.h * 0.7;
+      b.awake = true; b.still = 0; b.tick = 0; b.mark = null; b.v[1] = Math.max(b.v[1], vy * T); const air = 2 * b.v[1] / G, edge = o.inner - b.h * 0.7;
       for (const [i, v] of [[0, vx], [2, vz]]) { const land = b.x[i] + (b.v[i] + v * T) * air; b.v[i] = (Math.max(-edge, Math.min(edge, land)) - b.x[i]) / air; } b.w[0] += wx; b.w[1] += wy; b.w[2] += wz;
     },
     // where the model's foot goes

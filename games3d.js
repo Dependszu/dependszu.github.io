@@ -11,7 +11,7 @@
 // tape.js runs the rules and sounds; this file only draws. if 3D can't run, the flat chrome pieces stay.
 import * as THREE from './lib/three/three.module.js';
 import { GLTFLoader } from './lib/three/GLTFLoader.js';
-import { makePhysics } from './physics.js?v=1';
+import { makePhysics } from './physics.js?v=2';
 
 const board = document.getElementById('board');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -145,6 +145,8 @@ function start() {
     for (const wv of WAVES) { const u = (h - wv.at) / WAVE_MS; if (u > 0 && u < 1) y += Math.exp(-(((tl.rad - 0.4 - wv.reach * ease(Math.min(1, u * 1.15))) / 0.75) ** 2)) * (1 - u) * T * wv.amp; }   // each ring lifts the floor as it rolls under it
     return y + bump((t - tl.pop) / 440) * T * 1.5;   // the lines: one square at a time heaves up
   }
+  // how high the queen stands after the crash: a small bounce of her own, plus the squares under her
+  function queenY(t) { const v = (t - IMPACT) / 520; return (v > 0 && v < 1 ? Math.abs(Math.sin(v * Math.PI)) * T * 0.35 * (1 - v) : 0) + Math.max(...MID.map(([f, r]) => floorY(tiles[r - 1][f], t))); }
   // the throws: at the crash everything near her flies up and out, and later each square on the lines kicks what stands on it
   const K = { out: 0.2, near: 1.8, up: 4.5, line: 0.8 };   // speeds, in squares a second: out at the edge, extra out near her, up, and out when a line kicks
   function throwPieces(t) {
@@ -210,7 +212,7 @@ function start() {
       box(0.3 * T, rimH + 0.4 * T, 0.3 * T, brass, sx * (O - 0.1 * T), rimY - 0.2 * T, sz * (O - 0.1 * T));
       const b = new THREE.Mesh(triGeo, brass); b.rotation.x = -Math.PI / 2; b.scale.set(-sx * 0.7, sz * 0.7, 1); b.position.set(sx * (O + 0.25 * T), low + 0.01 * T, sz * (O + 0.25 * T)); scene.add(b);
     }
-    board.userData = { brass, get phys() { return phys; }, throwPieces, K };
+    board.userData = { brass, get phys() { return phys; }, throwPieces, K, queenY };
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(O * 6, O * 6), new THREE.ShadowMaterial({ opacity: 0.55 }));
     ground.rotation.x = -Math.PI / 2; ground.position.y = low - 0.38 * T; ground.receiveShadow = true; scene.add(ground);
 
@@ -222,11 +224,11 @@ function start() {
       addPiece('white', 'pawn', f, 2, f === 4 ? 'pawn' : null);
     }
     // the ones that stay on the board can really fall. their shapes are measured from the models
-    phys = makePhysics({ T, inner: 4 * T, hit: knock,
+    phys = makePhysics({ T, inner: I - 0.02 * T, hit: knock,
       floor(x, z, t) { const f = Math.round(x / T + 3.5), r = Math.round(4.5 - z / T); return floorY(tiles[Math.max(0, Math.min(7, r - 1))][Math.max(0, Math.min(7, f))], t); } });
     const shapes = {}, shapeOf = (side, n) => shapes[side + n] || (shapes[side + n] = phys.measure(outline(tpl[side][n])));
     for (const p of pieces) if (!p.hot) { p.body = phys.add(shapeOf(p.side, p.name), p.home, p.rot, p.seed); p.body.p = p; p.heat = 0; }
-    const q = shapeOf('white', 'queen'); phys.queen = { h: q.h * KING_SCALE, r: q.r.map((v) => v * KING_SCALE) };
+    const q = phys.measure(outline(tpl.white.queen), 33); phys.queen = { h: q.h * KING_SCALE, r: q.r.map((v) => v * KING_SCALE), at: queenY };
     hot = ['pawn', 'bishop', 'knight', 'rook'].map((n) => pieces.find((p) => p.hot === n));
     hot.forEach((p, i) => {
       p.btn = buttons[p.hot]; p.a0 = Math.PI * 0.75 + i * Math.PI / 2;   // where each one joins the orbit
@@ -565,8 +567,8 @@ function start() {
         else if (t < FORMED) { const v = fade(t, FORM, FORMED); kp = oc.clone().setY(oc.y - T * 0.8); ks = ease(v) * (1 + 0.15 * bump(v)); kr = (1 - v) ** 2 * 18; kg = 3 - 1.5 * v; ko = 0.3 + 0.62 * v; }
         else if (t < HANG) { const v = ease(fade(t, FORMED, HANG)); kp = oc.clone().setY(oc.y - T * 0.8 + v * T * 3.4); kr = (t - FORMED) / 260; kg = 1.5 + v * 0.5; }
         else if (t < IMPACT) { const v = fade(t, HANG, IMPACT); kp = oc.clone().setY((oc.y + T * 2.6) * (1 - v * v * v)); kr = (HANG - FORMED) / 260; kg = 2.2; sq = 1 + 0.25 * v; }
-        else { const v = (t - IMPACT) / 520; kp = cpos.clone().setY(v < 1 ? Math.abs(Math.sin(v * Math.PI)) * T * 0.35 * (1 - v) : 0); if (v < 0.16) sq = 1 - (0.16 - v) * 2.2; kr = (HANG - FORMED) / 260; kg = Math.max(0.6, 2.4 - (t - IMPACT) / 300); }
-        const lift = t >= IMPACT ? Math.max(...MID.map(([f, r]) => tiles[r - 1][f].y)) : 0; kp.y += lift;
+        else { const v = (t - IMPACT) / 520; kp = cpos.clone().setY(queenY(t)); if (v < 0.16) sq = 1 - (0.16 - v) * 2.2; kr = (HANG - FORMED) / 260; kg = Math.max(0.6, 2.4 - (t - IMPACT) / 300); }
+        const lift = t >= IMPACT && !reduce ? Math.max(...MID.map(([f, r]) => tiles[r - 1][f].y)) : 0;
         king.visible = true; king.position.copy(kp); king.rotation.set(0, kr, 0);
         const S = KING_SCALE * ks; king.scale.set(S / Math.sqrt(sq), S * sq, S / Math.sqrt(sq));
         if (done || reduce) kg = (overKing ? 1.5 : 1.15) + Math.sin(s * 3) * 0.2;   // after the ult: she stays and glows bright
