@@ -58,7 +58,16 @@ document.querySelectorAll('.clip[data-k="pets"]').forEach((c) => {
   function tap() { stop(); const p = ['happy', 'smug', 'cross'][taps++ % 3]; pose(p, 2400); if (!reduce) replay(pet, 'land'); sfx.tick(taps);
     talk({ happy: pick(['well, howdy.', 'hey, you.']), smug: pick(["i know. i'm cute.", 'took you long enough.']), cross: pick(['hands off the hat.', 'one more poke. try me.']) }[p]); }
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; }).observe(box);
-  setInterval(() => { if (!seen || grab || y < 0 || reduce || document.hidden || say.classList.contains('on')) return; if (performance.now() - quiet > 26000) { stop(); pose('sleep'); if (Math.random() < 0.25) quiet = performance.now(); return; } if (Math.random() < 0.6) walk(); else pose(pick(['smug', 'idle', 'idle']), 2200); }, 3600);
+  // while a song plays she dances: a step on every beat, a new move every four, then a little walk or a breather. stop the music and she's not amused
+  let dancing = false;
+  if (!reduce) onBeat((n) => {
+    if (!playing) { if (dancing && !starting) { dancing = false; if (seen && !grab && y === 0) { stop(); pose('cross', 2600); talk(pick(['hey. i was dancing.', 'who touched the music.', 'put that back on.'])); } } return; }
+    if (!seen || grab || y < 0 || document.hidden) return; dancing = true; quiet = performance.now(); if (say.classList.contains('on') || pet.classList.contains('walk')) return;
+    const step = n % 16; if (step === 12 && Math.random() < 0.6) { walk(); return; } if (step > 11) { if (step === 12) pose('idle'); return; }
+    pose(['happy', 'smug', 'happy'][step >> 2]); face = step & 1 ? -1 : 1; art.style.transform = `scaleX(${face})`; replay(pet, 'bop');
+  });
+  if (!reduce) feel.onDrop(() => { if (!seen || grab || y < 0) return; stop(); vx = 0; vy = -Math.sqrt(4600 * Math.abs(room) * 0.42); y = top = -0.01; fall(); });   // the drop: she jumps (never high enough to lose her hat)
+  setInterval(() => { if (!seen || grab || y < 0 || playing || reduce || document.hidden || say.classList.contains('on')) return; if (performance.now() - quiet > 26000) { stop(); pose('sleep'); if (Math.random() < 0.25) quiet = performance.now(); return; } if (Math.random() < 0.6) walk(); else pose(pick(['smug', 'idle', 'idle']), 2200); }, 3600);
 })();
 
 /* ---------- verity: poke him, then stop ---------- */

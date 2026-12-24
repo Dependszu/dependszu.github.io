@@ -24,8 +24,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ccircle cx='8' cy='8' r='3' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/vcr-osd-mono.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="img/chrome.webp" as="image">
-<link rel="stylesheet" href="style.css?v=62">
-<link rel="stylesheet" href="glass.css?v=3">
+<link rel="stylesheet" href="style.css?v=63">
+<link rel="stylesheet" href="glass.css?v=4">
 </head>
 <body class="scan booting">
 <!-- the background: dependszu's own chrome name in loose letters (bg.js adds them), a dot mesh that glows around the pointer, and sparkles -->
@@ -56,7 +56,7 @@
 <div class="osd tl"><button id="autoplay" class="osd-btn" aria-label="play: scroll through the page by itself" data-s="play"><svg class="ic ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg><svg class="ic ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg><svg class="ic ic-rew" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5v14L2 12zM21 5v14l-9-7z"/></svg></button>
   <div class="speeds" id="speeds" role="group" aria-label="scroll speed" hidden><button data-x="1" aria-pressed="true">1x</button><button data-x="2" aria-pressed="false">2x</button><button data-x="3" aria-pressed="false">3x</button><button data-x="4" aria-pressed="false">4x</button></div>
   <span class="osd-ch" id="osd-ch" aria-hidden="true"></span></div>
-<div class="osd tr" aria-hidden="true"><span id="bpm">140</span> bpm <span class="beatdot" id="beatdot"></span></div>
+<div class="osd tr" aria-hidden="true"><span id="tempo"><span id="bpm">140</span> bpm</span><b id="drop-in" hidden></b> <span class="beatdot" id="beatdot"></span></div>
 <div class="osd views" id="views" hidden><b id="views-n">0</b> views</div>
 <button class="osd secrets" id="secrets" type="button" aria-expanded="false" aria-controls="sec-list">secrets 0/28</button>
 <div class="sec-list" id="sec-list" hidden role="dialog" aria-label="secrets">
@@ -86,6 +86,30 @@
   <button class="d-btn d-mute" id="d-mute" aria-label="mute"><svg class="ic ic-vol" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3z"/><path class="wv" d="M16 8q3 4 0 8M19 5q5 7 0 14"/><path class="mt" d="M16 9l6 6M22 9l-6 6"/></svg></button>
   <input type="range" id="d-vol" class="d-vol" min="0" max="100" value="70" step="1" aria-label="volume">
 </div>
+
+<!-- the pull-up player: everything about the music lives here (pull.js opens and closes it) -->
+<section class="pull" id="pull" aria-label="now playing" inert>
+  <button class="pull-bar" type="button" aria-label="close the player"><i></i></button>
+  <div class="now">
+    <div class="screen-v" id="screen-v">
+      <canvas id="viz" role="img" aria-label="the music, drawn as moving hills"></canvas>
+      <p class="sv-top"><span id="sv-n">1/1</span><span id="sv-time">0:00</span></p>
+      <div class="sv-low"><p class="sv-title" id="sv-title"></p><p class="sv-artist" id="sv-artist"></p></div>
+    </div>
+    <div class="now-r">
+      <div class="big-tape" id="big-tape" data-cassette></div>
+      <div class="keys" role="group" aria-label="player keys">
+        <button class="d-btn" id="k-prev" type="button" aria-label="previous song"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h3v14H4zM20 5v14L8 12z"/></svg></button>
+        <button class="d-btn d-play" id="k-play" type="button" aria-label="play music" data-s="play"><svg class="ic ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg><svg class="ic ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+        <button class="d-btn" id="k-next" type="button" aria-label="next song"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5h3v14h-3zM4 5l12 7-12 7z"/></svg></button>
+        <button class="d-btn" id="k-loop" type="button" aria-label="repeat this song" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11V7h11V3l6 5.5-6 5.5v-4H8v1zM19 13v4H8v4l-6-5.5L8 10v4h8v-1z"/></svg></button>
+        <button class="d-btn k-drop" id="k-drop" type="button" aria-label="jump to the drop" hidden>drop</button>
+      </div>
+      <label class="pull-vol"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3z"/></svg><input type="range" min="0" max="100" step="1" aria-label="volume"></label>
+      <ol class="songs" id="songs" aria-label="songs on this tape"></ol>
+    </div>
+  </div>
+</section>
 
 <nav class="rail" aria-label="tape position">
   <a href="#top" data-ch="00"><b>00</b><span>top</span></a><a href="#about" data-ch="01"><b>01</b><span>about</span></a><a href="#live" data-ch="02"><b>02</b><span>live</span></a><a href="#main" data-ch="03"><b>03</b><span>main</span></a><a href="#tiana" data-ch="04"><b>04</b><span>oc</span></a><a href="#games" data-ch="05"><b>05</b><span>games</span></a><a href="#clips" data-ch="06"><b>06</b><span>clips</span></a><a href="#links" data-ch="07"><b>07</b><span>links</span></a><a href="#end" data-ch="08"><b>08</b><span>end</span></a>
@@ -350,25 +374,6 @@
       <li><a href="https://discord.com/users/331643852383453184" target="_blank" rel="noopener noreferrer"><span class="no">02</span><span class="tk">discord</span><span class="dots"></span><span class="to">add me</span></a></li>
       <li><a href="https://github.com/Dependszu" target="_blank" rel="noopener noreferrer"><span class="no">03</span><span class="tk">github</span><span class="dots"></span><span class="to">dependszu</span></a></li>
     </ol>
-
-    <h2 class="chapter side-b" data-t="side b"><span>side b</span><i>now playing</i></h2>
-    <div class="now">
-      <div class="screen-v" id="screen-v">
-        <canvas id="viz" role="img" aria-label="the music, drawn as moving hills"></canvas>
-        <p class="sv-top"><span id="sv-n">1/1</span><span id="sv-time">0:00</span></p>
-        <div class="sv-low"><p class="sv-title" id="sv-title"></p><p class="sv-artist" id="sv-artist"></p></div>
-      </div>
-      <div class="now-r">
-        <div class="big-tape" id="big-tape" data-cassette></div>
-        <div class="keys" role="group" aria-label="player keys">
-          <button class="d-btn" id="k-prev" type="button" aria-label="previous song"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h3v14H4zM20 5v14L8 12z"/></svg></button>
-          <button class="d-btn d-play" id="k-play" type="button" aria-label="play music" data-s="play"><svg class="ic ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg><svg class="ic ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
-          <button class="d-btn" id="k-next" type="button" aria-label="next song"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5h3v14h-3zM4 5l12 7-12 7z"/></svg></button>
-          <button class="d-btn" id="k-loop" type="button" aria-label="repeat this song" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11V7h11V3l6 5.5-6 5.5v-4H8v1zM19 13v4H8v4l-6-5.5L8 10v4h8v-1z"/></svg></button>
-        </div>
-        <ol class="songs" id="songs" aria-label="songs on this tape"></ol>
-      </div>
-    </div>
   </section>
 </main>
 
@@ -382,13 +387,14 @@
 <p class="stk-tag" id="stk-tag" aria-hidden="true"><b>simurgh</b><span>clemen's oc</span></p>
 
 <script src="music/songs.js?v=6"></script>
-<script src="player.js?v=6"></script>
-<script src="tape.js?v=73"></script>
-<script src="bg.js?v=3"></script>
-<script src="ui.js?v=3"></script>
-<script src="clips.js?v=1"></script>
+<script src="player.js?v=7"></script>
+<script src="tape.js?v=74"></script>
+<script src="bg.js?v=4"></script>
+<script src="ui.js?v=4"></script>
+<script src="feel.js?v=1"></script>
+<script src="clips.js?v=2"></script>
 <script src="glass.js?v=1"></script>
-<script src="pull.js?v=2"></script>
-<script type="module" src="games3d.js?v=52"></script>
+<script src="pull.js?v=3"></script>
+<script type="module" src="games3d.js?v=53"></script>
 </body>
 </html>

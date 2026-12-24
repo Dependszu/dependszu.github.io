@@ -174,6 +174,9 @@ const sfx = (() => {
     // a sparkle caught: a small glassy note, higher each time
     chime(i = 0) { if (!ok('chime', 60)) return; const a = osc(), b = osc(), f = [392, 466, 587, 698, 932][i % 5];
       play(0.9, (t) => (Math.sin(a(f)) + Math.sin(b(f * 2.01)) * 0.4) * Math.exp(-t * 6), 0.3, true); },
+    // the strings under the titles: a soft plucked note, each string its own
+    pluck(i = 0) { if (!ok('pluck', 70)) return; const f = [147, 175, 196, 220, 262, 294, 349][i % 7], o = [osc(), osc(), osc(), osc()], n = lp(0.3);
+      play(1.3, (t) => o.reduce((s, q, k) => s + Math.sin(q(f * (k + 1) * (1 + k * 0.0006))) / (k + 1) * Math.exp(-t * (2.6 + k * 2.4)), 0) * 0.75 + n(rnd()) * Math.exp(-t * 170) * 0.5, 0.2, true); },
     // peeling the sticker off: a rising papery rip
     peel() { if (!ok('peel', 400)) return; const n = lp(0.3);
       play(0.45, (t, x) => n(rnd()) * (Math.floor(t * 90 * (1 + x * 3)) % 2 ? 1 : 0.3) * Math.sin(Math.PI * Math.min(1, x * 1.3)), 0.35); },

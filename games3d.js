@@ -380,6 +380,15 @@ function start() {
   function wake() { if (ready && seen && !document.hidden) { if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(frame); } } else { cancelAnimationFrame(raf); raf = 0; } }
   function frame(now) { raf = requestAnimationFrame(frame); draw(now); }
 
+  // the board listens to the song (feel.js). every row shows the sound a moment later than the row in front of it, so the music rolls away from you
+  // over the squares: the deep notes rise in the middle, the bright ones at the sides. the pieces ride along
+  const F = !reduce && typeof feel !== 'undefined' ? feel : null, rowLv = Array.from({ length: 8 }, () => new Float32Array(16)), soft = new Float32Array(16), SIDE = [[0, 2], [2, 5], [5, 9], [9, 14]]; let sway = 0, dropSeen = -1e9;
+  function listen(now, dt, on) {
+    F.tick(now); sway += ((on && playing ? 1 : 0) - sway) * Math.min(1, dt * 4); if (sway < 0.003) { sway = 0; return; }
+    for (let r = 0; r < 8; r++) { const s = music.time - r * 0.085, a = rowLv[r]; music.at(s, a); music.at(s - 0.06, soft); for (let i = 0; i < 16; i++) a[i] = (a[i] + soft[i]) / 2; }
+  }
+  const levelOf = (tl) => { const [a, b] = SIDE[Math.floor(Math.abs(tl.f - 3.5))], l = rowLv[tl.r - 1]; let v = 0; for (let i = a; i < b; i++) v += l[i]; return v / (b - a); };
+
   let falling = false;
   function resetScene() {
     falling = false;
@@ -422,14 +431,23 @@ function start() {
     }
     LIGHTS.forEach(([l, v]) => { l.intensity = v * amb; });
 
+    if (F) listen(now, dt, !merge); const hit = F ? (now - F.dropAt) / 1000 : 99, hold = F ? F.tension * sway : 0;
+    // a drop after the ult: what lies around her hops once
+    if (F && F.dropAt !== dropSeen) { dropSeen = F.dropAt; if (hit < 0.5 && done && falling) for (const b of phys.bodies) { const r = () => Math.random() - 0.5; phys.toss(b, r(), 3.4 + Math.random() * 1.6, r(), r() * 9, r() * 5, r() * 9); b.p.heat = 0.8; } }
+
     // ---- the squares ----
     for (const row of tiles) for (const tl of row) {
       let y = 0, glow = 0, rx = 0, ry = 0, rz = 0;
+      if (sway && (!merge || t < FUSE)) {
+        const v = levelOf(tl) * (1 - hold * 0.75); y = sway * T * 0.42 * v ** 1.6; glow = sway * 0.5 * v ** 2.4 * ((tl.f + tl.r) % 2 ? 1 : 0.6);
+        if (hold) y += hold * T * (Math.sin(now / 24 + tl.f * 2.1 + tl.r * 3.7) * 0.022 - 0.1 * Math.max(0, 1 - tl.d / 5));   // a drop is coming: everything ducks and trembles
+        if (hit < 1.5) { const k = sway * Math.exp(-(((tl.rad - hit * 6.5) / 1.1) ** 2)) * (1 - hit / 1.5); y += k * T * 0.8; glow = Math.max(glow, k * 1.5); }   // and there it is: one ring, out from the middle
+      }
       if (merge && !reduce) {
         if (t < FUSE) {   // charging: a sweep of light circles the middle with the orbit, and the board sinks toward it
           const sweep = Math.cos(tl.ang - orbitAng(charge) * 1.0 - Math.PI / 2);
-          glow = charge * Math.max(0, sweep) ** 6 * (1.1 - tl.d * 0.12) + charge * 0.3 * Math.max(0, 1 - tl.d / 2.5);
-          y = -charge * T * 0.12 * Math.max(0, 1 - tl.d / 5) + Math.sin(t / 60 + tl.d) * charge * T * 0.015;
+          glow += charge * Math.max(0, sweep) ** 6 * (1.1 - tl.d * 0.12) + charge * 0.3 * Math.max(0, 1 - tl.d / 2.5);
+          y += -charge * T * 0.12 * Math.max(0, 1 - tl.d / 5) + Math.sin(t / 60 + tl.d) * charge * T * 0.015;
         } else if (t < IMPACT) {   // in the dark: the orb lights the middle; then the warning
           glow = 0.25 * Math.max(0, 1 - tl.d / 2) * (1 - fade(t, FUSE, DARK) * 0.6);
           const w = fade(t, FORMED, FORMED + 250) * (0.6 + 0.3 * Math.sin(t / 38));
@@ -453,7 +471,7 @@ function start() {
           }
           const pu = (t - tl.pop) / 440;   // the lines: one square at a time heaves up
           if (pu > 0) { rx += bump(pu) * tl.tz * 0.35; rz += bump(pu) * tl.tx * 0.35; glow = Math.max(glow, 2.6 * Math.max(0, 1 - (t - tl.pop) / 650)); }
-          if (tl.line && t > tl.pop + 650) glow = Math.max(glow, 0.14);   // a faint green scar stays on the lines
+          if (tl.line && t > tl.pop + 650) glow = Math.max(glow, 0.14 + (F && playing ? F.low * 0.3 : 0));   // a faint green scar stays on the lines
           const ru = (t - tl.pop) / 480; tl.ring.visible = ru > 0 && ru < 1;
           if (tl.ring.visible) { const sc = T * (0.55 + ru * 1.1); tl.ring.scale.set(sc, sc, 1); tl.ring.position.set(tl.m.position.x, y + T * 0.05, tl.m.position.z); tl.ring.material.opacity = (1 - ru); }
           const cu = (t - tl.pop) / 850; tl.col.visible = cu > 0 && cu < 1;   // its puff of green smoke
@@ -488,7 +506,7 @@ function start() {
           y += fall * T * 0.12; ry = p.rot;
         } else { rx += bump(u) * Math.sin(sd) * 0.8; rz += bump(u) * Math.cos(sd) * 0.8; }
       } else if (!merge || t < IMPACT) {
-        const k = Math.min(1, Math.max(0, tl.y) / (T * 0.35)); rx += Math.sin(sd) * 0.3 * k; rz += Math.cos(sd) * 0.3 * k;
+        const k = Math.min(1, Math.max(0, tl.y) / (T * 0.35)) * (merge ? 1 : 0.3); rx += Math.sin(sd) * 0.3 * k; rz += Math.cos(sd) * 0.3 * k;
         if (merge && t > ARRIVE && t < FUSE) { rx += Math.sin(t / 37 + sd) * 0.03 * charge; rz += Math.cos(t / 41 + sd) * 0.03 * charge; }   // they rattle as it charges
       }
       p.g.position.y = y; p.g.rotation.set(rx, ry, rz);
@@ -499,7 +517,7 @@ function start() {
       const lit = p.btn.classList.contains('on'), m = p.g, near = hover === p || focus === p;
       if (!merge) {
         m.visible = true; m.scale.setScalar(1);
-        m.position.copy(p.home); m.position.y = lit ? T * (0.22 + Math.sin(s * 3 + i) * 0.05) : near ? T * 0.1 : 0;
+        m.position.copy(p.home); m.position.y = p.tile.y + (lit ? T * (0.22 + Math.sin(s * 3 + i) * 0.05) : near ? T * 0.1 : 0);
         m.rotation.set(0, p.rot + (lit && !reduce ? s * 0.7 : 0), 0);
         setGlow(m, lit ? 0.5 + Math.sin(s * 4 + i) * 0.08 : near ? 0.3 : 0.05 + (Math.sin(s * 2.4 + i * 1.6) * 0.5 + 0.5) * 0.12);
         p.halo.material.opacity = lit ? 0.8 : near ? 0.45 : 0.18 + Math.sin(s * 2.4 + i * 1.6) * 0.08;
@@ -571,7 +589,7 @@ function start() {
         const lift = t >= IMPACT && !reduce ? Math.max(...MID.map(([f, r]) => tiles[r - 1][f].y)) : 0;
         king.visible = true; king.position.copy(kp); king.rotation.set(0, kr, 0);
         const S = KING_SCALE * ks; king.scale.set(S / Math.sqrt(sq), S * sq, S / Math.sqrt(sq));
-        if (done || reduce) kg = (overKing ? 1.5 : 1.15) + Math.sin(s * 3) * 0.2;   // after the ult: she stays and glows bright
+        if (done || reduce) kg = (overKing ? 1.5 : 1.15) + Math.sin(s * 3) * 0.2 + (F && playing ? F.low * 0.35 : 0);   // after the ult: she stays and glows bright
         king.userData.mat.emissiveIntensity = kg; king.userData.mat.opacity = ko;
         kingGlow.position.set(kp.x, T * 0.05 + lift, kp.z);
         kingGlow.material.opacity = t >= IMPACT || reduce ? (done ? 0.75 + Math.sin(s * 3) * 0.1 : 0.9) : t >= HANG ? 0.5 * fade(t, HANG, IMPACT) : 0;

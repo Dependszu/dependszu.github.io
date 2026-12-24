@@ -114,8 +114,8 @@ const letters = (() => {
   let ripN = 0, last = 0, amb = 0, spot = 0, flash = 0, lit = false, kick = 0, touched = 0, tilt = 0, scrollV = 0, lastY = scrollY, t00 = performance.now(), hot = 0, bandFrom = -1e4;
   function draw(now) {
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016), T = (now - t00) / 1000; last = now;
-    const lv = music.bands(), loud = home ? 1 : 0.8, ease = 1 - Math.exp(-dt * 3);
-    amb += ((lit ? 1 : home ? 0.11 : 0.34) - amb) * (reduce ? 1 : ease); spot += ((lit ? 0.5 : home ? 0.34 : 1.1) - spot) * ease; kick *= Math.exp(-dt * 7); flash *= Math.exp(-dt * 5);
+    const lv = music.bands(), loud = home ? 1 : 0.8, ease = 1 - Math.exp(-dt * 3), F = home ? feel.tick(now) : null, hold = F ? F.tension : 0;   // hold: a drop is coming, the page holds its breath
+    amb += ((lit ? 1 : home ? (0.085 + F.loud * 0.075) * (1 - hold * 0.7) : 0.34) - amb) * (reduce ? 1 : ease); spot += ((lit ? 0.5 : home ? 0.34 : 1.1) - spot) * ease; kick *= Math.exp(-dt * 7); flash *= Math.exp(-dt * 5);
     if (TOUCH && now - touched > 1600 || !TOUCH && !home && !touched) { light.tx = W * (0.5 + 0.38 * Math.sin(T * 0.7)); light.ty = innerHeight * (0.42 + 0.26 * Math.sin(T * 1.13 + 1)); }   // no pointer: the light wanders by itself
     const le = 1 - Math.exp(-dt * 9); light.x += (light.tx - light.x) * le; light.y += (light.ty - light.y) * le;
     const dy = scrollY - lastY; lastY = scrollY; scrollV += (Math.max(-60, Math.min(60, dy)) - scrollV) * 0.18;
@@ -123,7 +123,7 @@ const letters = (() => {
     // a slow band of light crosses the name now and then; on the start screen it comes every few seconds
     const every = home ? 11 : 4.2, ph = (T + 1.6) % every, far = W + H; bandFrom = -400 + ph / 1.7 * (far + 400); if (ph > 2.2 || reduce) bandFrom = -1e5;
     gl.clear(gl.COLOR_BUFFER_BIT); gl.uniform1f(U.T, reduce ? 0 : T); gl.uniform2f(U.light, light.x, light.y); gl.uniform1f(U.reach, Math.max(230, Math.min(W, H) * (home ? 0.42 : 0.5)));
-    gl.uniform1f(U.band, bandFrom); gl.uniform1f(U.liquid, reduce ? 0 : 1.4 + Math.abs(scrollV) * 0.28 + kick * 3); gl.uniform1f(U.glow, home ? 0.5 : 0.95); gl.uniform1f(U.flash, flash); gl.uniform4fv(U.rip, rips.flat());
+    gl.uniform1f(U.band, bandFrom); gl.uniform1f(U.liquid, reduce ? 0 : 1.4 + Math.abs(scrollV) * 0.28 + kick * 3 + hold * hold * 5); gl.uniform1f(U.glow, home ? 0.5 : 0.95); gl.uniform1f(U.flash, flash); gl.uniform4fv(U.rip, rips.flat());
     const mx = (light.x / W - 0.5) * (home ? 1 : 1.5), my = (light.y / H - 0.5);
     for (const l of L) {
       const b = lv ? lv[(l.i * 2) % 16] / 255 * loud : 0; l.lvl += (b - l.lvl) * (b > l.lvl ? 0.6 : 0.12);   // each letter follows its own slice of the music
@@ -133,7 +133,7 @@ const letters = (() => {
         l.vx += ((fx - l.px) * K - l.vx * C) * dt; l.vy += ((fy - l.py) * K - l.vy * C) * dt; l.vs += ((l.ts - l.s) * K - l.vs * C) * dt; l.vr += ((fr - l.r) * K - l.vr * C) * dt;
         l.px += l.vx * dt; l.py += l.vy * dt; l.s += l.vs * dt; l.r += l.vr * dt;
       }
-      const s = Math.max(0.01, l.s) * (1 + l.lvl * (home ? 0.07 : 0.03) + kick * 0.02);
+      const s = Math.max(0.01, l.s) * (1 + l.lvl * (home ? 0.07 : 0.03) + kick * 0.02 - hold * 0.09);
       gl.uniform1f(U.amb, amb * (1 + l.lvl * 0.9)); gl.uniform1f(U.spot, spot); gl.uniform2f(U.size, l.w, l.h); gl.uniform4f(U.pos, l.px, l.py, s, l.r); gl.uniform4f(U.box, l.x / 2048, l.y / 1024, l.w / 2048, l.h / 1024); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
   }
@@ -173,6 +173,11 @@ const letters = (() => {
       for (const l of L) { const dx = l.px - x, dy = l.py - y, d = Math.hypot(dx, dy) || 1; l.vx += dx / d * rand(900, 1700); l.vy += dy / d * rand(700, 1300) + rand(-200, 200); l.vr += rand(-7, 7); l.vs += l.s * rand(1.5, 4); }
     },
     tap(x, y) { if (!live || reduce) return; ripple(x, y, 1.6); flash = 0.35; },   // the first press on the start screen
+    // the biggest moment of a song: they were pulled in, now they fly apart
+    drop() {
+      if (!live || !gl || !home || reduce) return; const x = W / 2, y = innerHeight * 0.45; ripple(x, y, 1.7); flash = 0.26; hot = performance.now() + 2600; push(x, y, 900);
+      for (const l of L) { l.vs += l.s * 1.9; l.vr += rand(-1.6, 1.6); }
+    },
     lit(on) { lit = on; hot = performance.now() + 1600; if (!gl && live) flat(); if (on && !reduce) { ripple(W / 2, H / 2, 1.4); flash = 0.5; } },
     get state() { return { gl: !!gl, live, home, W, H, L, rows: new Set(L.map((l) => Math.round(l.ty / 60))).size }; },
   };

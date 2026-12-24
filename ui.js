@@ -3,7 +3,7 @@
 'use strict';
 
 /* ---------- the cassette ---------- */
-// one drawing, used in the player, on side b, and on "the end" screen
+// one drawing, used in the player, in the pull-up player, and on "the end" screen
 (() => {
   const teeth = Array.from({ length: 6 }, (_, i) => `<rect x="-3" y="-17" width="6" height="8" transform="rotate(${i * 60})"/>`).join('');
   const reel = (x, side) => `<circle class="pack ${side}" cx="${x}" cy="88" r="34" fill="#171717" stroke="#3d3d3d"/><circle class="pack2 ${side}" cx="${x}" cy="88" r="27" fill="none" stroke="#2b2b2b"/>
@@ -65,7 +65,7 @@
   for (const s of ['l', 'r']) { const h = document.createElement('div'); h.className = 'reel-hit ' + s; big.appendChild(h); scratchable(h, big, true); }
 })();
 
-/* ---------- the player: the song's wave, and the list on side b ---------- */
+/* ---------- the player: the song's wave, and the list of songs ---------- */
 (() => {
   // the real shape of the song: 240 loudness values, worked out when the song was added
   const c = $('#d-wave'), g = c.getContext('2d'); let W = 0, H = 0, bars = [], forSong = -1, kick = 0, pointer = -1;
@@ -84,6 +84,8 @@
       g.fillStyle = x <= f ? '#fff' : pointer >= 0 && x <= pointer ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.26)';
       g.fillRect(i * bw, low ? H - h : (H - h) / 2, Math.max(1, bw * 0.55), h);
     });
+    // the drops: a thin full-height mark with a dot on top
+    g.fillStyle = '#fff'; const u = dpr(); for (const d of music.drops) { const x = d / music.dur * W; g.fillRect(Math.round(x - u * 0.75), 0, Math.round(u * 1.5), H); g.beginPath(); g.arc(x, u * 2.5, u * 2.5, 0, 7); g.fill(); }
   }
   new ResizeObserver(size).observe(c.parentElement); size();
   setInterval(() => { if (!document.hidden) paint(); }, 250); seek.addEventListener('input', paint);
@@ -107,7 +109,7 @@
   mark(); setInterval(mark, 250);
 })();
 
-/* ---------- the screen on side b: the real sound as moving hills. each line is one moment of the song, deep notes in the middle ---------- */
+/* ---------- the screen in the pull-up player: the real sound as moving hills. each line is one moment of the song, deep notes in the middle ---------- */
 (() => {
   const box = $('#screen-v'), c = $('#viz'), g = c.getContext('2d'), N = 57, mix = [...document.querySelectorAll('.mix-bars i')]; let W = 0, H = 0, k = 1, rows = [], seen = false, seenMix = false, last = 0, step = 0, px = -1, py = -1, pull = 0, hit = 0;
   const DEPTH = () => (W / k < 420 ? 24 : 32), GAP = 62;   // GAP: ms between two lines
