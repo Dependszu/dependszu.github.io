@@ -1,0 +1,196 @@
+/* dependszu.vhs — the glass. every panel and button is a piece of clear glass over the page, like apple's liquid glass, still black and white.
+   it loads after style.css and only changes the look: take its line out of index.html and the old black metal is back.
+   glass.js bends what's behind the player (chrome and edge on a computer); everywhere else the glass blurs */
+:root {
+  --g-fill: linear-gradient(165deg, rgba(255,255,255,.17), rgba(255,255,255,.05) 38%, rgba(255,255,255,.03) 62%, rgba(255,255,255,.1)), rgba(16,16,16,.44);
+  --g-blur: blur(16px) saturate(1.5) brightness(1.12);
+  /* light on the edges: strong at the top left, a weaker echo at the bottom right, and a soft inner glow */
+  --g-edge: inset 1.5px 1.5px 1px -1px rgba(255,255,255,.75), inset -1.5px -1.5px 1px -1px rgba(255,255,255,.42), inset 0 0 0 1px rgba(255,255,255,.1), inset 0 12px 16px -13px rgba(255,255,255,.55), inset 0 -10px 16px -13px rgba(255,255,255,.28), inset 0 0 20px rgba(255,255,255,.05);
+  --g-drop: 0 18px 44px rgba(0,0,0,.55), 0 2px 8px rgba(0,0,0,.4);
+  --g-key: linear-gradient(165deg, rgba(255,255,255,.24), rgba(255,255,255,.07) 55%, rgba(255,255,255,.14));
+  --spring: cubic-bezier(.3,1.9,.45,1);
+  --r: 28px;
+  --deck-h: 98px;
+}
+
+/* ---------- panels ---------- */
+.card-in, .clip, .label, .mix, .tracks, .songs, .sec-list, .term, .v-box, .deck, .toast, .credit, #rew, .mini, .osd-btn, .speeds button, .tabs {
+  border: 0; background: var(--g-fill); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur); box-shadow: var(--g-edge), var(--g-drop); }
+.card-in, .clip, .label, .mix, .tracks, .songs, .screen-v { border-radius: var(--r); }
+.card-in { clip-path: none; padding: 20px; }
+.card-in::before, .card-in::after { display: none; }
+.glare { clip-path: none; border-radius: var(--r); }
+.card-top { padding: 0 4px 12px; }
+.hc-name, .ti-card .hc-name { background: none; }
+.hl-art, .ti-art { border-radius: 18px; }
+.hl-art { -webkit-mask: linear-gradient(#000 72%, transparent 99%); mask: linear-gradient(#000 72%, transparent 99%); }
+.hero-card.dishonor .hl-art, .hero-card.shame .hl-art { -webkit-mask: none; mask: none; }
+.ti-eyes { border: 0; border-radius: var(--r); box-shadow: var(--g-drop); }
+.ti-eyes::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--g-edge); pointer-events: none; }
+.ab-n { border-radius: 50%; border: 0; box-shadow: var(--g-edge); background: rgba(255,255,255,.08); color: var(--light); }
+.dc-av { border: 0; border-radius: 28%; box-shadow: 0 0 0 1px rgba(255,255,255,.3); } .dc-av img, .dc-acts img { border-radius: 26%; } .dc-ring { border-radius: 50%; }
+.dc-acts li { border-left: 0; padding: 10px; border-radius: 20px; background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); }
+.label { overflow: hidden; } .label::before { background: rgba(255,255,255,.9); padding: 8px 26px; }
+.label div:first-child { padding-top: 34px; }
+.credit { border-radius: 24px; padding: 16px 22px; }
+.gm-list { padding: 6px 10px; border-radius: var(--r); background: var(--g-fill); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur); box-shadow: var(--g-edge), var(--g-drop); }
+.gm-list li { padding: 13px 12px; border-radius: 16px; } .gm-list li:first-child { border-top: 0; } .gm-list li:last-child { border-bottom: 0; }
+.board, .board.three { border: 0; clip-path: none; border-radius: var(--r); background: radial-gradient(ellipse 80% 60% at 50% 60%, rgba(34,34,34,.8), rgba(6,6,6,.86)); box-shadow: var(--g-edge), var(--g-drop); }
+.screen-v { border: 0; background: #030303; box-shadow: var(--g-drop); }
+.screen-v::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--g-edge); pointer-events: none; }
+
+/* ---------- buttons: they swell a little under the pointer and squash when you press, like a drop ---------- */
+.osd-btn, .d-btn, .mini, .speeds button, #rew, .v-act button, .tabs button, .go-btn { transition: transform 420ms var(--spring), background 200ms, color 200ms, box-shadow 200ms; }
+.osd-btn, .d-btn, .speeds button, .mini, #rew, .v-act button { border-radius: 999px; }
+.osd-btn { width: 46px; height: 46px; }
+.d-btn { border: 0; background: var(--g-key); box-shadow: var(--g-edge); }
+.d-play { width: 68px; }
+.osd-btn:hover, .d-btn:hover, .mini:hover, #rew:hover, .speeds button:hover, .v-act button:hover, .v-act button:focus-visible { background: rgba(255,255,255,.3); color: var(--light); text-shadow: none; }
+@media (hover: hover) { .osd-btn:hover, .d-btn:hover, .mini:hover, .speeds button:hover, #rew:hover { transform: scale(1.07); } }
+.osd-btn:active, .d-btn:active, .mini:active, .speeds button:active, #rew:active, .v-act button:active { transform: scale(.9); transition-duration: 90ms, 90ms, 90ms, 90ms; }
+.d-btn:active, .playing .d-play { box-shadow: var(--g-edge); } .playing .d-play:not(:active):not(:hover) { transform: none; }
+.osd-btn[aria-pressed="true"], .d-mute[aria-pressed="true"], #k-loop[aria-pressed="true"], .speeds button[aria-pressed="true"] { background: rgba(255,255,255,.92); color: var(--ink); }
+.v-act button { border: 0; background: var(--g-key); box-shadow: var(--g-edge); min-height: 44px; }
+
+/* ---------- the top of the screen ---------- */
+body::before { background: linear-gradient(rgba(0,0,0,.82), rgba(0,0,0,.45) 60%, transparent); height: calc(74px + env(safe-area-inset-top)); }
+.osd-ch { margin-left: 8px; }
+@media (min-width: 761px) { .osd.tr, .osd.views { height: 46px; padding: 0 18px; border-radius: 999px; background: var(--g-fill); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur); box-shadow: var(--g-edge), var(--g-drop); } .osd.views { margin-right: -8px; } }
+.beatdot { border-radius: 50%; }
+.speeds button { height: 46px; min-width: 46px; color: var(--light); }
+@media (hover: hover) { .osd.secrets { top: calc(max(12px, env(safe-area-inset-top)) + 52px); border: 0; border-radius: 999px; padding: 10px 18px; background: var(--g-fill); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur); box-shadow: var(--g-edge), var(--g-drop); animation: none; }
+  .osd.secrets:hover, .osd.secrets[aria-expanded="true"] { background: rgba(255,255,255,.26); color: var(--light); }
+  .sec-list { top: calc(max(12px, env(safe-area-inset-top)) + 104px); } }
+.sec-list { border-radius: var(--r); padding: 22px 20px 16px; background: linear-gradient(165deg, rgba(255,255,255,.14), rgba(255,255,255,.04)), rgba(14,14,14,.72); }
+.toast { border-radius: 999px; padding: 14px 24px; color: var(--light); background: linear-gradient(165deg, rgba(255,255,255,.3), rgba(255,255,255,.12)), rgba(20,20,20,.62); text-shadow: var(--glow); }
+.toast.show { animation: drop-in 620ms var(--spring) both; }
+@keyframes drop-in { from { opacity: 0; transform: translateX(-50%) translateY(-30px) scale(.6); } }
+.term { border-radius: 24px; padding: 12px 18px; }
+.rail a::before, .rail i { border-radius: 9px; }
+.rail a span { border-radius: 999px; padding: 0 12px; background: rgba(24,24,24,.86); box-shadow: var(--g-edge); }
+.rail a:hover span { background: rgba(110,110,110,.92); color: var(--light); }
+
+/* ---------- the player: a drop of glass that floats over the page ---------- */
+.deck { left: 50%; right: auto; translate: -50% 0; width: min(1180px, calc(100vw - 28px - env(safe-area-inset-left) - env(safe-area-inset-right))); bottom: calc(14px + env(safe-area-inset-bottom)); height: 76px; padding: 0 22px 0 24px; border-radius: 38px; }
+.deck::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 320ms;
+  background: radial-gradient(180px 90px at var(--lx, 50%) var(--ly, 0%), rgba(255,255,255,.22), transparent 75%); }
+.deck.lit::before { opacity: 1; }
+.d-tape { width: 92px; margin-right: 8px; }
+.deck.lens { background: linear-gradient(165deg, rgba(255,255,255,.12), rgba(255,255,255,.03) 40%, rgba(255,255,255,.07)), rgba(12,12,12,.34); }
+
+/* ---------- verity's box ---------- */
+.v-box { border-radius: 22px; padding: 18px 18px 14px; background: linear-gradient(165deg, rgba(255,255,255,.16), rgba(255,255,255,.04)), rgba(14,14,14,.66); }
+.v-box::after { width: 13px; height: 13px; bottom: -17px; right: calc(var(--v) / 2 - 2px); border: 0; border-radius: 50%; transform: none; background: rgba(120,120,120,.55); box-shadow: var(--g-edge); }
+.v-box.mad { box-shadow: var(--g-edge), 0 0 34px rgba(255,255,255,.35); }
+.v-name { border-radius: 999px; left: 18px; padding: 1px 11px 2px; }
+@keyframes v-said { 0% { box-shadow: var(--g-edge), 0 0 0 1px #fff, 0 0 46px rgba(255,255,255,.55); } 100% { box-shadow: var(--g-edge), var(--g-drop); } }
+.v-load i { border-radius: 9px; overflow: hidden; }
+
+/* ---------- links and songs ---------- */
+.mix { padding-right: 34px; } .mix::before { background: rgba(255,255,255,.17); }
+.mix-key { border-radius: 22px; }
+.mix:focus-visible { color: var(--light); } .mix:focus-visible .mix-key { background: var(--light); color: var(--ink); } .mix:focus-visible .mix-t span { color: var(--dim); }
+@media (hover: hover) { .mix:hover { color: var(--light); } .mix:hover .mix-key { background: var(--light); color: var(--ink); } .mix:hover .mix-t span { color: var(--dim); } .mix:hover b { text-shadow: var(--glow); } }
+.tracks, .songs { padding: 8px; }
+.tracks li:last-child, .songs li:last-child button { border-bottom: 0; }
+.tracks li { border-color: rgba(255,255,255,.1); }
+.tracks a { border-radius: 20px; padding-left: 18px; padding-right: 18px; background-image: linear-gradient(rgba(255,255,255,.17), rgba(255,255,255,.17)); }
+.tracks a:hover, .tracks a:focus-visible, .tracks a:hover *, .tracks a:focus-visible * { color: var(--light); }
+.songs button { border-radius: 16px; padding: 6px 14px; border-color: rgba(255,255,255,.08); } .songs button::before { border-radius: 50%; }
+.songs button:hover, .songs button:hover em { background: rgba(255,255,255,.17); color: var(--light); } .songs button:hover em { background: none; }
+
+/* ---------- clips: pick a kind, then play with the screens ---------- */
+.tabs { position: relative; display: flex; width: max-content; max-width: 100%; margin-bottom: 26px; padding: 5px; border-radius: 999px; touch-action: pan-y; }
+.tabs button { position: relative; z-index: 1; min-height: 46px; padding: 0 22px; border-radius: 999px; color: var(--dim); font-size: 16px; -webkit-tap-highlight-color: transparent; }
+.tabs button[aria-pressed="true"] { color: var(--light); text-shadow: var(--glow); }
+@media (hover: hover) { .tabs button:hover { color: var(--light); } }
+/* the drop that slides under the names: it stretches on the way and settles */
+.tabs i { position: absolute; left: 0; top: 5px; bottom: 5px; width: 60px; border-radius: 999px; background: linear-gradient(165deg, rgba(255,255,255,.34), rgba(255,255,255,.12) 55%, rgba(255,255,255,.24)); box-shadow: var(--g-edge), 0 4px 14px rgba(0,0,0,.4); }
+.tabs i.go { animation: goo 460ms ease-out; }
+@keyframes goo { 35% { scale: 1.12 .8; } 70% { scale: .97 1.08; } }
+.clip { padding: 10px; } .clip[hidden] { display: none; }
+@media (hover: hover) { .clip:hover { box-shadow: var(--g-edge), 0 30px 60px rgba(0,0,0,.7), 0 0 50px rgba(255,255,255,.09); } }
+.clip.pop { animation: clip-in 520ms var(--spring) backwards; }
+@keyframes clip-in { from { opacity: 0; transform: translateY(18px) scale(.95); } }
+.clip .screen { border-radius: 20px; background: radial-gradient(ellipse at 50% 30%, #1d1d1d, #050505 78%); }
+.meta { padding: clamp(16px, 2vw, 26px); }
+.clip-try { color: var(--light); font-size: 14px; margin-top: 14px; opacity: .85; } .clip-try::before { content: "◆ "; }
+.go-btn { min-height: 44px; min-width: 44px; padding: 0 18px; border-radius: 999px; background: var(--g-key); box-shadow: var(--g-edge); font-size: 14px; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+@media (hover: hover) { .go-btn:hover { background: rgba(255,255,255,.3); transform: scale(1.06); } }
+.go-btn:active { transform: scale(.9); }
+
+/* tiana stands on a little glass window. pick her up */
+.s-tiana .win { position: absolute; left: 12%; right: 12%; bottom: 0; height: 25%; border-radius: 16px 16px 0 0; background: linear-gradient(rgba(255,255,255,.2), rgba(255,255,255,.05)); box-shadow: var(--g-edge); }
+.s-tiana .win::before { content: ""; position: absolute; left: 14px; top: 11px; width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,.6); box-shadow: 15px 0 rgba(255,255,255,.35), 30px 0 rgba(255,255,255,.2); }
+.t-pet { position: absolute; left: 0; bottom: 24%; height: 68%; aspect-ratio: 300 / 340; padding: 0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; will-change: transform; }
+.t-pet:active { cursor: grabbing; }
+.t-pet i { position: absolute; inset: 0; background: url("img/pet-tiana.webp") 0 0 / 800% 100%; filter: grayscale(1) contrast(1.08); transition: filter 400ms; transform-origin: 50% 100%; }
+.t-pet.walk i { animation: t-walk 420ms steps(2) infinite; }
+@keyframes t-walk { 0% { rotate: -2.5deg; } 50% { rotate: 2.5deg; } }
+.t-pet.land i { animation: t-land 420ms var(--spring); } @keyframes t-land { 0% { scale: 1.16 .8; } 45% { scale: .95 1.05; } }
+.clip.color .t-pet i, .clip.color .v-pet i { filter: none; }
+.t-say { position: absolute; z-index: 2; left: 50%; top: 7%; translate: -50% 0; max-width: 90%; width: max-content; padding: 7px 14px; border-radius: 16px; font-size: 14px; line-height: 1.3; text-align: center; background: rgba(60,60,60,.72); box-shadow: var(--g-edge); pointer-events: none; opacity: 0; transition: opacity 240ms; }
+.t-say.on { opacity: 1; }
+/* verity: a ball you can poke */
+.v-pet { position: relative; z-index: 1; height: 52%; aspect-ratio: 1; padding: 0; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.v-pet i { position: absolute; inset: 0; background: url("img/pet-verity.webp") 0 0 / 500% 100%; filter: grayscale(1); transition: filter 400ms; transform-origin: 50% 100%; }
+.v-pet.hop i { animation: v-hop 520ms ease-out; } @keyframes v-hop { 0% { scale: 1.12 .84; } 40% { translate: 0 -16%; scale: .95 1.06; } 78% { translate: 0 0; scale: 1.08 .92; } }
+.v-pet.mad { animation: v-angry 110ms steps(2) infinite; }
+.s-verity::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: 19%; height: 7%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.85), transparent); }
+.v-tall { position: absolute; right: 6%; top: 16%; width: 21%; height: auto; filter: grayscale(1) brightness(.42); translate: 150% 0; transition: translate 1600ms cubic-bezier(.3,0,.2,1); pointer-events: none; }
+.v-tall.on { translate: 0 0; }
+.v-chat { position: absolute; z-index: 2; left: 12px; bottom: 10px; right: 12px; font-size: 13px; line-height: 1.4; text-shadow: 0 1px 3px #000; pointer-events: none; }
+/* the discord theme, small */
+.s-dc { grid-template-columns: 46px minmax(0, 30%) minmax(0, 1fr); place-items: stretch; font-size: 13px; line-height: 1.35; }
+.dc-srv { display: grid; align-content: start; justify-items: center; gap: 8px; padding-top: 12px; background: rgba(255,255,255,.04); } .dc-srv i { width: 28px; height: 28px; border-radius: 32%; background: linear-gradient(155deg, #4b4b4b, #1b1b1b); } .dc-srv i:first-child { background: #e8e8e8; }
+.dc-side { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; background: rgba(255,255,255,.025); } .dc-side p { padding: 3px 8px; margin: 0 4px; border-radius: 8px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .dc-side p.on { background: rgba(255,255,255,.13); color: var(--light); } .dc-side > div:first-child { padding-top: 10px; }
+.dc-keys { display: flex; justify-content: center; gap: 4px; padding: 4px; background: rgba(255,255,255,.05); }
+.dc-keys button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform 320ms var(--spring), background 160ms; } .dc-keys button:active { transform: scale(.85); }
+.dc-keys svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; } .dc-keys .sl { display: none; } .dc-keys [aria-pressed="true"] { color: #ff4a4a; background: rgba(255,60,60,.16); } .dc-keys [aria-pressed="true"] .sl { display: block; }
+.dc-chat { padding: 10px 12px; display: grid; align-content: end; gap: 7px; min-width: 0; } .dc-chat p { color: var(--dim); overflow-wrap: anywhere; } .dc-chat b { font-weight: normal; color: var(--light); } .dc-chat b::before { content: "● "; font-size: 9px; vertical-align: 2px; color: #3ecf6b; }
+.s-dc.dnd .dc-chat b.me::before { color: #ff4a4a; }
+/* the claude theme, small */
+.s-cl { align-content: center; gap: 7%; padding: 0 7%; } .cl-name { width: 78%; height: auto; opacity: .5; transition: opacity 500ms, filter 500ms; } .s-cl.busy .cl-name { opacity: .22; } .s-cl.done .cl-name { opacity: 1; filter: drop-shadow(0 0 12px rgba(255,255,255,.7)); }
+.cl-box { position: relative; width: 100%; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; border-radius: 26px; background: #0c0c0c; box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); font-size: 14px; }
+.cl-box p { flex: 1; min-width: 0; line-height: 1.3; }
+@property --lap { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.s-cl.busy .cl-box::before { content: ""; position: absolute; inset: -2px; padding: 2px; border-radius: 28px; pointer-events: none; background: conic-gradient(from var(--lap), transparent 70%, #fff 94%, transparent); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: lap 900ms linear infinite; }
+@keyframes lap { to { --lap: 360deg; } }
+/* aura: something to shoot at. obs: save it */
+.aim { position: absolute; left: 62%; top: 50%; width: 48px; height: 48px; margin: -24px; display: grid; place-items: center; cursor: crosshair; transition: left 260ms var(--out), top 260ms var(--out); -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.aim::before { content: ""; width: 15px; height: 15px; border-radius: 50%; background: var(--light); box-shadow: 0 0 14px rgba(255,255,255,.8); }
+.aim.hit::after { content: "×"; position: absolute; font-size: 40px; line-height: 1; } .aim.hit::before { background: #777; }
+.s-obs .go-btn { justify-self: center; } .buf { border-radius: 9px; overflow: hidden; } .bars button { border-radius: 16px; border: 0; box-shadow: var(--g-edge); }
+.rpc-icon { border-radius: 24%; } .tl-rows i, .s-aura::before { border-radius: 8px; } .s-aura .hp { border-radius: 9px; overflow: hidden; }
+/* landing on a clip: a light runs over its screen */
+.clip.hit .screen { background: radial-gradient(ellipse at 50% 30%, #343434, #0b0b0b 78%); } .clip.hit .screen * { visibility: visible; }
+
+/* ---------- phones ---------- */
+@media (max-width: 760px) { .card-in, .clip, .label, .mix, .tracks, .songs, .gm-list { --g-blur: blur(10px) brightness(1.1); } :root { --r: 24px; } }
+@media (max-width: 560px) {
+  :root { --deck-h: 86px; }
+  .osd-btn { width: 44px; height: 44px; border: 0; background: var(--g-fill); } .osd-btn:hover, .osd-btn[aria-pressed="true"] { background: rgba(255,255,255,.26); }
+  .osd.tl { left: max(10px, env(safe-area-inset-left)); } .osd.tr { height: 16px; } .osd.views { height: 13px; }
+  .speeds { margin-left: 0; } .speeds button { height: 44px; min-width: 44px; }
+  .deck { width: calc(100vw - 20px); bottom: calc(10px + env(safe-area-inset-bottom)); height: 62px; padding: 6px 8px 0 24px; border-radius: 31px; }
+  .d-wave { left: 26px; right: 26px; top: -13px; }
+  .deck .d-btn { height: 46px; } .deck .d-play { width: 48px; background: var(--g-key); box-shadow: var(--g-edge); } .playing .deck .d-play { box-shadow: var(--g-edge); }
+  .deck .d-btn:active { transform: scale(.88); opacity: 1; }
+  .keys .d-btn:not([aria-pressed="true"]):hover { background: var(--g-key); }
+  .tabs { width: 100%; } .tabs button { flex: 1 1 auto; padding: 0 6px; font-size: 14px; }
+  .clip { padding: 8px; } .mix { padding: 12px 18px 12px 12px; }
+  .s-dc { grid-template-columns: 34px 98px minmax(0, 1fr); font-size: 11px; } .dc-srv i { width: 22px; height: 22px; } .dc-keys { gap: 0; padding: 2px; } .dc-chat { padding: 8px; gap: 4px; }
+}
+@media (hover: none) { .osd.secrets { border-radius: 999px; } #duel-btn { min-height: 44px; } }
+@media (max-height: 520px) and (orientation: landscape) {
+  .clip:first-child { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
+  .clip:first-child .screen { aspect-ratio: auto; height: min(250px, 64vh); }
+  :root { --deck-h: 66px; } .deck { height: 52px; bottom: calc(7px + env(safe-area-inset-bottom)); border-radius: 26px; } .deck .d-btn { height: 40px; }
+  .osd-btn, .speeds button { height: 44px; } .osd-btn { width: 44px; }
+}
+
+/* ---------- people who need it calmer or clearer ---------- */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root { --g-fill: linear-gradient(#232323, #161616); --g-blur: none; } .deck, .deck.lens, .sec-list, .toast, .v-box { background: #181818; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :root { --g-fill: linear-gradient(165deg, #2b2b2b, #151515); } .sec-list, .toast, .v-box, .deck { background: #1a1a1a; } }

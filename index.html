@@ -25,6 +25,7 @@
 <link rel="preload" href="fonts/vcr-osd-mono.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="img/chrome.webp" as="image">
 <link rel="stylesheet" href="style.css?v=62">
+<link rel="stylesheet" href="glass.css?v=1">
 </head>
 <body class="scan booting">
 <!-- the background: dependszu's own chrome name in loose letters (bg.js adds them), a dot mesh that glows around the pointer, and sparkles -->
@@ -57,9 +58,9 @@
   <span class="osd-ch" id="osd-ch" aria-hidden="true"></span></div>
 <div class="osd tr" aria-hidden="true"><span id="bpm">140</span> bpm <span class="beatdot" id="beatdot"></span></div>
 <div class="osd views" id="views" hidden><b id="views-n">0</b> views</div>
-<button class="osd secrets" id="secrets" type="button" aria-expanded="false" aria-controls="sec-list">secrets 0/22</button>
+<button class="osd secrets" id="secrets" type="button" aria-expanded="false" aria-controls="sec-list">secrets 0/28</button>
 <div class="sec-list" id="sec-list" hidden role="dialog" aria-label="secrets">
-  <p class="sec-head"><span>secrets</span><span id="sec-n">0/22</span></p>
+  <p class="sec-head"><span>secrets</span><span id="sec-n">0/28</span></p>
   <ol id="sec-items"></ol>
   <p class="sec-foot">tap a ??? for a hint.</p>
 </div>
@@ -251,24 +252,52 @@
   <!-- clips -->
   <section id="clips" class="clips" data-ch="06">
     <h2 class="chapter" data-t="clips"><span>clips</span><i>06</i></h2>
+    <div class="tabs" id="tabs" role="group" aria-label="show"><i aria-hidden="true"></i><button type="button" data-k="all" aria-pressed="true">all</button><button type="button" data-k="pets" aria-pressed="false">pets</button><button type="button" data-k="looks" aria-pressed="false">looks</button><button type="button" data-k="games" aria-pressed="false">games</button><button type="button" data-k="tools" aria-pressed="false">tools</button></div>
     <div class="shelf">
-    <article class="clip">
-      <div class="screen s-ae" aria-hidden="true"><div class="tl-rows"><i></i><i></i><i></i></div><span class="ph"></span><span class="ae-tc">0;00;00;00</span></div>
-      <div class="meta"><p class="tcode">00:00:12:04</p>
-        <h3>video edits · after effects</h3>
-        <p>edits cut on the beat. the same rules as this page: two colors, crushed contrast, a flash on the drop, and nothing moves off the grid.</p>
-        <p class="tags">after effects · effectcraft · photoshop</p></div>
+    <article class="clip" data-k="pets">
+      <div class="screen s-tiana"><i class="win" aria-hidden="true"></i><p class="t-say" id="t-say" aria-live="polite"></p><button class="t-pet" id="t-pet" type="button" aria-label="tiana, the desktop pet. tap her or pick her up"><i></i></button></div>
+      <div class="meta"><p class="tcode">00:00:07:12</p>
+        <h3>tiana, the desktop pet</h3>
+        <p>my cowgirl, small, living on top of my windows. she walks, naps, dances and gets thrown around. she notices what i'm doing, keeps count of my playtime, and tells me what to buy next in league. over 3,000 spoken lines.</p>
+        <p class="tags">c# · windows · drawn in code</p>
+        <p class="clip-try">she can be picked up.</p></div>
     </article>
 
-    <article class="clip">
-      <div class="screen s-aura" aria-hidden="true"><span class="cross">+</span><span class="ratio">21:9</span><span class="hp"><b></b></span></div>
-      <div class="meta"><p class="tcode">00:00:31:18</p>
+    <article class="clip" data-k="pets">
+      <div class="screen s-verity"><img class="v-tall" id="v-tall" src="img/pet-tall.webp" alt="" width="150" height="502" loading="lazy" decoding="async"><button class="v-pet" id="v-pet" type="button" aria-label="verity, the desktop pet. poke him"><i></i></button><p class="v-chat" id="v-chat" aria-live="polite"></p></div>
+      <div class="meta"><p class="tcode">00:00:19:03</p>
+        <h3>verity, the desktop pet</h3>
+        <p>the ball from the corner of this page, loose on my desktop. a real 3d ball, lit pixel by pixel, with his own voice. he's friendly. he also keeps count of every poke.</p>
+        <p class="tags">c# · 3d · sound</p></div>
+    </article>
+
+    <article class="clip" data-k="looks">
+      <div class="screen s-dc"><div class="dc-srv" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="dc-side"><div aria-hidden="true"><p class="on"># general</p><p># clips</p><p># music</p></div><div class="dc-keys"><button type="button" aria-pressed="false" aria-label="mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6v9H9zM5 11v2q0 5 7 5t7-5v-2M12 18v4"/><path class="sl" d="M3 3l18 18"/></svg></button><button type="button" aria-pressed="false" aria-label="deafen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2q0-8 8-8t8 8v2M3 14h4v6H3zM17 14h4v6h-4z"/><path class="sl" d="M3 3l18 18"/></svg></button></div></div>
+        <div class="dc-chat" aria-hidden="true"><p><b>tiana</b><br>who turned the lights off</p><p><b class="me">dependszu</b><br>new theme</p></div></div>
+      <div class="meta"><p class="tcode">00:00:26:20</p>
+        <h3>discord, in black and white</h3>
+        <p>my own discord theme, made to match this page: vcr font, scanlines, almost 700 colors swapped by hand-written rules and checked screen by screen. color only comes back when it means something.</p>
+        <p class="tags">python · themes · vcr osd mono</p></div>
+    </article>
+
+    <article class="clip" data-k="looks">
+      <div class="screen s-cl"><img class="cl-name" src="img/bg-chrome.webp" alt="" width="1600" height="403" loading="lazy" decoding="async"><div class="cl-box"><p id="cl-line" aria-live="polite">make it look cooler.</p><button class="go-btn" id="cl-send" type="button">send</button></div></div>
+      <div class="meta"><p class="tcode">00:00:40:08</p>
+        <h3>claude, in chrome</h3>
+        <p>a theme for my claude app. my chrome name sits behind the chat and the light on it follows the mouse. while claude works, a bright spot runs laps around the message box.</p>
+        <p class="tags">typescript · webgl · svg</p></div>
+    </article>
+
+    <article class="clip" data-k="games">
+      <div class="screen s-aura"><span class="cross" aria-hidden="true">+</span><span class="ratio">21:9</span><span class="hp"><b></b></span><button class="aim" id="aim" type="button" aria-label="a target"></button></div>
+      <div class="meta"><p class="tcode">00:00:52:18</p>
         <h3>project aura</h3>
         <p>a game with no source code left, only the finished build. so i take the code out, patch it, and put it back: 21:9 ultrawide, new play and pause menus, skins on character select, spawn fixes, aim sensitivity.</p>
         <p class="tags">unity · c# · patching</p></div>
     </article>
 
-    <article class="clip">
+    <article class="clip" data-k="tools">
       <div class="screen s-rpc" aria-hidden="true">
         <div class="rpc"><b class="rpc-icon"></b><div><p>playing effectcraft</p><p class="dim">editing intro comp</p><p class="dim">selection tool · ⏸ 0:03 / 0:10</p><p class="dim" id="rpc-el">00:00 elapsed</p></div></div>
       </div>
@@ -278,15 +307,23 @@
         <p class="tags">powershell · discord rpc · mcp</p></div>
     </article>
 
-    <article class="clip">
-      <div class="screen s-obs" aria-hidden="true"><p><span class="rec">●</span> replay buffer</p><div class="buf"><b id="buf"></b></div><p class="dim"><span id="buf-s">0</span>s / 60s · alt + − to save</p></div>
+    <article class="clip" data-k="looks">
+      <div class="screen s-ae" aria-hidden="true"><div class="tl-rows"><i></i><i></i><i></i></div><span class="ph"></span><span class="ae-tc">0;00;00;00</span></div>
+      <div class="meta"><p class="tcode">00:01:21:04</p>
+        <h3>video edits · after effects</h3>
+        <p>edits cut on the beat. the same rules as this page: two colors, crushed contrast, a flash on the drop, and nothing moves off the grid.</p>
+        <p class="tags">after effects · effectcraft · photoshop</p></div>
+    </article>
+
+    <article class="clip" data-k="games">
+      <div class="screen s-obs"><p><span class="rec">●</span> replay buffer</p><div class="buf"><b id="buf"></b></div><p class="dim"><span id="buf-s">0</span>s / 60s</p><button class="go-btn" id="save" type="button">save the clip</button></div>
       <div class="meta"><p class="tcode">00:01:44:27</p>
         <h3>obs, tuned</h3>
         <p>the last 60 seconds of every game, always kept. ultrawide at 60 fps on nvenc, quality-based (cqp 20) instead of a fixed bitrate, so fast fights stay sharp.</p>
         <p class="tags">obs · nvenc · cqp</p></div>
     </article>
 
-    <article class="clip">
+    <article class="clip" data-k="looks">
       <div class="screen s-site"><div class="bars" id="bars" role="group" aria-label="drum pads"><button type="button" aria-label="kick"></button><button type="button" aria-label="low cowbell"></button><button type="button" aria-label="high cowbell"></button><button type="button" aria-label="crunch"></button></div><p id="pad-say" aria-live="polite"><span id="site-bpm">140</span> bpm · 0 frameworks</p></div>
       <div class="meta"><p class="tcode">00:02:10:00</p>
         <h3>this website</h3>
@@ -342,9 +379,11 @@
 
 <script src="music/songs.js?v=6"></script>
 <script src="player.js?v=6"></script>
-<script src="tape.js?v=71"></script>
+<script src="tape.js?v=72"></script>
 <script src="bg.js?v=3"></script>
 <script src="ui.js?v=3"></script>
+<script src="clips.js?v=1"></script>
+<script src="glass.js?v=1"></script>
 <script type="module" src="games3d.js?v=50"></script>
 </body>
 </html>
