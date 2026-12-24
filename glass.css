@@ -204,10 +204,11 @@ body::before { background: linear-gradient(rgba(0,0,0,.82), rgba(0,0,0,.45) 60%,
 .pulls .pull { position: fixed; z-index: 87; left: 50%; bottom: calc(var(--deck-h) + env(safe-area-inset-bottom) + 12px); display: flex; flex-direction: column; width: min(560px, calc(100vw - 20px)); max-height: calc(100svh - var(--deck-h) - 74px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   padding: 0 14px 14px; border-radius: 36px; visibility: hidden; transform: translate(-50%, 200%); background: linear-gradient(165deg, rgba(255,255,255,.2), rgba(255,255,255,.05) 40%, rgba(255,255,255,.1)), rgba(16,16,16,.58); -webkit-backdrop-filter: blur(24px) brightness(1.15); backdrop-filter: blur(24px) brightness(1.15); box-shadow: var(--g-edge), var(--g-drop); touch-action: pan-y; }
 .pulls .pull.out { visibility: visible; will-change: transform; }
-.pull-bar { flex: none; height: 44px; margin: 0 -14px; display: grid; place-items: center; touch-action: none; -webkit-tap-highlight-color: transparent; } .pull-bar i { width: 44px; height: 5px; border-radius: 9px; background: rgba(255,255,255,.55); }
+.pull-bar { position: relative; z-index: 1; flex: none; height: 44px; margin: 0 -14px; display: grid; place-items: center; touch-action: none; -webkit-tap-highlight-color: transparent; } .pull-bar i { width: 44px; height: 5px; border-radius: 9px; background: rgba(255,255,255,.55); }
 .pulled .verity, .pulled .v-box { opacity: 0; pointer-events: none; }
-/* its tiles. the sheet already blurs, so what's on it is plain see-through */
-.pull .now { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-items: stretch; overflow-y: auto; overscroll-behavior: contain; min-height: 0; border-radius: 24px; scrollbar-width: none; } .pull .now::-webkit-scrollbar { display: none; }
+/* its tiles. the sheet already blurs, so what's on it is plain see-through.
+   .now can scroll, and anything that scrolls trims what sticks out. --room is spare space on every side (taken back by the margin), so buttons can swell without being cut off */
+.pull .now { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-items: stretch; overflow-y: auto; overscroll-behavior: contain; min-height: 0; --room: 10px; padding: var(--room); margin: calc(var(--room) * -1); border-radius: 34px; scrollbar-width: none; } .pull .now::-webkit-scrollbar { display: none; }
 .pull .now-r { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .pull .screen-v { aspect-ratio: auto; height: clamp(130px, 25svh, 320px); border-radius: 24px; box-shadow: none; touch-action: none; } .pull .sv-title { font-size: 26px; }
 .pull .big-tape { display: none; }
@@ -222,10 +223,11 @@ body::before { background: linear-gradient(rgba(0,0,0,.82), rgba(0,0,0,.45) 60%,
 @media (max-height: 700px) and (orientation: portrait) { .pull .songs button { min-height: 44px; } .pull .keys .d-btn { height: 48px; } .pull-vol { height: 46px; } .pull-vol .ic { top: 12px; } .pull .screen-v { height: 96px; } .pull .sv-title { font-size: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .pull .sv-low { bottom: 10px; } .pull .now, .pull .now-r { gap: 9px; } }
 /* computers and wide screens: two columns. the picture and the tape on the left, buttons, volume and songs on the right */
 .pull-wide .pull { width: min(900px, calc(100vw - 40px)); padding: 0 18px 18px; border-radius: 40px; } .pull-wide .pull-bar { height: 40px; margin: 0 -18px; }
-.pull-wide .pull .now { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; gap: 14px; align-items: stretch; } .pull-wide .pull .now-r { display: contents; }
+.pull-wide .pull .now { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 14px; align-items: stretch; } .pull-wide .pull .now-r { display: contents; }
 .pull-wide .pull .screen-v { grid-column: 1; grid-row: 1 / span 3; height: auto; min-height: 190px; max-height: none; }
 .pull-wide .pull .big-tape { display: block; grid-column: 1; grid-row: 4; align-self: end; justify-self: center; width: min(100%, 372px); }
-.pull-wide .pull .keys { grid-column: 2; grid-row: 1; } .pull-wide .pull .pull-vol { grid-column: 2; grid-row: 2; } .pull-wide .pull .songs { grid-column: 2; grid-row: 3 / span 2; align-self: stretch; }
+.pull-wide .pull .keys { grid-column: 2; grid-row: 1; } .pull-wide .pull .pull-vol { grid-column: 2; grid-row: 2; } .pull-wide .pull .songs { grid-column: 2; grid-row: 3 / span 2; align-self: stretch;
+  max-height: clamp(150px, calc(100svh - var(--deck-h) - 274px), 560px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.32) transparent; }   /* many songs: only the list scrolls, the buttons stay where they are */
 @media (max-height: 640px) { .pull-wide .pull .big-tape { display: none; } .pull-wide .pull .screen-v { grid-row: 1 / span 4; } }
 @media (max-height: 520px) and (orientation: landscape) {   /* a phone on its side: picture left, buttons and songs right */
   .pulls .pull { width: min(780px, calc(100vw - 20px)); max-height: calc(100svh - var(--deck-h) - 14px); padding: 0 12px 12px; border-radius: 28px; } .pull-bar { height: 30px; }
