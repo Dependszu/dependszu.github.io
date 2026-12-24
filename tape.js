@@ -824,25 +824,6 @@ function drawPhoto([f, , , , , fx, fy, trim, , gain], tw, th) {
 }
 // darker toward the board's edges, plus film grain
 const shade = (v, x, y) => { const dx = x / CW - 0.5, dy = y / CH - 0.48; return v * Math.max(0.55, 1 - (dx * dx + dy * dy) * 1.3) + (Math.random() - 0.5) * 16; };
-// deadlock shows three tags at a time, so three photos at a time play its three tag moves (style.css, TagGroove1 to 3) while the rest hold still.
-// after one 2 second loop the next three take over, on the same beat. every photo gets a turn before any goes twice
-let queue = [];
-const near = (a, b) => a.x <= b.x + b.w + 3 && b.x <= a.x + a.w + 3 && a.y <= b.y + b.h + 3 && b.y <= a.y + a.h + 3;
-function dealTags() {
-  const was = layers.map((l, n) => n).filter((n) => /\bg\d/.test(layers[n].el.className));
-  was.forEach((n) => layers[n].el.classList.remove('g1', 'g2', 'g3'));
-  if (reduce || layers.length < 6) return;
-  if (queue.length < 6) {   // refill early, so there's always a choice
-    const more = layers.map((l, n) => n).filter((n) => !queue.includes(n) && !was.includes(n));
-    for (let i = more.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [more[i], more[j]] = [more[j], more[i]]; }
-    queue.push(...more);
-  }
-  const now = [];
-  for (let g = 1; g <= 3; g++) {
-    const free = queue.findIndex((n) => !now.some((m) => near(layers[n].r, layers[m].r)));   // photos that don't touch, where possible
-    const [n] = queue.splice(Math.max(0, free), 1); now.push(n); layers[n].el.classList.add('g' + g);
-  }
-}
 function buildCollage(force) {
   // sharp on every screen: draw at the real pixel size of the screen (capped so phones stay fast)
   const B = BOARDS[board2], css = col.getBoundingClientRect().width ? wrap.offsetWidth : 500;
@@ -868,12 +849,12 @@ function buildCollage(force) {
   hitFrame = new ImageData(Uint8ClampedArray.from(d, (c, i) => (i & 3) === 3 ? c : c * 1.22 + 8), CW, CH);
   work = cx.createImageData(CW, CH);
   dmg = null;   // the damage map starts over at the new size
-  // every photo becomes its own tile, so each one can turn, zoom and light up on its own (like deadlock's hero portraits).
+  // every photo becomes its own tile, so each one can shake, zoom and light up on its own (like deadlock's hero portraits).
   // the board underneath isn't shown; the tiles copy their part of it.
   layers.forEach((l) => l.el.remove()); layers = [];
   TILES.forEach((t, n) => {
     const r = rects[n], el = document.createElement('div'), inner = document.createElement('div'), c = document.createElement('canvas');
-    el.className = 'tile' + (t[8] ? ' top' : ''); el.setAttribute('aria-hidden', 'true');
+    el.className = `tile g${n % 3 + 1}` + (t[8] ? ' top' : ''); el.setAttribute('aria-hidden', 'true');
     inner.className = 'tile-in'; c.width = r.w; c.height = r.h;
     Object.assign(el.style, { left: r.x / CW * 100 + '%', top: r.y / CH * 100 + '%', width: r.w / CW * 100 + '%', height: r.h / CH * 100 + '%' });
     inner.innerHTML = '<i class="t-light"></i><i class="t-sweep"></i>';
@@ -883,7 +864,6 @@ function buildCollage(force) {
     layers.push({ el, c, r });
   });
   focused = null; wrap.classList.remove('focus');
-  queue = []; dealTags();
   present(base);
 }
 // deal the photos again (the shuffle button, or the screen changed shape)
@@ -908,29 +888,30 @@ function cyclePhotos() {
 let cycleN = 0;
 setInterval(cyclePhotos, 4500);
 let layers = [];
-wrap.addEventListener('animationiteration', (e) => { if (e.animationName === 'TagGroove1') dealTags(); });   // the loop ended: next three
 function present(frame) {
   cx.putImageData(frame, 0, 0);
   layers.forEach(({ c, r }) => c.getContext('2d').drawImage(col, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h));
 }
 
-// one photo at a time comes forward: it turns toward you, zooms in, a light sweeps over it and follows your pointer.
-// the others dim, like the hero grid in deadlock.
+// one photo at a time comes forward: it shakes like deadlock's hero tags, zooms in, a light sweeps over it and follows your pointer.
+// the others hold still and dim, like the hero grid in deadlock.
 let focused = null;
 function focusTileAt(x, y) {
-  const hit = document.elementFromPoint(x, y), t = hit && wrap.contains(hit) ? hit.closest('.tile') : null;
+  // found by its spot on the board, not by what's drawn there: the shake moves its edges, and that would make it jump between two photos
+  const [cx0, cy0] = toCanvas({ clientX: x, clientY: y });
+  let n = -1; rects.forEach((r, i) => { if (cx0 >= r.x && cx0 < r.x + r.w && cy0 >= r.y && cy0 < r.y + r.h) n = i; });   // the top one, if two overlap
+  const t = layers[n] ? layers[n].el : null;
   if (t !== focused) {
-    if (focused) { focused.classList.remove('on'); ['--tx', '--ty', '--try', '--trx'].forEach((v) => focused.style.setProperty(v, 0)); }
+    if (focused) { focused.classList.remove('on'); focused.style.setProperty('--tx', 0); focused.style.setProperty('--ty', 0); }
     focused = t;
     wrap.classList.toggle('focus', !!t);
-    if (t) { t.classList.add('on'); t.classList.remove('reveal'); void t.offsetWidth; t.classList.add('reveal'); sfx.tick(layers.findIndex((l) => l.el === t)); }
+    if (t) { t.classList.add('on'); t.classList.remove('reveal'); void t.offsetWidth; t.classList.add('reveal'); sfx.tick(n); }
   }
   if (!t) return;
-  const r = t.getBoundingClientRect(), px = Math.max(-1, Math.min(1, (x - r.left) / r.width * 2 - 1)), py = Math.max(-1, Math.min(1, (y - r.top) / r.height * 2 - 1));
-  t.style.setProperty('--tx', px.toFixed(3)); t.style.setProperty('--ty', py.toFixed(3));
-  t.style.setProperty('--try', (px * 14).toFixed(2) + 'deg'); t.style.setProperty('--trx', (-py * 11).toFixed(2) + 'deg');
+  const r = rects[n];
+  t.style.setProperty('--tx', ((cx0 - r.x) / r.w * 2 - 1).toFixed(3)); t.style.setProperty('--ty', ((cy0 - r.y) / r.h * 2 - 1).toFixed(3));
 }
-function unfocusTiles() { focusTileAt(-1, -1); }
+function unfocusTiles() { focusTileAt(NaN, NaN); }   // nowhere
 let resizeT = 0;
 addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => {
   if (!Object.keys(pics).length) return;
@@ -955,7 +936,7 @@ wrap.addEventListener('pointermove', (e) => {
 wrap.addEventListener('pointerdown', (e) => {
   if (!base) return; [gx, gy] = toCanvas(e); hovering = e.pointerType === 'mouse'; glitch = 1; startGlitch(); hurt(gx, gy, 1.4); sfx.hiss(1); sfx.crunch(1);
   // a quick tap on a phone shows that photo for a moment
-  if (e.pointerType !== 'mouse' && !reduce) { focusTileAt(e.clientX, e.clientY); clearTimeout(tapT); tapT = setTimeout(() => { if (!wrap.classList.contains('held')) unfocusTiles(); }, 1100); }
+  if (e.pointerType !== 'mouse' && !reduce) { focusTileAt(e.clientX, e.clientY); clearTimeout(tapT); tapT = setTimeout(() => { if (!wrap.classList.contains('held')) unfocusTiles(); }, 2000); }   // 2 s: one whole shake
 });
 let tapT = 0;
 wrap.addEventListener('pointerleave', (e) => { hovering = false; lastMove = null; if (e.pointerType === 'mouse') unfocusTiles(); });
@@ -966,7 +947,7 @@ let dmg = null, DB = 8, DG = 0, DGY = 0, prevOut = null, gvx = 0, gvy = 0, melt 
 function initDamage() { DB = Math.max(6, Math.round(14 * CW / 1000)); DG = Math.ceil(CW / DB); DGY = Math.ceil(CH / DB); dmg = new Float32Array(DG * DGY); prevOut = new Uint8ClampedArray(base.data); melt = []; }
 function hurt(x, y, power) {
   if (!dmg) return;
-  const R = Math.min(CW, CH) * (0.09 + 0.11 * power), bx0 = Math.max(0, Math.floor((x - R) / DB)), bx1 = Math.min(DG - 1, Math.floor((x + R) / DB));
+  const R = Math.min(CW, CH) * (0.03 + 0.03 * power), bx0 = Math.max(0, Math.floor((x - R) / DB)), bx1 = Math.min(DG - 1, Math.floor((x + R) / DB));
   const by0 = Math.max(0, Math.floor((y - R) / DB)), by1 = Math.min(DGY - 1, Math.floor((y + R) / DB));
   for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) {
     const dx = (bx + 0.5) * DB - x, dy = (by + 0.5) * DB - y, f = 1 - Math.hypot(dx, dy) / (R * (0.75 + Math.random() * 0.5));   // ragged edge
@@ -982,14 +963,17 @@ function glitchFrame() {
   if ((glitch < 0.04 && worst === 0) || !base) {
     clearInterval(glitchTimer); glitchTimer = 0; glitch = 0;
     if (base) { present(base); prevOut.set(base.data); }
-    wrap.classList.remove('glitch', 'crushed'); col.style.translate = ''; melt = [];
+    wrap.classList.remove('glitch'); col.style.translate = ''; melt = [];
     return;
   }
   const src = base.data, d = work.data; d.set(src);
   let tile = { x: 0, y: 0, w: CW, h: CH };   // the photo under the pointer (the top one, if two overlap)
   for (const r of rects) if (gx >= r.x && gx < r.x + r.w && gy >= r.y && gy < r.y + r.h) tile = r;
+  // the glitch stays in a small patch around your pointer, and never leaves that photo
+  { const s = Math.min(CW, CH) * 0.075, x = Math.max(tile.x, Math.round(gx - s)), y = Math.max(tile.y, Math.round(gy - s * 0.7));
+    tile = { x, y, w: Math.max(1, Math.min(tile.x + tile.w, Math.round(gx + s)) - x), h: Math.max(1, Math.min(tile.y + tile.h, Math.round(gy + s * 0.7)) - y) }; }
   const k = glitch, unit = Math.min(CW, CH) / 560, t = performance.now();
-  // 1. vertical hold slips: now and then the photo under you rolls up or down
+  // 1. vertical hold slips: now and then the patch under you rolls up or down
   if (k > 0.35 && Math.random() < 0.12 * k) {
     const roll = Math.round(rand(0.1, 0.4) * tile.h) * (Math.random() < 0.5 ? 1 : -1);
     for (let y = tile.y; y < tile.y + tile.h; y++) {
@@ -1000,9 +984,9 @@ function glitchFrame() {
     const seam = tile.y + ((roll % tile.h) + tile.h) % tile.h; for (let x = tile.x; x < tile.x + tile.w; x++) { const i = (seam * CW + x) * 4; if (seam < CH) d[i] = d[i + 1] = d[i + 2] = 235; }
   }
   // 2. torn rows: wide bands near your pointer rip sideways
-  const bands = 3 + Math.round(k * 8);
+  const bands = 2 + Math.round(k * 4);
   for (let b = 0; b < bands; b++) {
-    const y0 = Math.round(gy + rand(-0.7, 0.7) * tile.h * 0.6), h = Math.round(rand(2, 22) * unit), shift = Math.round(rand(-1, 1) * tile.w * 0.35 * k);
+    const y0 = Math.round(gy + rand(-0.7, 0.7) * tile.h * 0.6), h = Math.round(rand(2, 12) * unit), shift = Math.round(rand(-1, 1) * tile.w * 0.35 * k);
     for (let y = Math.max(tile.y, y0); y < Math.min(tile.y + tile.h, y0 + h); y++) {
       const row = y * CW;
       for (let x = tile.x; x < tile.x + tile.w; x++) {
@@ -1046,9 +1030,9 @@ function glitchFrame() {
     }
   }
   // 4. melting: bright streaks drip down from where you are (pixel sorting)
-  if (hovering && Math.random() < 0.35 + 0.5 * k) melt.push({ x: Math.round(gx + rand(-1, 1) * CW * 0.08), y: Math.round(gy + rand(-1, 1) * CH * 0.03), len: 0, max: rand(40, 180) * unit * (0.4 + k), w: Math.round(rand(1, 4) * unit) });
+  if (hovering && Math.random() < 0.35 + 0.5 * k) melt.push({ x: Math.round(gx + rand(-1, 1) * CW * 0.03), y: Math.round(gy + rand(-1, 1) * CH * 0.03), len: 0, max: rand(15, 60) * unit * (0.4 + k), w: Math.round(rand(1, 4) * unit) });
   melt = melt.filter((m) => {
-    m.len = Math.min(m.max, m.len + rand(12, 30) * unit);
+    m.len = Math.min(m.max, m.len + rand(6, 14) * unit);
     const ys = Math.max(0, Math.min(CH - 1, m.y));
     for (let x = Math.max(0, m.x); x < Math.min(CW, m.x + m.w); x++) {
       const top = Math.max(src[(ys * CW + x) * 4], 150);
@@ -1058,16 +1042,16 @@ function glitchFrame() {
   }).slice(-40);
   // 5. lost tracking: a band of white noise rolling across the picture
   if (k > 0.2) {
-    const ty = tile.y + Math.round((beatN * 37 + t / 5) % tile.h), th = Math.round(rand(5, 18) * unit);
+    const ty = tile.y + Math.round((beatN * 37 + t / 5) % tile.h), th = Math.round(rand(3, 8) * unit);
     for (let y = ty; y < Math.min(tile.y + tile.h, ty + th); y++) for (let x = tile.x; x < tile.x + tile.w; x++) {
       const i = (y * CW + x) * 4; d[i] = d[i + 1] = d[i + 2] = Math.random() < 0.5 ? Math.random() * 255 : d[i] * 0.3;
     }
   }
-  // 6. dropped lines across the whole collage
-  for (let n = 0; n < Math.round(k * 6); n++) { const y = Math.floor(rand(0, CH)), o = y * CW * 4; for (let x = 0; x < CW; x++) { const i = o + x * 4; d[i] = d[i + 1] = d[i + 2] = Math.random() < 0.1 ? 200 : 0; } }
+  // 6. dropped lines across the patch
+  for (let n = 0; n < Math.round(k * 2); n++) { const y = Math.floor(rand(tile.y, tile.y + tile.h)), o = y * CW * 4; for (let x = tile.x; x < tile.x + tile.w; x++) { const i = o + x * 4; d[i] = d[i + 1] = d[i + 2] = Math.random() < 0.1 ? 200 : 0; } }
   prevOut.set(d);
   present(work);
-  wrap.classList.add('glitch'); wrap.classList.toggle('crushed', worst > 0.7);
+  wrap.classList.add('glitch');
   col.style.translate = `${rand(-5, 5) * k}px ${rand(-2, 2) * k}px`;
   gvx *= 0.6; gvy *= 0.6;
 }
@@ -1282,7 +1266,7 @@ function depthTilt(el, zone, maxDeg, onHold = () => {}, onRelease = () => {}) {
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && !running) { running = true; requestAnimationFrame(frame); } }).observe(el);
 }
 if (!reduce) {
-  depthTilt(wrap, wrap.closest('figure'), 5, focusTileAt, unfocusTiles);   // the board turns gently; each photo does the big move
+  depthTilt(wrap, wrap.closest('figure'), 0, focusTileAt, unfocusTiles);   // 0: the board never tilts, only its depth moves
   depthTilt($('#hero-grid'), $('#main'), 7, (x, y) => lightHolliday(x, y), () => { lightHolliday(-1, -1); lastHold = performance.now(); });
 }
 

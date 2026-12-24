@@ -29,10 +29,35 @@ const letters = (() => {
     }
     return best;
   }
+  // the start screen: a tidy block. every letter is the same size, the big D is brought down to the height of the others, and all rows share
+  // one left edge and one right edge (the shorter rows get a little more air between letters)
+  const fit = (l) => l.i ? 1 : 0.793, upOf = (l) => l.i ? l.up : 0;
+  function solveStart(w, h) {
+    let best = null; const n = L.length, gap = h * 0.035;
+    for (let cut = 0; cut < 1 << (n - 1); cut++) {
+      const rows = [[L[0]]]; for (let i = 1; i < n; i++) cut >> (i - 1) & 1 ? rows.push([L[i]]) : rows[rows.length - 1].push(L[i]);
+      const len = rows.map((r) => r.length); if (rows.length > 4 || Math.max(...len) - Math.min(...len) > 1) continue;
+      const R = rows.map((r) => { const nat = r.reduce((a, l) => a + (l.w - PAD * 2) * fit(l) + 14, -14), top = Math.min(...r.map(upOf)), bot = Math.max(...r.map((l) => upOf(l) + (l.h - PAD * 2) * fit(l))); return { r, nat, top, hh: bot - top }; });
+      const most = Math.max(...R.map((q) => q.nat)), s = Math.min(1.9, w / most, (h - gap * (rows.length - 1)) / R.reduce((a, q) => a + q.hh, 0)), score = s * Math.pow(0.95, rows.length - 1);
+      if (!best || score > best.score) { for (const q of R) { q.s = s; q.space = q.r.length > 1 ? (most - q.nat) * s / (q.r.length - 1) : 0; } best = { score, R, gap }; }
+    }
+    return best;
+  }
+  function layoutStart(jump) {
+    const top = innerHeight * 0.06, h = innerHeight - top - Math.max(120, innerHeight * 0.24), w = Math.min(W - Math.max(22, W * 0.08) * 2, 1700), a = solveStart(w, h);
+    let y = top + (h - a.R.reduce((t, q) => t + q.s * q.hh, 0) - a.gap * (a.R.length - 1)) / 2;
+    for (const q of a.R) {
+      let x = (W - q.nat * q.s - q.space * (q.r.length - 1)) / 2;
+      for (const l of q.r) { const f = fit(l), lw = (l.w - PAD * 2) * f * q.s; l.tx = x + lw / 2; l.ty = y + (upOf(l) - q.top + (l.h / 2 - PAD) * f) * q.s; l.ts = q.s * f; x += lw + 14 * q.s + q.space; if (jump || !placed) { l.px = l.tx; l.py = l.ty; l.s = l.ts; l.r = 0; l.vx = l.vy = l.vs = l.vr = 0; } }
+      y += q.s * q.hh + a.gap;
+    }
+    placed = true;
+  }
   function layout(jump) {
-    const top = home ? 58 : innerHeight * 0.05, bottom = home ? deck.offsetHeight + 14 : Math.max(120, innerHeight * 0.24), side = Math.max(14, W * (home ? 0.028 : 0.07));
-    const w = Math.min(W - side * 2, home ? 2600 : 1700), h = (home ? H : innerHeight) - top - bottom, a = solve(w, h, home ? (W / H > 2 ? 1.15 : 0.6) : 0.06, home ? 0.97 : 0.9);
-    const total = a.R.reduce((t, q) => t + q.s * q.hh, 0) + a.gap * (a.R.length - 1), slack = home ? Math.min(h * 0.09, (h - total) / (a.R.length + 1)) : 0; let y = top + (h - total - slack * (a.R.length - 1)) / 2;
+    if (!home) return layoutStart(jump);
+    const top = 58, bottom = deck.offsetHeight + 14, side = Math.max(14, W * 0.028);
+    const w = Math.min(W - side * 2, 2600), h = H - top - bottom, a = solve(w, h, W / H > 2 ? 1.15 : 0.6, 0.97);
+    const total = a.R.reduce((t, q) => t + q.s * q.hh, 0) + a.gap * (a.R.length - 1), slack = Math.min(h * 0.09, (h - total) / (a.R.length + 1)); let y = top + (h - total - slack * (a.R.length - 1)) / 2;
     for (const q of a.R) {
       const wide = q.nat * q.s + q.space * (q.r.length - 1); let x = (W - wide) / 2;
       for (const l of q.r) { const lw = (l.w - PAD * 2) * q.s; l.tx = x + lw / 2; l.ty = y + (l.up - q.top + l.h / 2 - PAD) * q.s; l.ts = q.s; x += lw + 8 * q.s + q.space; if (jump || !placed) { l.px = l.tx; l.py = l.ty; l.s = l.ts; l.r = 0; l.vx = l.vy = l.vs = l.vr = 0; } }
@@ -104,11 +129,11 @@ const letters = (() => {
       const b = lv ? lv[(l.i * 2) % 16] / 255 * loud : 0; l.lvl += (b - l.lvl) * (b > l.lvl ? 0.6 : 0.12);   // each letter follows its own slice of the music
       if (reduce) { l.px = l.tx; l.py = l.ty; l.s = l.ts; l.r = 0; }
       else {
-        const K = 34, C = 7.4, zz = (home ? l.z : 0.5 + l.z * 0.3) * Math.min(1, l.ts * 1.3), fx = l.tx + Math.sin(T * 0.31 + l.i * 1.7) * 7 * zz - mx * 34 * zz, fy = l.ty + Math.cos(T * 0.27 + l.i * 2.3) * 7 * zz - my * 26 * zz + (home ? scrollV * l.z * 0.9 : 0), fr = Math.sin(T * 0.23 + l.i) * 0.018 + scrollV * 0.0007 * (l.i % 2 ? 1 : -1);
+        const K = 34, C = 7.4, i = home ? l.i : 0, zz = home ? l.z * Math.min(1, l.ts * 1.3) : 0.35, fx = l.tx + Math.sin(T * 0.31 + i * 1.7) * 7 * zz - mx * 34 * zz, fy = l.ty + Math.cos(T * 0.27 + i * 2.3) * 7 * zz - my * 26 * zz + (home ? scrollV * l.z * 0.9 : 0), fr = home ? Math.sin(T * 0.23 + l.i) * 0.018 + scrollV * 0.0007 * (l.i % 2 ? 1 : -1) : 0;   // on the start screen they all drift as one, so they stay in line
         l.vx += ((fx - l.px) * K - l.vx * C) * dt; l.vy += ((fy - l.py) * K - l.vy * C) * dt; l.vs += ((l.ts - l.s) * K - l.vs * C) * dt; l.vr += ((fr - l.r) * K - l.vr * C) * dt;
         l.px += l.vx * dt; l.py += l.vy * dt; l.s += l.vs * dt; l.r += l.vr * dt;
       }
-      const s = Math.max(0.01, l.s) * (1 + l.lvl * 0.07 + kick * 0.02);
+      const s = Math.max(0.01, l.s) * (1 + l.lvl * (home ? 0.07 : 0.03) + kick * 0.02);
       gl.uniform1f(U.amb, amb * (1 + l.lvl * 0.9)); gl.uniform1f(U.spot, spot); gl.uniform2f(U.size, l.w, l.h); gl.uniform4f(U.pos, l.px, l.py, s, l.r); gl.uniform4f(U.box, l.x / 2048, l.y / 1024, l.w / 2048, l.h / 1024); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
   }
