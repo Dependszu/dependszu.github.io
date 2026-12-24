@@ -11,6 +11,8 @@ Black and white only, scanlines on everything, and the whole page moves on one b
 - `music/` — the songs, and `songs.js`, the list
 - `tape.js` — the start, the beat, the photo wall, the picture dots, the music deck
 - `glass.css`, `glass.js` — the liquid glass look (loads after `style.css`)
+- `pull.js` — the player you pull up on phones and tall screens
+- `physics.js` — how the chess pieces fall
 - `clips.js` — the clips: the tabs and the small screens
 - `ui.js` — the cassette, the song list and small things to play with
 - `games3d.js` — the 3D board

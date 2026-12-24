@@ -110,6 +110,9 @@ const sfx = (() => {
     // landing on a card: a deep, soft thud
     thock(p = 1) { if (!ok('thock', 90)) return; const o = osc(), n = lp(0.06);
       play(0.35, (t) => thud(o, t, 90 * p, 42, 25, 12) + n(rnd()) * Math.exp(-t * 60), 0.55); },
+    // a chess piece landing: a small stone knock, softer and lower the slower it hits
+    clack(p = 1) { if (!ok('clack', 45)) return; const a = osc(), b = osc(), n = lp(0.3), f = 330 + 260 * p + Math.random() * 120;
+      play(0.08, (t) => (Math.sin(a(f)) * 0.7 + Math.sin(b(f * 2.71)) * 0.3) * Math.exp(-t * 75) + n(rnd()) * Math.exp(-t * 220) * 0.6, 0.08 + 0.2 * p); },
     // buttons and links: a dull click, like a tape-deck button
     blip(f = 1200) { if (!ok('blip', 40)) return; const o = osc(), n = lp(0.25), p = 80 + f / 10;
       play(0.08, (t) => Math.sin(o(p)) * Math.exp(-t * 60) * 0.7 + n(rnd()) * Math.exp(-t * 160), 0.3); },

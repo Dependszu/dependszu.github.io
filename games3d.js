@@ -6,11 +6,12 @@
 //   then "develop queen": she rises, the green square warning shows, she crashes down: a dome-shaped
 //   shockwave, the 7x7 area's squares and pieces are thrown into the air tumbling, the whole floor lights up
 //   in a mint-and-teal checkerboard, and squares heave up one by one along 8 lines in puffs of green smoke,
-//   knocking over every black piece they reach. "develop queen." the queen stays, glowing; clicking her is in tape.js.
+//   and every piece left on the board falls for real (physics.js): it tips, rolls and bumps the others, and always stays on the board. "develop queen." the queen stays, glowing; clicking her is in tape.js.
 // the scene is drawn bigger than the board, so things fly out past its frame.
 // tape.js runs the rules and sounds; this file only draws. if 3D can't run, the flat chrome pieces stay.
 import * as THREE from './lib/three/three.module.js';
 import { GLTFLoader } from './lib/three/GLTFLoader.js';
+import { makePhysics } from './physics.js?v=1';
 
 const board = document.getElementById('board');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -111,7 +112,7 @@ function start() {
   Promise.all(jobs).then(breathe).then(build).then(warm).catch(() => {});
 
   let T = 1, O = 5, tiles = [], pieces = [], hot = [], king, kingGlow, kingAura, telegraph, orb, dome, waves = [], slabs = [], shake = 0;   // king = the crystal queen the four become
-  let vortex, dust, embers, dustV;
+  let vortex, dust, embers, dustV, phys = null, loud = 0;
   const at = (f, r, y = 0) => new THREE.Vector3((f - 3.5) * T, y, (4.5 - r) * T);   // file a=0..h=7, rank 1..8
   const C = { f: 3.5, r: 4.5 };   // the ult hits the exact middle of the board (where d4, e4, d5 and e5 meet)
   const MID = [[3, 4], [4, 4], [3, 5], [4, 5]];   // those four squares: [file, rank]
@@ -130,6 +131,37 @@ function start() {
     const p = new THREE.Points(geo, new THREE.PointsMaterial(additive({ map, size: size * T, color: GLOW, opacity: 0 })));
     p.frustumCulled = false; scene.add(p); return p;
   }
+
+  // every point of a model, with its foot at the bottom
+  function outline(grp) {
+    const pts = [], v = new THREE.Vector3(); grp.updateMatrixWorld(true);
+    grp.traverse((o) => { if (!o.isMesh) return; const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); pts.push(v.x, v.y, v.z); } });
+    return pts;
+  }
+  // how high a square stands at moment t after the crash. the picture and the physics both use this, so pieces really are thrown by the floor
+  function floorY(tl, t) {
+    const h = t - IMPACT; if (h < 0) return 0; let y = 0;
+    if (tl.d <= 3) { const k = (1.1 - tl.d * 0.15) * tl.lift; y += bump(h / 900) * T * 2.3 * k + bump((h - 900) / 260) * T * 0.18 * k; }   // the area: thrown into the air, then slammed back down
+    for (const wv of WAVES) { const u = (h - wv.at) / WAVE_MS; if (u > 0 && u < 1) y += Math.exp(-(((tl.rad - 0.4 - wv.reach * ease(Math.min(1, u * 1.15))) / 0.75) ** 2)) * (1 - u) * T * wv.amp; }   // each ring lifts the floor as it rolls under it
+    return y + bump((t - tl.pop) / 440) * T * 1.5;   // the lines: one square at a time heaves up
+  }
+  // the throws: at the crash everything near her flies up and out, and later each square on the lines kicks what stands on it
+  const K = { out: 0.2, near: 1.8, up: 4.5, line: 0.8 };   // speeds, in squares a second: out at the edge, extra out near her, up, and out when a line kicks
+  function throwPieces(t) {
+    for (const b of phys.bodies) {
+      const p = b.p, sd = b.seed;
+      if (!b.popped && t >= IMPACT) {
+        b.popped = 1; const dx = b.x[0], dz = b.x[2], l = Math.hypot(dx, dz) || 1, near = Math.max(0, 1.25 - l / (5.5 * T)), out = K.out + K.near * near;
+        phys.toss(b, dx / l * out + Math.sin(sd * 5) * 0.6, K.up + 6 * near, dz / l * out + Math.cos(sd * 4) * 0.6, Math.sin(sd) * 7 * near + dz / l * 1.6, Math.sin(sd * 3) * 4, Math.cos(sd) * 7 * near - dx / l * 1.6); p.heat = 0.5 + near;
+      }
+      if (b.popped === 1 && t >= LINES) {
+        const f = Math.round(b.x[0] / T + 3.5), r = Math.round(4.5 - b.x[2] / T), tl = tiles[r - 1] && tiles[r - 1][f]; if (!tl || !tl.line || t < tl.pop) continue;
+        b.popped = 2; if (b.x[1] > floorY(tl, t) + 1.2 * T) continue; const l = Math.hypot(b.x[0], b.x[2]) || 1;
+        phys.toss(b, b.x[0] / l * K.line, 6, b.x[2] / l * K.line, Math.sin(sd * 2) * 5 + b.x[2] / l * 2, Math.cos(sd * 6) * 3, Math.cos(sd * 2) * 5 - b.x[0] / l * 2); p.heat = 0.9;
+      }
+    }
+  }
+  function knock(v, b, c) { loud = Math.max(loud, v); b.p.heat = Math.max(b.p.heat, Math.min(0.7, v * 0.05)); if (c) c.p.heat = Math.max(c.p.heat, Math.min(0.7, v * 0.05)); }
 
   function build() {
     T = Math.max(...NAMES.map((n) => tpl.white[n].userData.foot)) / 0.72;
@@ -178,7 +210,7 @@ function start() {
       box(0.3 * T, rimH + 0.4 * T, 0.3 * T, brass, sx * (O - 0.1 * T), rimY - 0.2 * T, sz * (O - 0.1 * T));
       const b = new THREE.Mesh(triGeo, brass); b.rotation.x = -Math.PI / 2; b.scale.set(-sx * 0.7, sz * 0.7, 1); b.position.set(sx * (O + 0.25 * T), low + 0.01 * T, sz * (O + 0.25 * T)); scene.add(b);
     }
-    board.userData = { brass };
+    board.userData = { brass, get phys() { return phys; }, throwPieces, K };
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(O * 6, O * 6), new THREE.ShadowMaterial({ opacity: 0.55 }));
     ground.rotation.x = -Math.PI / 2; ground.position.y = low - 0.38 * T; ground.receiveShadow = true; scene.add(ground);
 
@@ -189,6 +221,12 @@ function start() {
       addPiece('white', BACK[f], f, 1, f === 5 ? 'bishop' : f === 6 ? 'knight' : f === 7 ? 'rook' : null);
       addPiece('white', 'pawn', f, 2, f === 4 ? 'pawn' : null);
     }
+    // the ones that stay on the board can really fall. their shapes are measured from the models
+    phys = makePhysics({ T, inner: 4 * T, hit: knock,
+      floor(x, z, t) { const f = Math.round(x / T + 3.5), r = Math.round(4.5 - z / T); return floorY(tiles[Math.max(0, Math.min(7, r - 1))][Math.max(0, Math.min(7, f))], t); } });
+    const shapes = {}, shapeOf = (side, n) => shapes[side + n] || (shapes[side + n] = phys.measure(outline(tpl[side][n])));
+    for (const p of pieces) if (!p.hot) { p.body = phys.add(shapeOf(p.side, p.name), p.home, p.rot, p.seed); p.body.p = p; p.heat = 0; }
+    const q = shapeOf('white', 'queen'); phys.queen = { h: q.h * KING_SCALE, r: q.r.map((v) => v * KING_SCALE) };
     hot = ['pawn', 'bishop', 'knight', 'rook'].map((n) => pieces.find((p) => p.hot === n));
     hot.forEach((p, i) => {
       p.btn = buttons[p.hot]; p.a0 = Math.PI * 0.75 + i * Math.PI / 2;   // where each one joins the orbit
@@ -310,14 +348,25 @@ function start() {
     return best;
   }
   const kingHit = () => board.classList.contains('done') && (ray.intersectObject(king, true).length > 0 || ray.intersectObjects(MID.map(([f, r]) => tiles[r - 1][f].m)).length > 0);
+  // after the ult: a fallen piece in front of the queen can be flicked
+  function looseHit() {
+    if (!falling || !board.classList.contains('done')) return null;
+    const h = phys.pick(ray.ray.origin, ray.ray.direction); if (!h) return null;
+    const k = ray.intersectObject(king, true)[0]; return k && k.distance < h.far ? null : h.body;
+  }
+  function flick(b) {
+    const d = ray.ray.direction, l = Math.hypot(d.x, d.z) || 1, r = Math.random;
+    phys.toss(b, d.x / l * 1.6 + r() - 0.5, 6.5, d.z / l * 1.6 + r() - 0.5, (r() - 0.5) * 16, (r() - 0.5) * 8, (r() - 0.5) * 16); b.p.heat = 1;
+    if (typeof sfx !== 'undefined' && sfx.clack) sfx.clack(0.6);
+  }
   board.addEventListener('pointermove', (e) => {
-    if (!king) return; aim(e); hover = pick(); overKing = kingHit();
-    board.style.cursor = (hover && !hover.btn.classList.contains('on')) || overKing ? 'pointer' : '';
+    if (!king) return; aim(e); hover = pick(); const loose = looseHit(); overKing = !loose && kingHit();
+    board.style.cursor = (hover && !hover.btn.classList.contains('on')) || overKing || loose ? 'pointer' : '';
   });
   board.addEventListener('pointerleave', () => { hover = null; overKing = false; });
   board.addEventListener('click', (e) => {
     if (!king || e.target === kingBtn || e.target.closest('.piece')) return;
-    aim(e); if (kingHit()) { kingBtn.click(); return; } const p = pick(); if (p) p.btn.click();
+    aim(e); const loose = looseHit(); if (loose) { flick(loose); return; } if (kingHit()) { kingBtn.click(); return; } const p = pick(); if (p) p.btn.click();
   });
   board.addEventListener('focusin', (e) => { focus = hot.find((p) => p.btn === e.target) || null; if (e.target === kingBtn) overKing = true; });
   board.addEventListener('focusout', () => { focus = null; overKing = false; });
@@ -329,7 +378,9 @@ function start() {
   function wake() { if (ready && seen && !document.hidden) { if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(frame); } } else { cancelAnimationFrame(raf); raf = 0; } }
   function frame(now) { raf = requestAnimationFrame(frame); draw(now); }
 
+  let falling = false;
   function resetScene() {
+    falling = false;
     for (const p of pieces) { p.g.visible = true; p.g.position.copy(p.home); p.g.rotation.set(0, p.rot, 0); p.g.scale.setScalar(1); setGlow(p.g, 0); if (p.trail) { p.trail.length = 0; p.ghosts.forEach((g) => { g.visible = false; }); } }
     king.visible = false; orb.visible = false; dome.visible = false; slabs.forEach((sb) => { sb.m.visible = false; });
     for (const m of [kingGlow, kingAura, telegraph, vortex, dust, embers, ...waves.flatMap((v) => [v.w, v.glow])]) m.material.opacity = 0;
@@ -385,21 +436,21 @@ function start() {
         }
         const h = t - IMPACT;
         if (h >= 0) {
+          y = floorY(tl, t);
           // the whole floor lights up: a mint-and-teal checkerboard that slowly fades
           glow = Math.max(glow, 1.15 * Math.max(0, 1 - h / 1900) * ((tl.f + tl.r) % 2 ? 1 : 0.5));
           if (tl.d <= 3) {   // the area: thrown high into the air, tumbling, then slammed back down
             const u = h / 900, k = (1.1 - tl.d * 0.15) * tl.lift, b = bump(u);
-            y += b * T * 2.3 * k; rx = b * tl.tx * k; rz = b * tl.tz * k; ry = b * tl.ty * k;
-            y += bump((h - 900) / 260) * T * 0.18 * k;
+            rx = b * tl.tx * k; rz = b * tl.tz * k; ry = b * tl.ty * k;
             glow = Math.max(glow, 2.6 * Math.max(0, 1 - h / 1100) * k);
           }
-          for (const wv of WAVES) {   // each ring lifts the floor as it rolls under it
+          for (const wv of WAVES) {   // each ring tilts and lights the floor as it rolls under it
             const u = (h - wv.at) / WAVE_MS; if (u <= 0 || u >= 1) continue;
             const R = 0.4 + wv.reach * ease(Math.min(1, u * 1.15)), k = Math.exp(-(((tl.rad - R) / 0.75) ** 2)) * (1 - u);
-            y += k * T * wv.amp; rx += k * Math.sin(tl.ang) * 0.12; rz -= k * Math.cos(tl.ang) * 0.12; glow = Math.max(glow, k * 1.6);
+            rx += k * Math.sin(tl.ang) * 0.12; rz -= k * Math.cos(tl.ang) * 0.12; glow = Math.max(glow, k * 1.6);
           }
           const pu = (t - tl.pop) / 440;   // the lines: one square at a time heaves up
-          if (pu > 0) { y += bump(pu) * T * 1.5; rx += bump(pu) * tl.tz * 0.35; rz += bump(pu) * tl.tx * 0.35; glow = Math.max(glow, 2.6 * Math.max(0, 1 - (t - tl.pop) / 650)); }
+          if (pu > 0) { rx += bump(pu) * tl.tz * 0.35; rz += bump(pu) * tl.tx * 0.35; glow = Math.max(glow, 2.6 * Math.max(0, 1 - (t - tl.pop) / 650)); }
           if (tl.line && t > tl.pop + 650) glow = Math.max(glow, 0.14);   // a faint green scar stays on the lines
           const ru = (t - tl.pop) / 480; tl.ring.visible = ru > 0 && ru < 1;
           if (tl.ring.visible) { const sc = T * (0.55 + ru * 1.1); tl.ring.scale.set(sc, sc, 1); tl.ring.position.set(tl.m.position.x, y + T * 0.05, tl.m.position.z); tl.ring.material.opacity = (1 - ru); }
@@ -412,9 +463,16 @@ function start() {
       tl.m.material.emissiveIntensity = glow * ((tl.f + tl.r) % 2 ? 0.75 : 1.6);
     }
 
-    // ---- everything else rides the squares; the crash throws them; the lines knock black pieces over ----
+    // ---- everything else rides the squares until the crash. from then on it's real physics ----
+    const fall = merge && !reduce && t >= IMPACT;
+    if (fall) {
+      if (!falling) { falling = true; phys.reset(IMPACT - 10); }
+      phys.run(t, throwPieces);
+      if (loud > 2.5 && t > IMPACT + 500 && typeof sfx !== 'undefined' && sfx.clack) sfx.clack(Math.min(1, loud / 12)); loud = 0;   // stone on stone
+    }
     for (const p of pieces) {
       if (p.hot) continue;
+      if (fall) { phys.place(p.body, p.g.position, p.g.quaternion); p.heat *= Math.pow(0.12, dt); setGlow(p.g, p.heat < 0.01 ? 0 : p.heat); continue; }
       const tl = p.tile, h = t - IMPACT, sd = p.seed;
       let y = tl.y, rx = 0, ry = p.rot, rz = 0;
       if (merge && !reduce && h > 0 && tl.d <= 3) { const u = h / 1000, b = bump(u); y += b * T * 2.4 * (1.15 - tl.d * 0.15); rx += b * Math.sin(sd) * 2.6; rz += b * Math.cos(sd) * 2.6; ry += u < 1 ? u * Math.sin(sd * 3) * 9 : Math.sin(sd * 3) * 9; }
