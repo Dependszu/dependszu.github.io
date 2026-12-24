@@ -124,7 +124,9 @@ body::before { background: linear-gradient(rgba(0,0,0,.82), rgba(0,0,0,.45) 60%,
 .s-tiana .win::before { content: ""; position: absolute; left: 14px; top: 11px; width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,.6); box-shadow: 15px 0 rgba(255,255,255,.35), 30px 0 rgba(255,255,255,.2); }
 .t-pet { position: absolute; left: 0; bottom: 24%; height: 68%; aspect-ratio: 300 / 340; padding: 0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; will-change: transform; }
 .t-pet:active { cursor: grabbing; }
-.t-pet i { position: absolute; inset: 0; background: url("img/pet-tiana.webp") 0 0 / 800% 100%; filter: grayscale(1) contrast(1.08); transition: filter 400ms; transform-origin: 50% 100%; }
+.t-pet i { position: absolute; inset: 0; background: url("img/pet-tiana.webp?v=2") 0 0 / 800% 100%; filter: grayscale(1) contrast(1.08); transition: filter 400ms; transform-origin: 50% 100%; }
+.t-pet canvas { position: absolute; left: 14.667%; top: 19.412%; width: 72%; height: 80.588%; display: none; }   /* her with headphones on (clips.js) */
+.t-pet i.tunes { background-size: 0 0; } .t-pet i.tunes canvas { display: block; }
 .t-pet.walk i { animation: t-walk 420ms steps(2) infinite; }
 @keyframes t-walk { 0% { rotate: -2.5deg; } 50% { rotate: 2.5deg; } }
 .t-pet.land i { animation: t-land 420ms var(--spring); } @keyframes t-land { 0% { scale: 1.16 .8; } 45% { scale: .95 1.05; } }

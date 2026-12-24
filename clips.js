@@ -28,17 +28,36 @@ document.querySelectorAll('.clip[data-k="pets"]').forEach((c) => {
 
 /* ---------- tiana: tap her, or pick her up and let go ---------- */
 (() => {
-  const box = $('.s-tiana'), pet = $('#t-pet'), art = pet.querySelector('i'), say = $('#t-say'), POSE = { idle: 0, smug: 1, cross: 2, happy: 3, fall: 4, sleep: 5, walk: 6, wow: 7 };
+  const box = $('.s-tiana'), pet = $('#t-pet'), art = pet.querySelector('i'), say = $('#t-say'), POSE = { idle: 0, smug: 1, cross: 2, happy: 3, fall: 4, sleep: 5, walk: 6, wow: 7, jump: 3 };
   let x = 0, y = 0, vx = 0, vy = 0, W = 0, room = 0, grab = null, run = 0, face = 1, seen = false, sayT = 0, poseT = 0, quiet = performance.now(), taps = 0, top = 0;
   const put = () => { pet.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; };
-  const pose = (p, ms) => { clearTimeout(poseT); art.style.backgroundPositionX = POSE[p] / 7 * 100 + '%'; art.style.transform = p === 'walk' || p === 'smug' ? `scaleX(${face})` : ''; if (ms) poseT = setTimeout(() => pose('idle'), ms); };
+  const pose = (p, ms) => { clearTimeout(poseT); cur = p; paint(); wake(); art.style.backgroundPositionX = POSE[p] / 7 * 100 + '%'; art.style.transform = p === 'walk' || p === 'smug' ? `scaleX(${face})` : ''; if (ms) poseT = setTimeout(() => pose('idle'), ms); };
   const talk = (t) => { say.textContent = t; say.classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => say.classList.remove('on'), 2400); };
+  // her headphones: pictures made from the pet itself (topics/personal-website/tiana_pet.py in the notebook), drawn on a canvas inside her. M: where each move starts
+  const M = { nod: 0, groove: 24, hands: 48, on: 72, smug: 77, cross: 78, happy: 79, jump: 80, walk: 81 }, PER = 12, ACROSS = 12, CW = 216, CH = 274, LOUD = 0.4;   // PER: pictures for each beat. LOUD: from here she dances instead of nodding
+  const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true }), sheet = new Image(); cv.width = CW; cv.height = CH; art.append(cv);
+  let cur = 'idle', move = 'nod', hp = 0, ready = null, shown = -1, raf = 0, last = 0, dropAt = -1e9;   // hp: how far the headphones are on, 0 to 1
+  function load() { if (sheet.src) return; sheet.src = 'img/pet-tiana-music.webp?v=1'; sheet.decode().then(() => window.createImageBitmap ? createImageBitmap(sheet) : sheet).then((b) => { ready = b; wake(); }).catch(() => sheet.removeAttribute('src')); }   // unpacked once and kept, so drawing her never makes the page hiccup. didn't arrive? it asks again the next time she comes near
+  function cell() {   // which picture to show right now, or -1 for the normal ones
+    if (cur === 'fall' || cur === 'wow' || cur === 'sleep') hp = 0;
+    if (hp <= 0) return -1; if (cur === 'idle' && hp < 1) return M.on + Math.min(4, Math.floor(hp * 5)); if (cur !== 'idle' && hp < 0.5) return -1;
+    const s = SONGS[song], b = (music.time - (s.start || 0)) / 60 * s.bpm, two = b - 2 * Math.floor(b / 2);   // two beats make one full sway
+    if (cur === 'idle') return reduce ? M.nod + 2 * PER - 1 : M[move] + Math.min(2 * PER - 1, Math.floor(two * PER));
+    return cur === 'walk' ? M.walk + (playing ? Math.min(3, Math.floor(Math.exp(-(two % 1) * 420 / s.bpm) * 4)) : 0) : M[cur];
+  }
+  function paint() { const k = cell(); if (k === shown) return; shown = k; art.classList.toggle('tunes', k >= 0); if (k < 0) return; g.clearRect(0, 0, CW, CH); g.drawImage(ready, k % ACROSS * CW, Math.floor(k / ACROSS) * CH, CW, CH, 0, 0, CW, CH); }
+  function frame(now) {
+    const on = ready && (playing || (starting && hp > 0)); feel.tick(now); hp = Math.min(1, Math.max(0, hp + (on ? 1 : -1) * Math.min(0.05, (now - last) / 1000) / 0.3)); last = now; paint();
+    raf = seen && (on || hp > 0) ? requestAnimationFrame(frame) : 0;   // sleeps when she's out of sight or there's nothing to hear
+  }
+  function wake() { if (raf || reduce || !seen || !ready) return; last = performance.now(); raf = requestAnimationFrame(frame); }
+  new IntersectionObserver((es) => { if (es[es.length - 1].isIntersecting) load(); }, { rootMargin: '900px' }).observe(box);
   function fit() { W = box.clientWidth - pet.offsetWidth; room = -(pet.offsetTop + pet.offsetHeight * 0.1); x = Math.min(Math.max(x || W / 2, 0), W); y = Math.max(y, room); put(); }
   new ResizeObserver(fit).observe(box);
   const stop = () => { run++; pet.classList.remove('walk'); };
   function walk() { stop(); const my = run, to = rand(0, W), dir = to > x ? 1 : -1; face = dir; pose('walk'); pet.classList.add('walk'); let t = performance.now();
     (function go(now) { if (my !== run) return; const dt = Math.min(0.04, Math.max(0, (now - t) / 1000)); t = now; x += dir * dt * 46; put(); if ((to - x) * dir > 0) requestAnimationFrame(go); else { stop(); pose('idle'); } })(t); }
-  function fall() { stop(); const my = run; let t = performance.now(); pose('fall');
+  function fall(how = 'fall') { stop(); const my = run; let t = performance.now(); pose(how);
     (function go(now) { if (my !== run) return; const dt = Math.min(0.04, Math.max(0, (now - t) / 1000)); t = now; vy += 2300 * dt; x += vx * dt; y += vy * dt; if (y < room) { y = room; vy = Math.max(0, vy); } top = Math.min(top, y);
       if (x < 0 || x > W) { x = Math.min(Math.max(x, 0), W); vx *= -0.5; }
       if (y >= 0) { y = 0; put(); const high = top < room * 0.55; vx = vy = 0; if (!reduce) replay(pet, 'land'); sfx.thock(0.5);
@@ -57,16 +76,22 @@ document.querySelectorAll('.clip[data-k="pets"]').forEach((c) => {
   pet.addEventListener('click', (e) => { if (e.detail === 0) tap(); });   // keyboard
   function tap() { stop(); const p = ['happy', 'smug', 'cross'][taps++ % 3]; pose(p, 2400); if (!reduce) replay(pet, 'land'); sfx.tick(taps);
     talk({ happy: pick(['well, howdy.', 'hey, you.']), smug: pick(["i know. i'm cute.", 'took you long enough.']), cross: pick(['hands off the hat.', 'one more poke. try me.']) }[p]); }
-  new IntersectionObserver(([e]) => { seen = e.isIntersecting; }).observe(box);
-  // while a song plays she dances: a step on every beat, a new move every four, then a little walk or a breather. stop the music and she's not amused
-  let dancing = false;
-  if (!reduce) onBeat((n) => {
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; wake(); }).observe(box);
+  // while a song plays she listens, just like the pet on the desktop: headphones on, the rings flash and she nods on every beat. loud parts make her dance.
+  // when the music stops they come off, and she's not amused
+  let dancing = false, saidAt = -1e9;
+  onBeat((n) => {
+    if (reduce) { hp = playing && ready ? 1 : 0; paint(); return; }   // calm mode: she wears them, but stands still
+    const now = performance.now();
     if (!playing) { if (dancing && !starting) { dancing = false; if (seen && !grab && y === 0) { stop(); pose('cross', 2600); talk(pick(['hey. i was dancing.', 'who touched the music.', 'put that back on.'])); } } return; }
-    if (!seen || grab || y < 0 || document.hidden) return; dancing = true; quiet = performance.now(); if (say.classList.contains('on') || pet.classList.contains('walk')) return;
-    const step = n % 16; if (step === 12 && Math.random() < 0.6) { walk(); return; } if (step > 11) { if (step === 12) pose('idle'); return; }
-    pose(['happy', 'smug', 'happy'][step >> 2]); face = step & 1 ? -1 : 1; art.style.transform = `scaleX(${face})`; replay(pet, 'bop');
+    if (!seen || grab || y < 0 || document.hidden) return; quiet = now; wake();
+    if (!dancing) { dancing = true; if (cur === 'sleep') pose('idle'); if (now - saidAt > 45000) { saidAt = now; talk(pick(["oh, now we're talkin'.", 'turn it up, partner.', 'headphones on. hat stays on too.', 'there we go. too quiet in here.'])); } }
+    if (pet.classList.contains('walk')) return;
+    const k = n % 32, hot = (now - dropAt) / 60000 * SONGS[song].bpm; if (k === 28 && hot > 16 && !say.classList.contains('on')) { walk(); return; }
+    const next = hot < 16 ? (hot < 8 ? 'hands' : 'groove') : feel.loud > LOUD && (k < 16 || k > 19) ? (k > 7 && k < 16 ? 'hands' : 'groove') : 'nod';   // eight beats of each, like the pet
+    if (next !== move) { move = next; if (cur === 'idle') replay(pet, 'bop'); }
   });
-  if (!reduce) feel.onDrop(() => { if (!seen || grab || y < 0) return; stop(); vx = 0; vy = -Math.sqrt(4600 * Math.abs(room) * 0.42); y = top = -0.01; fall(); });   // the drop: she jumps (never high enough to lose her hat)
+  if (!reduce) feel.onDrop((now) => { dropAt = now; move = 'hands'; if (!seen || grab || y < 0) return; stop(); vx = 0; vy = -Math.sqrt(4600 * Math.abs(room) * 0.42); y = top = -0.01; fall('jump'); });   // the drop: she jumps (never high enough to lose her hat)
   setInterval(() => { if (!seen || grab || y < 0 || playing || reduce || document.hidden || say.classList.contains('on')) return; if (performance.now() - quiet > 26000) { stop(); pose('sleep'); if (Math.random() < 0.25) quiet = performance.now(); return; } if (Math.random() < 0.6) walk(); else pose(pick(['smug', 'idle', 'idle']), 2200); }, 3600);
 })();
 
