@@ -824,25 +824,30 @@ function drawPhoto([f, , , , , fx, fy, trim, , gain], tw, th) {
 }
 // darker toward the board's edges, plus film grain
 const shade = (v, x, y) => { const dx = x / CW - 0.5, dy = y / CH - 0.48; return v * Math.max(0.55, 1 - (dx * dx + dy * dy) * 1.3) + (Math.random() - 0.5) * 16; };
+// deal out 1, 2 and 3 so photos that touch rarely move the same way
+function grooves(rs) {
+  const out = [], used = [0, 0, 0, 0], near = (a, b) => a.x <= b.x + b.w + 3 && b.x <= a.x + a.w + 3 && a.y <= b.y + b.h + 3 && b.y <= a.y + a.h + 3;
+  rs.forEach((r, n) => {
+    const cost = (g) => out.reduce((s, o, m) => s + (o === g && near(r, rs[m]) ? 10 : 0), 0) + used[g];
+    const g = [1, 2, 3].sort((a, b) => cost(a) - cost(b))[0]; out[n] = g; used[g]++;
+  });
+  return out;
+}
 function buildCollage(force) {
   // sharp on every screen: draw at the real pixel size of the screen (capped so phones stay fast)
   const B = BOARDS[board2], css = col.getBoundingClientRect().width ? wrap.offsetWidth : 500;
   const want = Math.round(Math.min(board2 === 'wide' ? 1280 : 660, Math.max(320, css * Math.min(2, devicePixelRatio || 1))));
   if (!force && base && Math.abs(want - CW) < CW * 0.12) return;
   CW = want; CH = Math.round(CW * B.h / B.w); col.width = CW; col.height = CH;
-  const u = CW / B.w, lift = 1.3 * u;   // photos on top stick out a little past their spot
+  const u = CW / B.w;   // every photo keeps to its own spot here. the ones on top are made bigger, with a shadow, in css: they move, so nothing may be painted onto a neighbour
   cx.fillStyle = '#0b0b0b'; cx.fillRect(0, 0, CW, CH);
   rects = [];
   for (const t of TILES) {
     const [, X, Y, W, H] = t, top = t[8];
     let x = Math.round(X * u), y = Math.round(Y * u), tw = Math.min(CW, Math.round((X + W) * u)) - x, th = Math.min(CH, Math.round((Y + H) * u)) - y;
-    if (top) { const x1 = Math.min(CW, Math.round(x + tw + lift)), y1 = Math.min(CH, Math.round(y + th + lift)); x = Math.max(0, Math.round(x - lift)); y = Math.max(0, Math.round(y - lift)); tw = x1 - x; th = y1 - y; }
     rects.push({ x, y, w: tw, h: th });
     if (!drawPhoto(t, tw, th)) continue;
-    cx.save();
-    if (top) { cx.shadowColor = 'rgba(0,0,0,.8)'; cx.shadowBlur = 2.4 * u; cx.shadowOffsetY = 0.7 * u; }
     cx.drawImage(tileC, x, y);
-    cx.restore();
     cx.strokeStyle = top ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.55)'; cx.lineWidth = Math.max(1, u * 0.25);
     cx.strokeRect(x + cx.lineWidth / 2, y + cx.lineWidth / 2, tw - cx.lineWidth, th - cx.lineWidth);
   }
@@ -854,11 +859,17 @@ function buildCollage(force) {
   work = cx.createImageData(CW, CH);
   dmg = null;   // the damage map starts over at the new size
   // every photo becomes its own tile, so each one can turn, zoom and light up on its own (like deadlock's hero portraits).
-  // the board underneath keeps the shadows; the tiles copy their part of it.
+  // the board underneath isn't shown; the tiles copy their part of it.
+  // g1, g2, g3: which of deadlock's three tag animations it does (style.css). touching photos get different ones where possible
+  const groove = grooves(rects);
+  // each photo snaps at its own moment: the half second between two snaps is split evenly, one slot per photo, in a shuffled order.
+  // on top of that each one starts at a random one of its 4 tilts
+  const turn = TILES.map((t, n) => n); for (let i = turn.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [turn[i], turn[j]] = [turn[j], turn[i]]; }
   layers.forEach((l) => l.el.remove()); layers = [];
   TILES.forEach((t, n) => {
     const r = rects[n], el = document.createElement('div'), inner = document.createElement('div'), c = document.createElement('canvas');
-    el.className = 'tile' + (t[8] ? ' top' : ''); el.setAttribute('aria-hidden', 'true');
+    el.className = `tile g${groove[n]}` + (t[8] ? ' top' : ''); el.setAttribute('aria-hidden', 'true');
+    el.style.animationDelay = `-${Math.round((turn[n] / TILES.length + Math.floor(Math.random() * 4)) * 500)}ms`;
     inner.className = 'tile-in'; c.width = r.w; c.height = r.h;
     Object.assign(el.style, { left: r.x / CW * 100 + '%', top: r.y / CH * 100 + '%', width: r.w / CW * 100 + '%', height: r.h / CH * 100 + '%' });
     inner.innerHTML = '<i class="t-light"></i><i class="t-sweep"></i>';
@@ -922,7 +933,7 @@ addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout((
 
 // the vhs glitch: hover or touch the collage and the part under you tears, shifts and loses tracking
 let glitch = 0, gx = 0, gy = 0, hovering = false, glitchTimer = 0, lastMove = null, collageVisible = true;
-new IntersectionObserver(([e]) => { collageVisible = e.isIntersecting; }).observe(col);
+new IntersectionObserver(([e]) => { collageVisible = e.isIntersecting; wrap.classList.toggle('away', !collageVisible); }).observe(col);   // away: the photos stop moving
 function toCanvas(e) { const r = col.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * CW, (e.clientY - r.top) / r.height * CH]; }
 wrap.addEventListener('pointermove', (e) => {
   if (!base) return;
