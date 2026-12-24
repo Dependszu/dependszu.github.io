@@ -320,7 +320,9 @@ function start() {
     kids.forEach((o) => { o.visible = false; });
     for (let i = 0; i < kids.length; i += 12) { const some = kids.slice(i, i + 12); await breathe(); some.forEach((o) => { o.visible = true; }); renderer.render(scene, camera); some.forEach((o) => { o.visible = false; }); }
     kids.forEach((o, i) => { o.visible = shown[i]; });
-    await breathe(); fit(); board.prepend(cv); board.classList.add('three'); ready = true; draw(performance.now()); wake();
+    await breathe(); if (board.classList.contains('merge')) return;   // someone was faster than the download and already played it with the flat pieces: leave it at that
+    cv.addEventListener('webglcontextlost', () => board.classList.remove('three')); cv.addEventListener('webglcontextrestored', () => { board.classList.add('three'); wake(); });   // a phone took the graphics back: the flat pieces step in
+    fit(); board.prepend(cv); board.classList.add('three'); ready = true; draw(performance.now()); wake();
     // paused whenever it's off screen. the drawing sticks out past the board, so watch the drawing itself; 80px early, so it's moving when you see it
     new IntersectionObserver((e) => { seen = e[e.length - 1].isIntersecting; wake(); }, { rootMargin: '80px 0px' }).observe(cv);
     document.addEventListener('visibilitychange', wake);

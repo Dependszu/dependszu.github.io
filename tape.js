@@ -18,12 +18,13 @@ const DISCORD_ID = '331643852383453184';
 const TOUCH = matchMedia('(hover: none)').matches;   // phones and tablets
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s) => document.querySelector(s);
+const HOME = (() => { try { return new URL($('link[rel="canonical"]').href); } catch (e) { return location; } })();   // the site's own address. it's written in index.html only
 const rand = (a, b) => a + Math.random() * (b - a);
 function setTempo(bpm) {
   if (bpm) { BPM = bpm; BEAT = 60000 / BPM; STEP = BEAT / 4; }
   document.documentElement.style.setProperty('--beat', BEAT + 'ms');
   $('#bpm').textContent = (bpm ? '' : '~') + Math.round(BPM);
-  $('#site-bpm').textContent = Math.round(BPM);
+  const site = $('#site-bpm'); if (site) site.textContent = Math.round(BPM);   // the drum pads borrow that line for a moment
 }
 setTempo(BPM);
 document.getElementById('d-cue').textContent = SONGS[0].title;          // the deck shows the first song of this visit's order
@@ -75,7 +76,7 @@ const sfx = (() => {
       .then((b) => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).then((b) => { files[n] = b; }).catch(() => {});
     fetch('honor.mp3').then((r) => r.arrayBuffer())
       .then((b) => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).then((b) => { honorBuf = b; }).catch(() => {});
-    addEventListener('pointerdown', () => { if (ac.state === 'suspended') ac.resume(); }, { passive: true });
+    addEventListener('pointerdown', () => { if (ac.state !== 'running') ac.resume().catch(() => {}); }, { passive: true });   // iphones say 'interrupted' after a call
   }
   const ok = (name, gap) => {             // never the same sound twice within `gap` ms
     if (!ac || muted || volume === 0) return false;
@@ -247,12 +248,12 @@ function drop(e) {
   sfx.init(); sfx.tape();
   if (!isIOS) askMotion();
   startBeat();
-  const at = e && e.clientX ? [e.clientX, e.clientY] : [innerWidth / 2, innerHeight * 0.4];
-  letters.enter(at[0], at[1]);
   setTimeout(checkStarted, 2000);
   boot.classList.add('out'); document.body.classList.replace('booting', 'entering');
   setTimeout(() => { boot.remove(); }, reduce ? 0 : 700);
   setTimeout(() => { document.body.classList.remove('entering'); }, reduce ? 0 : 2200);
+  const at = e && e.clientX ? [e.clientX, e.clientY] : [innerWidth / 2, innerHeight * 0.4];
+  if (typeof letters !== 'undefined') letters.enter(at[0], at[1]);   // last, so you always get in, even if the letters never arrived
 }
 // the music already plays here, muffled. browsers only allow that after a tap (some let it start by itself), so when it's blocked
 // the first press turns the sound on and the second one enters.
@@ -263,7 +264,7 @@ function press(e) {
   if (booted) return;
   if (woke) { drop(e); return; }
   bootSays(true); sfx.init(); music.hum(true).catch(() => {});   // if it can't play, the next press still gets you in
-  letters.tap(e && e.clientX ? e.clientX : innerWidth / 2, e && e.clientY ? e.clientY : innerHeight * 0.4);
+  if (typeof letters !== 'undefined') letters.tap(e && e.clientX ? e.clientX : innerWidth / 2, e && e.clientY ? e.clientY : innerHeight * 0.4);
 }
 boot.addEventListener('click', press);
 document.addEventListener('visibilitychange', () => { if (booted || !woke) return; if (document.hidden) music.hold(); else music.hum().catch(() => { if (!booted) bootSays(false); }); });   // quiet while you're in another tab
@@ -298,7 +299,7 @@ let starting = false, startT = 0;
 // "starting": we asked for a song and it hasn't begun yet (still loading). Gives up after 15 s.
 function startingNow(ms = 15000) { starting = true; clearTimeout(startT); startT = setTimeout(() => { starting = false; render(); }, ms); }
 music.on.state = (on) => { playing = on; if (on) { starting = false; clearTimeout(startT); beatAgain(); } render(); };
-music.on.blocked = () => { starting = false; render(); };
+music.on.blocked = () => { starting = playing = false; render(); };
 music.on.ended = () => next();
 music.on.error = (n) => { if (n < SONGS.length) { goTo(nextSong(), booted && (playing || starting)); if (!booted && woke) music.hum().catch(() => {}); } else { starting = playing = false; render(); } };   // a file that won't load is skipped, but never more than once round the list
 music.load(SONGS[0]); musicVol(); tellPhone();
@@ -352,7 +353,8 @@ function checkStarted() {
 }
 btnPlay.addEventListener('click', toggle);
 btnMute.addEventListener('click', () => {
-  if (volume === 0) { volume = 70; vol.value = volume; fill(vol); muted = false; } else muted = !muted;   // phones have no slider: a tap brings the sound back
+  if (volume === 0) { vol.value = 70; vol.dispatchEvent(new Event('input', { bubbles: true })); return; }   // it was turned all the way down: a tap brings the sound back (and both volume bars hear about it)
+  muted = !muted;
   musicVol(); render();
 });
 vol.addEventListener('input', () => {
@@ -374,17 +376,18 @@ addEventListener('keydown', (e) => {
 /* ---------- the play button, top left: the tape plays itself (auto-scroll) ---------- */
 // Scrolls the page slowly from where you are to the end. Scroll, swipe or press a key yourself and it pauses.
 const autoBtn = $('#autoplay');
-let auto = false, autoY = 0, lastT = 0, speedX = 1;
+let auto = false, autoY = 0, lastT = 0, lastAt = 0, speedX = 1;
 const speedsEl = $('#speeds');
 const maxY = () => document.documentElement.scrollHeight - innerHeight;
 // the button is just an icon: play, pause, or rewind at the end of the tape
 const BTN = { play: 'play: scroll through the page by itself', pause: 'pause the scrolling', rewind: 'rewind to the top and play' };
 function setBtn(k) { if (autoBtn.dataset.s === k) return; autoBtn.dataset.s = k; autoBtn.setAttribute('aria-label', BTN[k]); }
 function setAuto(on) {
+  if (auto && !on) lastInput = performance.now();   // someone was watching: the screensaver starts counting now
   auto = on;
   if (on) {
     if (scrollY >= maxY() - 2) scrollTo({ top: 0, behavior: 'instant' });  // at the end? rewind first
-    autoY = scrollY; lastT = performance.now(); requestAnimationFrame(autoStep);
+    autoY = lastAt = scrollY; lastT = performance.now(); requestAnimationFrame(autoStep);
   }
   const atEnd = scrollY >= maxY() - 2;
   setBtn(on ? 'pause' : (atEnd ? 'rewind' : 'play'));
@@ -394,8 +397,9 @@ function setAuto(on) {
 function autoStep(t) {
   if (!auto) return;
   const speed = Math.min(180, Math.max(76, maxY() / 75));   // the whole page in about 75 seconds
+  if (Math.abs(scrollY - lastAt) > 3) autoY = scrollY;   // moved some other way (the scrollbar): go on from there
   autoY += speed * speedX * Math.min(0.1, (t - lastT) / 1000); lastT = t;
-  scrollTo({ top: autoY, behavior: 'instant' });
+  scrollTo({ top: autoY, behavior: 'instant' }); lastAt = scrollY;
   if (autoY >= maxY()) { setAuto(false); return; }
   requestAnimationFrame(autoStep);
 }
@@ -417,7 +421,7 @@ addEventListener('pointerover', (e) => {
   const el = e.target.closest && e.target.closest('a, .osd-btn, .d-btn, .speeds button');
   if (el && !el.contains(e.relatedTarget)) sfx.blip(el.matches('a') ? 1600 : 1100);
 });
-addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.d-btn, .osd-btn, .rail a')) sfx.blip(800); });
+addEventListener('click', (e) => { if (!e.target.closest) return; if (e.target.closest('.d-btn, .osd-btn, .rail a')) sfx.blip(800); if (auto && e.target.closest('.rail a')) setAuto(false); });   // picking a section yourself also stops the scrolling
 
 /* ---------- verity ---------- */
 // a washed-out ball in the corner. click him: he offers to take you to a random website. say yes (or keep saying no) and he jumpscares you.
@@ -431,7 +435,7 @@ const LINES = ['leave me alone.', "don't make me do it again.", 'i said leave me
   'i can see you, you know.', 'go look at the collage or something.', 'why are you still here.', "i'm not a toy.", 'one more time. i dare you.',
   "i'm not mad. i'm just going to remember this.", 'you think this is funny?', 'hold me and say sorry. then maybe.'];
 const WARN = ["don't make me do it again.", 'last warning.', 'you asked for it.'];
-const FAKE = ['https://www.████████.com', 'https://free-robux.████.net', 'https://totally-safe.link', 'https://your-ip-is.████', 'https://dependszu.github.io/?', 'https://▓▓▓▓▓▓▓▓.▓▓▓'];
+const FAKE = ['https://www.████████.com', 'https://free-robux.████.net', 'https://totally-safe.link', 'https://your-ip-is.████', HOME.origin + '/?', 'https://▓▓▓▓▓▓▓▓.▓▓▓'];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const madFace = new Image(), calmFace = new Image(); madFace.src = FACE_MAD; calmFace.src = FACE; new Image().src = 'img/verity-talk-angry.webp';   // loaded early, so the scare never waits
@@ -526,7 +530,7 @@ function startPet() {
     if (!vAngry && !reduce) { const h = document.createElement('i'), r = verity.getBoundingClientRect(); h.className = 'v-heart'; h.textContent = '♥';
       h.style.left = r.left + r.width * rand(0.15, 0.75) + 'px'; h.style.top = r.top + 'px'; document.body.append(h); setTimeout(() => h.remove(), 1300); }
     if (n === 2 && !vAngry) say(pick(['hehe.', "that's nice.", "don't tell anyone i like this.", '...keep going.']), false, true).then((d) => d && closeBox(1600));
-    if (n === 2 && vAngry) say('...what are you doing.', false, true);
+    if (n === 2 && vAngry) say('...what are you doing.', false, true).then((d) => d && closeBox(1600));
     if (n === 6 && vAngry) { setFace(false); vPokes = 0; vNo = 0; say("...fine. we're good. :)").then((d) => d && closeBox(1800)); }
     vPetT = setTimeout(purr, 520);
   })();
@@ -609,17 +613,18 @@ function eyePair(x, y, s, open, dx, dy, pin) {                            // glo
     if (open > 0.3) { G.fillStyle = '#000'; G.beginPath(); G.arc(x + k * s * 1.25 + dx * s * 0.3, y + dy * s * 0.4, s * (pin ? 0.14 : 0.36), 0, 7); G.fill(); } }
 }
 // his face. R = radius. open = how far the jaw has dropped (0 = teeth shut). the picture is cut along the line between his teeth.
+const pic = (im, ...at) => { if (im.naturalWidth) G.drawImage(im, ...at); };   // a picture that never arrived would stop the whole scare
 function face(cx, cy, R, o) {
   const open = o.open || 0, gap = open * 170, s = R / 160;
   const lip = (g, back) => { if (back) { G.lineTo(292, 146 + g); G.quadraticCurveTo(160, 326 + g, 28, 146 + g); } else { G.lineTo(28, 146 + g); G.quadraticCurveTo(160, 326 + g, 292, 146 + g); } };
   G.save(); G.translate(cx, cy); G.rotate(o.rot || 0); G.scale(s, s); G.translate(-160, -160);
-  if (!o.mad) { G.globalAlpha = o.alpha == null ? 1 : o.alpha; G.drawImage(calmFace, 0, 0, 320, 320); G.fillStyle = '#262626';
+  if (!o.mad) { G.globalAlpha = o.alpha == null ? 1 : o.alpha; pic(calmFace, 0, 0, 320, 320); G.fillStyle = '#262626';
     for (const x of [129, 196]) { G.beginPath(); G.ellipse(x, 124, 12, Math.max(1.5, 20 * (o.eye == null ? 1 : o.eye)), 0, 0, 7); G.fill(); } G.restore(); return; }
   if (open > 0) { G.fillStyle = '#000'; G.beginPath(); G.moveTo(28, 146); lip(0); lip(gap, true); G.closePath(); G.fill();   // the throat
-    if (open > 0.45) { const r = gap * 0.36, k = span(open, 0.45, 0.95) * 0.75; G.save(); G.globalAlpha = k; G.translate(160, 238 + gap / 2); G.scale(r / 160, r / 160); G.drawImage(calmFace, -160, -160, 320, 320); G.globalAlpha = 1; G.fillStyle = '#111';
+    if (open > 0.45) { const r = gap * 0.36, k = span(open, 0.45, 0.95) * 0.75; G.save(); G.globalAlpha = k; G.translate(160, 238 + gap / 2); G.scale(r / 160, r / 160); pic(calmFace, -160, -160, 320, 320); G.globalAlpha = 1; G.fillStyle = '#111';
       for (const x of [-31, 36]) { G.beginPath(); G.ellipse(x, -36, 12, 20, 0, 0, 7); G.fill(); } G.restore(); } }              // someone is in there. smiling.
-  G.save(); G.translate(0, gap); G.beginPath(); G.moveTo(-10, 146); lip(0); G.lineTo(330, 146); G.lineTo(330, 330); G.lineTo(-10, 330); G.closePath(); G.clip(); G.drawImage(madFace, 0, 0, 320, 320); G.restore();
-  G.save(); G.beginPath(); G.moveTo(-10, 146); lip(0); G.lineTo(330, 146); G.lineTo(330, -10); G.lineTo(-10, -10); G.closePath(); G.clip(); G.drawImage(madFace, 0, 0, 320, 320); G.restore();
+  G.save(); G.translate(0, gap); G.beginPath(); G.moveTo(-10, 146); lip(0); G.lineTo(330, 146); G.lineTo(330, 330); G.lineTo(-10, 330); G.closePath(); G.clip(); pic(madFace, 0, 0, 320, 320); G.restore();
+  G.save(); G.beginPath(); G.moveTo(-10, 146); lip(0); G.lineTo(330, 146); G.lineTo(330, -10); G.lineTo(-10, -10); G.closePath(); G.clip(); pic(madFace, 0, 0, 320, 320); G.restore();
   const w = 1 + open * 0.45;
   for (const x of [117, 202]) { G.fillStyle = '#000'; G.beginPath(); G.ellipse(x, 120, 17 * w, 28 * w, 0, 0, 7); G.fill();
     G.fillStyle = '#fff'; G.beginPath(); G.arc(x + rand(-1.5, 1.5), 122 + rand(-1.5, 1.5), 3.6, 0, 7); G.fill(); }
@@ -1310,16 +1315,19 @@ function showPresence(p) {
   }
   if (!dc.acts.children.length) { const li = document.createElement('li'); li.className = 'dim'; li.textContent = st === 'offline' ? 'offline right now.' : 'nothing playing right now.'; dc.acts.append(li); }
 }
-function noSignal() { dc.live.textContent = 'no signal'; dc.live.classList.remove('on'); }
+function noSignal() {   // what it said before may be old by now, so it doesn't stay
+  dc.live.textContent = 'no signal'; dc.live.classList.remove('on'); dc.status.textContent = '…'; dc.ring.className = 'dc-ring'; dc.custom.textContent = ''; actTimers.forEach(clearInterval); actTimers = [];
+  const li = document.createElement('li'); li.className = 'dim'; li.textContent = "can't reach discord right now."; dc.acts.replaceChildren(li);
+}
 function connectLanyard() {
-  let hb = 0, ws;
+  let hb = 0, ws; const born = Date.now();
   try { ws = new WebSocket('wss://api.lanyard.rest/socket'); } catch (e) { return; }
   ws.onmessage = (m) => {
     let msg; try { msg = JSON.parse(m.data); } catch (e) { return; }
     if (msg.op === 1) { hb = setInterval(() => ws.readyState === 1 && ws.send(JSON.stringify({ op: 3 })), msg.d.heartbeat_interval); ws.send(JSON.stringify({ op: 2, d: { subscribe_to_id: DISCORD_ID } })); }
     if (msg.op === 0 && msg.d && (msg.t === 'INIT_STATE' || msg.t === 'PRESENCE_UPDATE')) showPresence(msg.d);
   };
-  ws.onclose = () => { clearInterval(hb); noSignal(); setTimeout(startDiscord, 30000); };
+  ws.onclose = () => { clearInterval(hb); setTimeout(startDiscord, Date.now() - born > 60000 ? 3000 : 30000); };   // asks again soon; only if that fails it says "no signal"
 }
 function startDiscord() {
   fetch(`https://api.lanyard.rest/v1/users/${DISCORD_ID}`).then((r) => r.json()).then((j) => {
@@ -1449,7 +1457,7 @@ function renderSecrets() {
 // (on a computer the button itself only shows while you hover it: see style.css)
 let secOpen = false, secT = 0;
 function openSecrets(on) {
-  clearTimeout(secT); if (on === secOpen) return; secOpen = on; secretsEl.setAttribute('aria-expanded', on);
+  if (on === secOpen) return; clearTimeout(secT); secOpen = on; secretsEl.setAttribute('aria-expanded', on);
   if (on) { secList.hidden = false; requestAnimationFrame(() => secList.classList.add('on')); sfx.blip(500); }
   else { secList.classList.remove('on'); secT = setTimeout(() => { if (!secOpen) secList.hidden = true; }, 260); }
 }
@@ -1586,12 +1594,13 @@ addEventListener('pointerdown', (e) => { if (!term.hidden && !(e.target.closest 
 
 // --- screensaver: leave it alone for a minute ---
 const idleEl = $('#idle'), iLogo = $('#i-logo'), iSp = $('#i-sp');
-let lastInput = performance.now(), idleOn = false, idleStart = 0;
+let lastInput = performance.now(), idleOn = false, idleStart = 0, wokeAt = -1e9;
 function stopIdle() { idleOn = false; idleEl.hidden = true; }
-['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((ev) => addEventListener(ev, () => { lastInput = performance.now(); if (idleOn) stopIdle(); }, { passive: true }));
+addEventListener('click', (e) => { if (performance.now() - wokeAt < 500) { e.preventDefault(); e.stopPropagation(); } }, true);   // the tap that wakes the page shouldn't also press what was under it
+['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((ev) => addEventListener(ev, () => { lastInput = performance.now(); if (!idleOn) return; if (ev === 'pointerdown' || ev === 'touchstart') wokeAt = lastInput; stopIdle(); }, { passive: true }));
 function startIdle() {
   idleOn = true; idleEl.hidden = false; idleStart = performance.now(); egg('idle');
-  let x = Math.random() * (innerWidth - 220), y = Math.random() * (innerHeight - 80), vx = 110, vy = 80, last = performance.now();
+  let x = Math.random() * (innerWidth - 220), y = Math.random() * (innerHeight - 80), vx = reduce ? 0 : 110, vy = reduce ? 0 : 80, last = performance.now(); if (reduce) { x = innerWidth / 2 - 100; y = innerHeight / 2 - 30; }   // calm mode: it stays in the middle
   (function step(t) {
     if (!idleOn) return;
     const dt = Math.min(0.05, (t - last) / 1000); last = t;
@@ -1617,21 +1626,23 @@ document.addEventListener('visibilitychange', () => {
     if (!booted) return; clearTimeout(backT); wasAway = true; awayI = 0; document.title = AWAY[0];
     clearInterval(awayT); awayT = setInterval(() => { document.title = AWAY[++awayI % AWAY.length]; }, 2000);
   } else {
-    clearInterval(awayT);
+    clearInterval(awayT); lastInput = performance.now();
     if (wasAway) { wasAway = false; document.title = 'welcome back :)'; clearTimeout(backT); backT = setTimeout(() => { document.title = baseTitle; }, 2500); egg('away'); }
   }
 });
 
 // --- 3:00–3:59 am: the site gets creepy. verity turns to watch you, his face slips, words change for a moment ---
 let lateOn = false;
-function lateMode() {
-  if (lateOn) return; lateOn = true; document.body.classList.add('late'); egg('late');
-  addEventListener('pointermove', (e) => {
+addEventListener('pointermove', (e) => {
+    if (!lateOn) return;
     const r = verity.getBoundingClientRect(), a = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
     if (!vFly) vBall.style.rotate = `${Math.max(-40, Math.min(40, (a * 180 / Math.PI + 90) * 0.4))}deg`;
-  }, { passive: true });
+}, { passive: true });
+function lateMode() {
+  if (lateOn) return; lateOn = true; document.body.classList.add('late'); egg('late');
   (function slip() {
     setTimeout(() => {
+      if (new Date().getHours() !== 3) { lateOn = false; document.body.classList.remove('late'); vBall.style.rotate = ''; return; }   // four o'clock: everything is normal again
       if (!vAngry && !vBusy) { vImg.src = FACE_MAD; setTimeout(() => { if (!vAngry) vImg.src = FACE; }, 90); }
       const all = [...document.querySelectorAll('main h2, main h3, main p, main dd')].filter((el) => {
         const r = el.getBoundingClientRect(); return el.children.length === 0 && el.textContent.trim().length > 3 && r.top > 0 && r.bottom < innerHeight; });
@@ -1770,7 +1781,7 @@ const KING_URL = 'https://cory-chess.pages.dev/';
     busy = true;
     setSay('…');
     board.classList.add('merge', 'ult');   // ult: the green shows even while the board is grey
-    if (reduce) { board.classList.add('crowned', 'done'); setSay('develop queen.', true); kingBtn.hidden = false; go.hidden = !url; return; }
+    if (reduce) { board.classList.add('crowned', 'done'); board.classList.remove('ult'); setSay('develop queen.', true); kingBtn.hidden = false; go.hidden = !url; return; }
     later(120, () => sfx.ultCast());                                                         // all four launch
     later(ARRIVE - 200, () => sfx.ultSwirl());                                               // they spiral in, pulling the ghost smoke
     later(FUSE, () => { restart(flash, 'on'); sfx.ultMelt(); });              // they melt into one ghost light
@@ -1817,7 +1828,7 @@ const KING_URL = 'https://cory-chess.pages.dev/';
 // counted by abacus (a free public counter, no sign-up). only the real site counts; a test copy uses its own test counter
 (() => {
   const el = $('#views'), num = $('#views-n'), bpmEl = $('.osd.tr'); if (!el) return;
-  const key = location.hostname === 'dependszu.github.io' ? 'dependszu-github-io/views' : 'dependszu-github-io/views-test';
+  const key = [HOME.hostname, 'dependszu.github.io'].includes(location.hostname) ? 'dependszu-github-io/views' : 'dependszu-github-io/views-test';
   let counted = false; try { counted = localStorage.getItem('viewed') === '1'; if (!counted) localStorage.setItem('viewed', '1'); } catch (e) {}   // marked before asking: the counter is slow, and leaving early mustn't count twice
   function place() {   // just left of the bpm (on phones css puts it under the bpm instead)
     if (innerWidth <= 760) { el.style.right = ''; return; }

@@ -23,11 +23,11 @@
     <text x="190" y="76" text-anchor="middle" font-size="29" fill="#0a0a0a">dependszu</text><text class="cas-song" x="190" y="113" text-anchor="middle" font-size="9" fill="#333"></text><text class="cas-song" x="190" y="131" text-anchor="middle" font-size="9" fill="#666">sp · t-120</text>
     <path d="M140 203l8-26h84l8 26z" fill="#121212" stroke="#4a4a4a"/><circle cx="8" cy="10" r="2.4" fill="#000"/><circle cx="372" cy="10" r="2.4" fill="#000"/><circle cx="8" cy="194" r="2.4" fill="#000"/><circle cx="372" cy="194" r="2.4" fill="#000"/>
   </svg>`; };
-  window.drawTape = (el) => { el.innerHTML = draw(); };
+  let shown = '';
+  window.drawTape = (el) => { el.innerHTML = draw(); shown = ''; };   // a new tape: its song and reels are filled in at the next look
   document.querySelectorAll('[data-cassette]').forEach(window.drawTape);
 
   // the tape winds from the left reel to the right one as the song plays
-  let shown = '';
   function wind() {
     const f = Math.min(1, seek.value / 1000), key = Math.round(f * 200) + SONGS[song].title; if (key === shown) return; shown = key;
     const L = Math.sqrt(48 * 48 - f * (48 * 48 - 23 * 23)), R = Math.sqrt(23 * 23 + f * (48 * 48 - 23 * 23));   // same amount of tape in total, so the area moves over
@@ -208,7 +208,7 @@ $('#rew').addEventListener('click', (e) => {
     // how far from the nearest beat? within a fifth of a beat (at least 85 ms) counts
     const d = performance.now() - beatAt, near = Math.round(d / BEAT), off = Math.abs(d - near * BEAT), at = beatN + near;
     if (off < Math.max(85, BEAT * 0.2)) { run = at - lastBeat <= 2 ? run + (at === lastBeat ? 0 : 1) : 1; lastBeat = at; } else run = 0;
-    say.textContent = run > 1 ? `${run} on the beat` : run ? 'on the beat' : 'off'; clearTimeout(back); back = setTimeout(() => { run = 0; say.innerHTML = text; }, 2200);
+    say.textContent = run > 1 ? `${run} on the beat` : run ? 'on the beat' : 'off'; clearTimeout(back); back = setTimeout(() => { run = 0; say.innerHTML = text; $('#site-bpm').textContent = Math.round(BPM); }, 2200);
     if (run >= 8) { egg('pads'); say.textContent = `${run}. in the pocket`; }
   }
   function restartHit(b) { b.classList.add('hit'); clearTimeout(b.t); b.t = setTimeout(() => b.classList.remove('hit'), 90); }

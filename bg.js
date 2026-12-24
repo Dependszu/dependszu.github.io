@@ -154,11 +154,11 @@ const letters = (() => {
     if (!live) return; if (innerWidth === rw && Math.abs(innerHeight - rh) < 130 && home) return; rw = innerWidth; rh = innerHeight; size(); hot = performance.now() + 2000; layout(!gl); if (!gl) flat(); }, 120); });
 
   /* --- sparkles pop on the letters' shiniest spots --- */
-  if (!reduce) setInterval(() => {
-    if (document.hidden || !live || art.childElementCount > 5) return;
+  setInterval(() => {
+    if (document.hidden || !live || art.querySelectorAll('.bg-spark').length > (reduce ? 2 : 5)) return;
     const l = L[Math.floor(Math.random() * 9)], q = l.shine[Math.floor(Math.random() * 5)], s = document.createElement('i'), x = l.px + (q[0] - 0.5) * l.w * l.s, y = l.py + (q[1] - 0.5) * l.h * l.s; if (x < 0 || x > W || y < 0 || y > H) return;
-    s.className = 'bg-spark'; s.style.left = x + 'px'; s.style.top = y + 'px'; s.style.setProperty('--s', Math.round(rand(20, 52)) + 'px'); s.addEventListener('animationend', () => s.remove()); art.appendChild(s);
-  }, 620);
+    s.className = 'bg-spark'; s.style.left = x + 'px'; s.style.top = y + 'px'; s.style.setProperty('--s', Math.round(rand(20, 52)) + 'px'); if (reduce) setTimeout(() => s.remove(), 6000); else s.addEventListener('animationend', () => s.remove()); art.appendChild(s);   // calm mode: a few still ones
+  }, reduce ? 2400 : 620);
   onBeat(() => { if (playing) kick = 1; });
 
   let loaded = 0; const up = () => { if (++loaded < 2) return; try { setup(); } catch (e) { gl = null; } live = true; size(); layout(true); if (gl) requestAnimationFrame(loop); else flat(); bg.classList.add('on'); };

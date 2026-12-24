@@ -145,7 +145,7 @@ body::before { background: linear-gradient(rgba(0,0,0,.82), rgba(0,0,0,.45) 60%,
 /* the discord theme, small */
 .s-dc { grid-template-columns: 46px minmax(0, 30%) minmax(0, 1fr); place-items: stretch; font-size: 13px; line-height: 1.35; }
 .dc-srv { display: grid; align-content: start; justify-items: center; gap: 8px; padding-top: 12px; background: rgba(255,255,255,.04); } .dc-srv i { width: 28px; height: 28px; border-radius: 32%; background: linear-gradient(155deg, #4b4b4b, #1b1b1b); } .dc-srv i:first-child { background: #e8e8e8; }
-.dc-side { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; background: rgba(255,255,255,.025); } .dc-side p { padding: 3px 8px; margin: 0 4px; border-radius: 8px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .dc-side p.on { background: rgba(255,255,255,.13); color: var(--light); } .dc-side > div:first-child { padding-top: 10px; }
+.dc-side { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; background: rgba(255,255,255,.025); } .dc-side p { padding: 3px 7px; margin: 0 4px; border-radius: 8px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .dc-side p.on { background: rgba(255,255,255,.13); color: var(--light); } .dc-side > div:first-child { padding-top: 10px; }
 .dc-keys { display: flex; justify-content: center; gap: 4px; padding: 4px; background: rgba(255,255,255,.05); }
 .dc-keys button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform 320ms var(--spring), background 160ms; } .dc-keys button:active { transform: scale(.85); }
 .dc-keys svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; } .dc-keys .sl { display: none; } .dc-keys [aria-pressed="true"] { color: #ff4a4a; background: rgba(255,60,60,.16); } .dc-keys [aria-pressed="true"] .sl { display: block; }
@@ -244,7 +244,7 @@ body::before { background: linear-gradient(rgba(0,0,0,.82), rgba(0,0,0,.45) 60%,
 /* ---------- the page listens (feel.js writes the numbers, 0 to 1) ---------- */
 @property --hum { syntax: "<number>"; inherits: false; initial-value: 0; }
 .chapter.strung { margin-bottom: clamp(38px, 4vw, 50px); } .chapter.strung i::after { display: none; }
-.chapter b { display: inline-block; font-weight: normal; white-space: pre; transform-origin: 50% 88%; } .chapter.live b { will-change: transform; }
+.chapter b { display: inline-block; font-weight: normal; white-space: pre; transform-origin: 50% 88%; } .chapter.ringing b { will-change: transform; }
 .string { position: absolute; left: 0; bottom: -37px; width: 100%; height: 46px; touch-action: pan-y; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .string.grab { cursor: grab; } .string.drag { cursor: grabbing; }
 /* the light on each photo comes from below, so faces stay clear */
@@ -261,3 +261,5 @@ body::before { background: linear-gradient(rgba(0,0,0,.82), rgba(0,0,0,.45) 60%,
   :root { --g-fill: linear-gradient(#232323, #161616); --g-blur: none; } .deck, .deck.lens, .sec-list, .toast, .v-box, .pulls .pull { background: #181818; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :root { --g-fill: linear-gradient(165deg, #2b2b2b, #151515); } .sec-list, .toast, .v-box, .deck { background: #1a1a1a; } }
+/* calm mode has no strings under the titles, so phones get the big cassette here: its reels can still be turned by hand */
+@media (prefers-reduced-motion: reduce) and (orientation: portrait) { .pulls:not(.pull-wide) .pull .big-tape { display: block; width: min(300px, 70%); margin: 0 auto; } }

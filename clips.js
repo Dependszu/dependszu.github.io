@@ -23,7 +23,7 @@ const replay = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.
 // the pets are grey like the page. their colors come out while you point at them, or after a tap on a phone
 document.querySelectorAll('.clip[data-k="pets"]').forEach((c) => {
   let t = 0; c.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') c.classList.add('color'); }); c.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') c.classList.remove('color'); });
-  c.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; c.classList.add('color'); clearTimeout(t); t = setTimeout(() => c.classList.remove('color'), 6000); });
+  c.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; c.classList.add('color'); clearTimeout(t); t = setTimeout(() => c.classList.remove('color'), 6000); }, true);   // true: hears it before the pet itself does, who keeps her taps to herself
 });
 
 /* ---------- tiana: tap her, or pick her up and let go ---------- */

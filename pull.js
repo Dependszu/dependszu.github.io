@@ -21,14 +21,16 @@
   const high = () => sheet.offsetHeight + 24;
   function show(v) {
     p = Math.max(0, v); const out = p > 0.001; sheet.classList.toggle('out', out); veil.hidden = !out;
-    sheet.style.transform = `translate(-50%, ${((1 - Math.min(1, p)) * high() - Math.max(0, p - 1) * 60).toFixed(1)}px)`; veil.style.opacity = Math.min(1, p); document.body.style.setProperty('--pull', Math.min(1, p).toFixed(3));
+    sheet.style.transform = out ? `translate(-50%, ${((1 - Math.min(1, p)) * high() - Math.max(0, p - 1) * 60).toFixed(1)}px)` : 'translate(-50%, 200vh)';   // closed: far out of sight, so its picture stops drawing
+    veil.style.opacity = Math.min(1, p); document.body.style.setProperty('--pull', Math.min(1, p).toFixed(3));
   }
   // let go: it swings to open or shut like something on a spring
   function set(open, fast, speed = 0) {
-    const was = on; on = open; sheet.inert = !open; grab.setAttribute('aria-expanded', String(open)); grab.setAttribute('aria-label', open ? 'close the player' : 'open the player'); document.body.classList.toggle('pulled', open);
+    const was = on, keys = document.activeElement === grab; on = open; sheet.inert = !open; verity.inert = open; grab.setAttribute('aria-expanded', String(open)); grab.setAttribute('aria-label', open ? 'close the player' : 'open the player'); document.body.classList.toggle('pulled', open);
     if (open) { const l = $('#songs'), me = l.querySelector('[aria-current="true"]'); if (me && l.scrollHeight > l.clientHeight) l.scrollTop += me.getBoundingClientRect().top - l.getBoundingClientRect().top - l.clientHeight / 2 + me.offsetHeight / 2; }   // a long list opens at the song that's playing
     if (open) { try { localStorage.setItem('pulled', '1'); } catch (e) {} grab.classList.remove('hint'); if (!isIOS) level(); }
     if (open !== was && !fast) sfx.tick(open ? 6 : 2);
+    if (open && keys) { show(Math.max(p, 0.002)); sheet.querySelector('.pull-bar').focus({ preventScroll: true }); }   // the handle hides now, so the keyboard moves on to the sheet (which has to be showing first)
     if (!open && was && sheet.contains(document.activeElement)) grab.focus({ preventScroll: true });
     cancelAnimationFrame(raf); const to = open ? 1 : 0, rest = () => { show(to); if (!open) now.scrollTop = 0; }; if (fast || reduce) { rest(); return; }
     let v = speed, last = performance.now();
@@ -39,6 +41,7 @@
   const scrolled = () => now.scrollTop > 0 || !!(d.list && d.list.scrollTop > 0);   // the finger is on something that can still scroll up
   // pull it with a finger or the mouse: up from the player, down from the sheet. a quick flick is enough
   function down(e) {
+    if (d && d.go) return;   // a second finger doesn't take over
     if (e.button || e.target.closest('input, .d-tape, .reel-hit') || (e.target.matches('.songs') && e.offsetX >= e.target.clientWidth)) return;   // (the last one is the list's scrollbar)
     d = { id: e.pointerId, y: e.clientY, x: e.clientX, p, t: performance.now(), v: 0, ly: e.clientY, go: false, el: e.currentTarget, list: e.target.closest('.songs') };
   }
@@ -60,7 +63,9 @@
     el.addEventListener('click', (e) => { if (performance.now() - ate < 350 && e.detail) { e.preventDefault(); e.stopPropagation(); } }, true); }   // the end of a pull isn't a press
   addEventListener('pointermove', move, { passive: true }); addEventListener('pointerup', up); addEventListener('pointercancel', up);   // the whole page, so a fast pull can't slip away
   // the list can scroll on tiny screens. pulling down when it's already at the top moves the sheet instead
-  sheet.addEventListener('touchmove', (e) => { if (d && (d.go || (!scrolled() && e.touches[0].clientY > d.y)) && e.cancelable) e.preventDefault(); }, { passive: false });
+  const roomy = (el) => el && el.scrollHeight > el.clientHeight + 1;
+  sheet.addEventListener('touchmove', (e) => { if (e.cancelable && !e.target.closest('input') && !roomy(now) && !roomy(e.target.closest('.songs'))) { e.preventDefault(); return; }   // nothing to scroll in here: then the page behind it shouldn't scroll either
+    if (d && (d.go || (!scrolled() && e.touches[0].clientY > d.y)) && e.cancelable) e.preventDefault(); }, { passive: false });
   grab.addEventListener('click', () => set(!on)); $('.d-title').addEventListener('click', () => set(!on));
   sheet.querySelector('.pull-bar').addEventListener('click', () => set(false)); veil.addEventListener('click', () => set(false));
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && on) set(false); });

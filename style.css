@@ -57,6 +57,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 #boot.out .b-low { animation: b-out 260ms steps(4) both; }
 @keyframes b-out { to { opacity: 0; transform: translateY(10px); } }
 .booting main, .booting .end, .booting .deck, .booting .osd, .booting .rail, .booting .verity, .booting::before { visibility: hidden; }
+@media (scripting: none) { body.booting { overflow: auto; } #boot { display: none; } .booting main, .booting .end, .booting .rail { visibility: visible; } }   /* javascript is off: skip the start screen and just show the page */
 .entering main { animation: come-up 1500ms ease 450ms both; }
 .entering .osd, .entering .rail, .entering .verity, .entering::before { animation: come-up 900ms ease 900ms both; }
 .entering .deck { animation: deck-up 760ms var(--out) 620ms both; }
@@ -766,6 +767,7 @@ body.late .v-ball { transition: transform 300ms, rotate 300ms; }
 @keyframes ti-track { to { transform: translateY(1000%); } }
 .ti-credit { margin-top: 28px; font-size: 13px; line-height: 1.7; }
 .ti-credit a { color: inherit; }
+@media (hover: none) { .ti-credit { line-height: 2.6; } .ti-credit a { padding: 11px 0; } }   /* room for a thumb */
 @media (max-width: 720px) { .ti-grid { grid-template-columns: minmax(0, 1fr); } .ti-card { max-width: 340px; } .ti-stats dt { width: 6.2em; } }
 
 /* the sticker on her cheek: a hidden button. a glint now and then; hover lights it up in color and lifts it */

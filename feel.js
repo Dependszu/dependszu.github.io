@@ -51,7 +51,7 @@ if (!reduce) (() => {
     c.className = 'string'; c.setAttribute('aria-hidden', 'true'); h.append(c); h.classList.add('strung');
     const s = { h, id, L, c, g: c.getContext('2d'), a: new Float32Array(N), b: new Float32Array(N), y: new Float32Array(P + 1), W: 0, H: 0, k: 1, seen: false, hold: null, bead: -1, near: 0, moving: false };
     const size = () => { s.k = Math.min(2, devicePixelRatio || 1); s.W = c.clientWidth; s.H = c.clientHeight; c.width = Math.round(s.W * s.k); c.height = Math.round(s.H * s.k); wake(); };
-    new ResizeObserver(size).observe(c); see(h, (v) => { s.seen = v; h.classList.toggle('live', v); }, '60px 0px');
+    new ResizeObserver(size).observe(c); see(h, (v) => { s.seen = v; h.classList.toggle('ringing', v); }, '60px 0px');
     const at = (e) => { const r = c.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width, 0, 1), clamp(e.clientY - r.top - r.height / 2, -r.height / 2 + 3, r.height / 2 - 3)]; };
     const beadX = () => (music.dur ? music.time / music.dur : 0); let ly = 0, lx = 0;
     c.addEventListener('pointerdown', (e) => {
