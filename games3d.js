@@ -391,6 +391,11 @@ function start() {
   }
   const levelOf = (tl) => { const [a, b] = SIDE[Math.floor(Math.abs(tl.f - 3.5))], l = rowLv[tl.r - 1]; let v = 0; for (let i = a; i < b; i++) v += l[i]; return v / (b - a); };
 
+  // in black and white her green light turns plain white, and the big queen melted into the bright squares under her. so when the board is grey,
+  // the floor goes dark around her and her glow calms down: she's the brightest thing there, and you see her shape. in color nothing changes
+  let mono = 0; const mouse = matchMedia('(hover: hover)');
+  const inColor = () => board.classList.contains('color') || board.classList.contains('ult') || (mouse.matches && board.matches(':hover'));
+
   let falling = false;
   function resetScene() {
     falling = false;
@@ -432,6 +437,7 @@ function start() {
       else amb = 1 - 0.25 * charge;
     }
     LIGHTS.forEach(([l, v]) => { l.intensity = v * amb; });
+    const want = merge && (reduce || t >= IMPACT) && !inColor() ? 1 : 0; mono = reduce || Math.abs(want - mono) < 0.004 ? want : mono + (want - mono) * Math.min(1, dt * 6);   // as fast as the color fades (style.css)
 
     if (F) listen(now, dt, !merge); const hit = F ? (now - F.dropAt) / 1000 : 99, hold = F ? F.tension * sway : 0;
     // a drop after the ult: what lies around her hops once
@@ -482,7 +488,8 @@ function start() {
       }
       if (merge && reduce && tl.line) glow = 0.12;
       tl.y = y; tl.m.position.y = -T * 0.12 + y; tl.m.rotation.set(rx, ry, rz);
-      tl.m.material.emissiveIntensity = glow * ((tl.f + tl.r) % 2 ? 0.75 : 1.6);
+      const dim = mono * 0.88 * Math.max(0, 1 - (tl.rad / 6) ** 2);
+      tl.m.material.color.setScalar(1 - dim); tl.m.material.emissiveIntensity = glow * ((tl.f + tl.r) % 2 ? 0.75 : 1.6) * (1 - dim);
     }
 
     // ---- everything else rides the squares until the crash. from then on it's real physics ----
@@ -569,7 +576,7 @@ function start() {
       orbLight.position.copy(oc);
       orbLight.intensity = reduce ? 0 : t > FUSE && t < IMPACT ? 40 * T * T * (1 - 0.3 * fade(t, FORM, HANG)) : t >= IMPACT ? Math.max(0, 1 - (t - IMPACT) / 900) * 60 * T * T : charge * 15 * T * T;
       if (t >= IMPACT || reduce) orbLight.position.copy(cpos).setY(T * (reduce ? 3.4 : 1.5 + 1.9 * fade(t, IMPACT, IMPACT + 900)));   // then it hangs high, so the green spreads wide and the squares under her don't burn out
-      if (done || reduce) orbLight.intensity = Math.max(orbLight.intensity, (overKing ? 34 : 24) * T * T * (1 + Math.sin(s * 3) * 0.15));   // she lights the board green around her
+      if (done || reduce) orbLight.intensity = Math.max(orbLight.intensity, (overKing ? 34 : 24) * T * T * (1 + Math.sin(s * 3) * 0.15)) * (1 - mono * 0.9);   // she lights the board green around her
 
       // ---- green ghost smoke spiraling into the middle ----
       const vp = vortex.geometry.attributes.position, vk = reduce ? 0 : fade(t, ARRIVE - 300, ARRIVE + 200) * (1 - fade(t, FORMED, HANG));
@@ -592,11 +599,13 @@ function start() {
         king.visible = true; king.position.copy(kp); king.rotation.set(0, kr, 0);
         const S = KING_SCALE * ks; king.scale.set(S / Math.sqrt(sq), S * sq, S / Math.sqrt(sq));
         if (done || reduce) kg = (overKing ? 1.5 : 1.15) + Math.sin(s * 3) * 0.2 + (F && playing ? F.low * 0.35 : 0);   // after the ult: she stays and glows bright
-        king.userData.mat.emissiveIntensity = kg; king.userData.mat.opacity = ko;
+        king.userData.mat.emissiveIntensity = kg * (1 - mono * 0.6); king.userData.mat.opacity = ko;
         kingGlow.position.set(kp.x, T * 0.05 + lift, kp.z);
         kingGlow.material.opacity = t >= IMPACT || reduce ? (done ? 0.75 + Math.sin(s * 3) * 0.1 : 0.9) : t >= HANG ? 0.5 * fade(t, HANG, IMPACT) : 0;
+        kingGlow.material.opacity *= 1 - mono * 0.8;
         kingAura.position.set(kp.x, kp.y + T * KING_SCALE * 0.55, kp.z); kingAura.scale.set(T * 3.6, T * 5, 1); kingAura.material.rotation = s * 0.4;
         kingAura.material.opacity = done || reduce ? (overKing ? 0.5 : 0.36) + Math.sin(s * 3) * 0.08 : t >= IMPACT ? 0.6 : t >= FORM ? 0.4 * (1 - fade(t, FORMED, HANG)) : 0;
+        kingAura.material.opacity *= 1 - mono * 0.6;
       }
       // ---- the white squares: they pop up out of the floor around her, then settle into the board as glowing outlines ----
       slabs.forEach((sb, i) => {
