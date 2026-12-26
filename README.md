@@ -1,6 +1,6 @@
 # dependszu.vhs
 
-My website: https://dependszu.github.io
+My website: https://dependszu.com
 
 Black and white only, scanlines on everything, and the whole page moves on one beat (the tempo of the song that's playing).
 
