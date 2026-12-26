@@ -1,0 +1,4 @@
+dist/
+dist.half/
+node_modules/
+.wrangler/
