@@ -26,8 +26,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ccircle cx='8' cy='8' r='3' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/vcr-osd-mono.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="img/chrome.webp" as="image">
-<link rel="stylesheet" href="style.css?v=66">
-<link rel="stylesheet" href="glass.css?v=9">
+<link rel="stylesheet" href="style.css?v=67">
+<link rel="stylesheet" href="glass.css?v=10">
 </head>
 <body class="scan booting">
 <!-- the background: dependszu's own chrome name in loose letters (bg.js adds them), a dot mesh that glows around the pointer, and sparkles -->
@@ -55,7 +55,7 @@
 </div>
 
 <!-- VCR on-screen display -->
-<div class="osd tl"><button id="autoplay" class="osd-btn" aria-label="play: scroll through the page by itself" data-s="play"><svg class="ic ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg><svg class="ic ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg><svg class="ic ic-rew" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5v14L2 12zM21 5v14l-9-7z"/></svg></button>
+<div class="osd tl"><button id="autoplay" class="osd-btn" aria-label="scroll through the page by itself" data-s="play"><svg class="ic ic-play" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 2h1v1.5H2zM3 3h1v1.5H3zM4 4h1v1.5H4zM5 5h2v1.5H5zM7 4h1v1.5H7zM8 3h1v1.5H8zM9 2h1v1.5H9zM2 6h1v1.5H2zM3 7h1v1.5H3zM4 8h1v1.5H4zM5 9h2v1.5H5zM7 8h1v1.5H7zM8 7h1v1.5H8zM9 6h1v1.5H9z"/></svg><svg class="ic ic-pause" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 1.5h2v9H3zM7 1.5h2v9H7z"/></svg><svg class="ic ic-rew" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 2h1v1.5H2zM3 3h1v1.5H3zM4 4h1v1.5H4zM5 5h2v1.5H5zM7 4h1v1.5H7zM8 3h1v1.5H8zM9 2h1v1.5H9zM2 6h1v1.5H2zM3 7h1v1.5H3zM4 8h1v1.5H4zM5 9h2v1.5H5zM7 8h1v1.5H7zM8 7h1v1.5H8zM9 6h1v1.5H9z"/></svg></button>
   <div class="speeds" id="speeds" role="group" aria-label="scroll speed" hidden><button data-x="1" aria-pressed="true">1x</button><button data-x="2" aria-pressed="false">2x</button><button data-x="3" aria-pressed="false">3x</button><button data-x="4" aria-pressed="false">4x</button></div>
   <span class="osd-ch" id="osd-ch" aria-hidden="true"></span></div>
 <div class="osd tr" aria-hidden="true"><span id="tempo"><span id="bpm">140</span> bpm</span><b id="drop-in" hidden></b> <span class="beatdot" id="beatdot"></span></div>
@@ -71,12 +71,13 @@
 <div id="fx" aria-hidden="true"></div>
 <div id="idle" aria-hidden="true" hidden><p class="i-pause">▮▮ pause</p><p class="i-sp" id="i-sp">sp 0:00:00</p><b id="i-logo">dependszu</b></div>
 
-<!-- the tape deck: our own music controls -->
+<!-- the tape deck: our own music controls. one slim row along the bottom, with verity sitting next to it. the page fades out behind it -->
+<i class="low" aria-hidden="true"></i>
 <div class="deck" id="deck" role="region" aria-label="music player">
   <div class="d-tape" id="d-tape" data-cassette aria-hidden="true"></div>
-  <button class="d-btn d-skip" id="d-prev" aria-label="previous song"><svg class="ic ic-prev" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h3v14H4zM20 5v14L8 12z"/></svg></button>
-  <button class="d-btn d-play" id="d-play" aria-label="play music"><svg class="ic ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg><svg class="ic ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
-  <button class="d-btn d-skip" id="d-next" aria-label="next song"><svg class="ic ic-next" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5h3v14h-3zM4 5l12 7-12 7z"/></svg></button>
+  <button class="d-btn d-skip" id="d-prev" aria-label="previous song"><svg class="ic ic-prev" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M9 2h1.5v8H9zM7.5 3H9v6H7.5zM6 4h1.5v4H6zM4.5 5H6v2H4.5zM2 2h1.5v8H2z"/></svg></button>
+  <button class="d-btn d-play" id="d-play" aria-label="play music"><svg class="ic ic-play" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 1h1.5v10H3zM4.5 2H6v8H4.5zM6 3h1.5v6H6zM7.5 4H9v4H7.5zM9 5h1.5v2H9z"/></svg><svg class="ic ic-pause" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 1.5h2v9H3zM7 1.5h2v9H7z"/></svg></button>
+  <button class="d-btn d-skip" id="d-next" aria-label="next song"><svg class="ic ic-next" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 2h1.5v8H2zM3.5 3H5v6H3.5zM5 4h1.5v4H5zM6.5 5H8v2H6.5zM9 2h1.5v8H9z"/></svg></button>
   <div class="d-info">
     <p class="d-title"><span id="d-cue"></span> <span class="dim" id="d-artist"></span> <span class="dim d-track" id="d-track">1/5</span></p>
     <div class="d-seek">
@@ -85,7 +86,8 @@
       <span id="d-dur">0:00</span>
     </div>
   </div>
-  <button class="d-btn d-mute" id="d-mute" aria-label="mute"><svg class="ic ic-vol" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3z"/><path class="wv" d="M16 8q3 4 0 8M19 5q5 7 0 14"/><path class="mt" d="M16 9l6 6M22 9l-6 6"/></svg></button>
+  <button class="d-btn d-mute" id="d-mute" aria-label="mute"><svg class="ic ic-vol" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 4.5h2v3H1zM3 3.5h1v5H3zM4 2.5h1v7H4zM5 1.5h1v9H5z"/><path class="wv" d="M7.5 5h1v2h-1zM8.5 2.5h1.25v1.25H8.5zM9.75 3.75H11v4.5H9.75zM8.5 8.25h1.25V9.5H8.5z"/><path class="mt" d="M7.5 4h1v1h-1zM8.5 5h1v1h-1zM9.5 6h1v1h-1zM10.5 7h1v1h-1zM10.5 4h1v1h-1zM9.5 5h1v1h-1zM8.5 6h1v1h-1zM7.5 7h1v1h-1z"/></svg></button>
+  <i class="d-rim" aria-hidden="true"><i id="d-rim"></i></i>
   <input type="range" id="d-vol" class="d-vol" min="0" max="100" value="70" step="1" aria-label="volume">
 </div>
 
@@ -101,13 +103,14 @@
     <div class="now-r">
       <div class="big-tape" id="big-tape" data-cassette></div>
       <div class="keys" role="group" aria-label="player keys">
-        <button class="d-btn" id="k-prev" type="button" aria-label="previous song"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h3v14H4zM20 5v14L8 12z"/></svg></button>
-        <button class="d-btn d-play" id="k-play" type="button" aria-label="play music" data-s="play"><svg class="ic ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg><svg class="ic ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
-        <button class="d-btn" id="k-next" type="button" aria-label="next song"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5h3v14h-3zM4 5l12 7-12 7z"/></svg></button>
-        <button class="d-btn" id="k-loop" type="button" aria-label="repeat this song" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11V7h11V3l6 5.5-6 5.5v-4H8v1zM19 13v4H8v4l-6-5.5L8 10v4h8v-1z"/></svg></button>
+        <button class="d-btn" id="k-prev" type="button" aria-label="previous song"><svg class="ic" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M9 2h1.5v8H9zM7.5 3H9v6H7.5zM6 4h1.5v4H6zM4.5 5H6v2H4.5zM2 2h1.5v8H2z"/></svg></button>
+        <button class="d-btn d-play" id="k-play" type="button" aria-label="play music" data-s="play"><svg class="ic ic-play" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 1h1.5v10H3zM4.5 2H6v8H4.5zM6 3h1.5v6H6zM7.5 4H9v4H7.5zM9 5h1.5v2H9z"/></svg><svg class="ic ic-pause" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 1.5h2v9H3zM7 1.5h2v9H7z"/></svg></button>
+        <button class="d-btn" id="k-next" type="button" aria-label="next song"><svg class="ic" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 2h1.5v8H2zM3.5 3H5v6H3.5zM5 4h1.5v4H5zM6.5 5H8v2H6.5zM9 2h1.5v8H9z"/></svg></button>
+        <button class="d-btn" id="k-loop" type="button" aria-label="repeat this song" aria-pressed="false"><svg class="ic" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M1.5 4H3v2.5H1.5zM3 2.5h5V4H3zM8 1h1v4.5H8zM9 2h1v2.5H9zM9 5.5h1.5V8H9zM4 8h5v1.5H4zM3 6.5h1V11H3zM2 7.5h1V10H2z"/></svg></button>
+        <button class="d-btn d-mute" id="k-mute" type="button" aria-label="mute"><svg class="ic ic-vol" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 4.5h2v3H1zM3 3.5h1v5H3zM4 2.5h1v7H4zM5 1.5h1v9H5z"/><path class="wv" d="M7.5 5h1v2h-1zM8.5 2.5h1.25v1.25H8.5zM9.75 3.75H11v4.5H9.75zM8.5 8.25h1.25V9.5H8.5z"/><path class="mt" d="M7.5 4h1v1h-1zM8.5 5h1v1h-1zM9.5 6h1v1h-1zM10.5 7h1v1h-1zM10.5 4h1v1h-1zM9.5 5h1v1h-1zM8.5 6h1v1h-1zM7.5 7h1v1h-1z"/></svg></button>
         <button class="d-btn k-drop" id="k-drop" type="button" aria-label="jump to the drop" hidden>drop</button>
       </div>
-      <label class="pull-vol"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3z"/></svg><input type="range" min="0" max="100" step="1" aria-label="volume"></label>
+      <label class="pull-vol"><svg class="ic" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 4.5h2v3H1zM3 3.5h1v5H3zM4 2.5h1v7H4zM5 1.5h1v9H5z"/></svg><input type="range" min="0" max="100" step="1" aria-label="volume"></label>
       <ol class="songs" id="songs" aria-label="songs on this tape"></ol>
     </div>
   </div>
@@ -182,7 +185,7 @@
             <canvas id="holliday-bg" width="280" height="380" aria-hidden="true"></canvas>
             <canvas id="holliday-art" width="280" height="380" role="img" aria-label="holliday, a hero from deadlock, in black and white dots"></canvas>
             <i class="t-sweep" aria-hidden="true"></i>
-            <svg class="honor-x" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><g class="s1"><path class="o" pathLength="1" d="M10 8 L90 92"/><path class="m" pathLength="1" d="M10 8 L90 92"/><path class="c" pathLength="1" d="M10 8 L90 92"/></g><g class="s2"><path class="o" pathLength="1" d="M90 8 L10 92"/><path class="m" pathLength="1" d="M90 8 L10 92"/><path class="c" pathLength="1" d="M90 8 L10 92"/></g></svg>
+            <i class="honor-end" aria-hidden="true"></i>
             <p class="honor-note" id="honor-note" aria-live="polite"></p>
           </div>
           <div class="hc-name">
@@ -226,18 +229,18 @@
         </div>
         <i class="glare" aria-hidden="true"></i>
       </article>
-      <div class="ti-file">
+      <div class="ti-file" id="ti-file">
         <p class="kit-line">meet tiana. my original character.</p>
         <p class="ti-bio">tiana started as tifa lockhart's cowgirl outfit and grew into her own person: curly black hair, red eyes, piercings and a worn brown hat with three pink studs. she's confident and independent, the kind of person who already owns the room when she walks in. let her in, though, and she's warm and easy to talk to.</p>
         <dl class="ti-stats">
-          <div><dt>personality</dt><dd>confident · independent · charismatic · warm · outgoing</dd></div>
-          <div><dt>likes</dt><dd><button class="txt-btn" id="duel-btn" type="button">quick-draw duels</button></dd></div>
-          <div><dt>look</dt><dd>curly black hair · red eyes · piercings · a hat with three pink studs</dd></div>
+          <div><dt>personality</dt><dd class="ti-tags"><span>confident</span><span>independent</span><span>charismatic</span><span>warm</span><span>outgoing</span></dd></div>
+          <div><dt>likes</dt><dd class="ti-tags"><button class="txt-btn" id="duel-btn" type="button">quick-draw duels</button></dd></div>
+          <div><dt>look</dt><dd class="ti-tags"><span>curly black hair</span><span>red eyes</span><span>piercings</span><span>a hat with three pink studs</span></dd></div>
         </dl>
         <p class="ti-pal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><span class="dim">her colors</span></p>
+        <p class="ti-credit">tiana is dependszu's oc · character sheet by <a href="https://vgen.co/hishiheto" target="_blank" rel="noopener noreferrer">hishi (hishimeto)</a> · first art by <a href="https://vgen.co/zenyillust" target="_blank" rel="noopener noreferrer">zenyillust</a> · outfit inspired by tifa lockhart</p>
       </div>
     </div>
-    <p class="ti-credit dim">tiana is dependszu's oc · character sheet by <a href="https://vgen.co/hishiheto" target="_blank" rel="noopener noreferrer">hishi (hishimeto)</a> · first art by <a href="https://vgen.co/zenyillust" target="_blank" rel="noopener noreferrer">zenyillust</a> · outfit inspired by tifa lockhart</p>
   </section>
 
   <!-- games: four chess pieces. light all four and they become a king -->
@@ -373,21 +376,21 @@
 <!-- end -->
 <section id="end" class="end" data-ch="08" aria-label="end of tape">
   <button class="dot-btn" id="dot-btn" type="button" aria-label="a small light"><i class="dot"></i></button>
-  <a href="#top" id="rew"><svg class="ic ic-rew" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5v14L2 12zM21 5v14l-9-7z"/></svg> rewind</a>
-  <p class="credit">© 2026 dependszu · all rights reserved<br>fonts: vcr osd mono by riciery leal, jacquard 24 by the soft type project<br>tiana's sheet by hishi (hishimeto) · holliday and deadlock belong to valve · art from the deadlock wiki<br>music: celestica, child i will hurt you, pale flesh by crystal castles · back homë by yeat · (astral realm) by overpade. all rights belong to them</p>
+  <a href="#top" id="rew"><svg class="ic ic-rew" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M5 2h1v8H5zM4 3h1v6H4zM3 4h1v4H3zM2 5h1v2H2zM9.5 2h1v8h-1zM8.5 3h1v6h-1zM7.5 4h1v4h-1zM6.5 5h1v2h-1z"/></svg> rewind</a>
+  <p class="credit">© 2026 dependszu · all rights reserved</p>
 </section>
 
 <p class="stk-tag" id="stk-tag" aria-hidden="true"><b>simurgh</b><span>clemen's oc</span></p>
 
 <script src="music/songs.js?v=6"></script>
 <script src="player.js?v=7"></script>
-<script src="tape.js?v=77"></script>
+<script src="tape.js?v=78"></script>
 <script src="bg.js?v=6"></script>
-<script src="ui.js?v=6"></script>
-<script src="feel.js?v=3"></script>
+<script src="ui.js?v=7"></script>
+<script src="feel.js?v=4"></script>
 <script src="clips.js?v=6"></script>
 <script src="glass.js?v=1"></script>
-<script src="pull.js?v=6"></script>
+<script src="pull.js?v=7"></script>
 <script type="module" src="games3d.js?v=57"></script>
 </body>
 </html>

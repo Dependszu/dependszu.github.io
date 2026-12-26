@@ -124,7 +124,7 @@ if (!reduce) (() => {
   }
 
   /* --- the glass: its edge glows with the sound, neighbours with different parts of it --- */
-  const panes = [...document.querySelectorAll('.collage-wrap .brk, .label, .discord .card-in, .hero-card .card-in, .ab .card-in, .ti-card .card-in, .board, .gm-list, .clip, .mix, .tracks')].map((el, i) => { const p = { el, i, seen: false, o: -1 }; if (!el.matches('.brk')) el.classList.add('hums'); see(el, (v) => { p.seen = v; }); return p; });
+  const panes = [...document.querySelectorAll('.collage-wrap .brk, .label, .discord .card-in, .hero-card .card-in, .ab .card-in, .ti-card .card-in, .ti-file, .board, .gm-list, .clip, .mix, .tracks')].map((el, i) => { const p = { el, i, seen: false, o: -1 }; if (!el.matches('.brk')) el.classList.add('hums'); see(el, (v) => { p.seen = v; }); return p; });
   function glass(now) { const hit = Math.max(0, 1 - (now - F.dropAt) / 900); for (const p of panes) if (p.seen) { const v = F.lv[(p.i * 3) % 10], o = Math.max(Math.pow(v, 1.6) * 0.8 * (1 - F.tension * 0.8), hit * hit); if (Math.abs(o - p.o) > 0.008) { p.o = o; p.el.style.setProperty('--hum', o.toFixed(3)); } } }
 
   /* --- the ticks on the left are a level meter, deep at the top --- */

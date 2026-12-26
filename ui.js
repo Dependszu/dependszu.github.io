@@ -70,28 +70,44 @@
   // the real shape of the song: 240 loudness values, worked out when the song was added
   const c = $('#d-wave'), g = c.getContext('2d', { willReadFrequently: true }); let W = 0, H = 0, bars = [], forSong = -1, kick = 0, pointer = -1;
   function shape() {
-    const raw = Uint8Array.from(atob(SONGS[song].wave), (x) => x.charCodeAt(0)), n = Math.max(30, Math.floor(W / dpr() / 5));
+    const raw = Uint8Array.from(atob(SONGS[song].wave), (x) => x.charCodeAt(0)), n = Math.max(24, Math.floor(W / dpr() / 4));
     bars = Array.from({ length: n }, (_, i) => { const a = Math.floor(i / n * raw.length), b = Math.max(a + 1, Math.floor((i + 1) / n * raw.length)); let m = 0; for (let k = a; k < b; k++) m = Math.max(m, raw[k]); return Math.max(0.06, m / 255); });
     forSong = song;
   }
   const dpr = () => Math.min(2, devicePixelRatio || 1);
+  const rim = $('#d-rim');
   function size() { const r = c.getBoundingClientRect(); W = Math.round(r.width * dpr()); H = Math.round(r.height * dpr()); if (!W || !H) return; c.width = W; c.height = H; shape(); paint(); }
   function paint() {
+    const f = seek.value / 1000, at = `scaleX(${f.toFixed(3)})`; if (rim.style.transform !== at) rim.style.transform = at;   // phones: only the lower edge of the glass fills with light
     if (!W) return; if (forSong !== song) shape();
-    const f = seek.value / 1000, n = bars.length, bw = W / n, low = innerWidth <= 560; g.clearRect(0, 0, W, H);
+    const n = bars.length, bw = W / n, thin = Math.max(1, Math.round(dpr())); g.clearRect(0, 0, W, H);
     bars.forEach((v, i) => {
-      const x = i / n, near = Math.max(0, 1 - Math.abs(x - f) * 26) * kick, h = Math.min(H, Math.max(2, v * H * (0.82 + near * 0.5)));
-      g.fillStyle = x <= f ? '#fff' : pointer >= 0 && x <= pointer ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.26)';
-      g.fillRect(i * bw, low ? H - h : (H - h) / 2, Math.max(1, bw * 0.55), h);
+      const x = i / n, near = Math.max(0, 1 - Math.abs(x - f) * 26) * kick, h = Math.round(Math.min(H, Math.max(thin, v * v * H * (0.62 + near * 0.5))) / 2) * 2;
+      g.fillStyle = x <= f ? '#fff' : pointer >= 0 && x <= pointer ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.24)';
+      g.fillRect(Math.round(i * bw), Math.round((H - h) / 2), thin, h);
     });
-    // the drops: a thin full-height mark with a dot on top
-    g.fillStyle = '#fff'; const u = dpr(); for (const d of music.drops) { const x = d / music.dur * W; g.fillRect(Math.round(x - u * 0.75), 0, Math.round(u * 1.5), H); g.beginPath(); g.arc(x, u * 2.5, u * 2.5, 0, 7); g.fill(); }
+    // the drops: a small dot over the big moments. and the tape head: one fine line
+    g.fillStyle = 'rgba(255,255,255,.7)'; const u = dpr(); for (const d of music.drops) { g.beginPath(); g.arc(d / music.dur * W, u * 1.5, u * 1.5, 0, 7); g.fill(); }
+    g.fillStyle = '#fff'; g.fillRect(Math.min(W - thin, Math.round(f * W)), H * 0.14, thin, H * 0.72);
   }
   new ResizeObserver(size).observe(c.parentElement); size();
   setInterval(() => { if (!document.hidden) paint(); }, 250); seek.addEventListener('input', paint);
   seek.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; const r = c.getBoundingClientRect(); pointer = (e.clientX - r.left) / r.width; paint(); });
   seek.addEventListener('pointerleave', () => { pointer = -1; paint(); });
   onBeat(() => { if (!playing || reduce) return; kick = 1; paint(); setTimeout(() => { kick = 0.4; paint(); }, STEP); setTimeout(() => { kick = 0; paint(); }, STEP * 2); });
+
+  // the whole bar is a slider for your thumb: pull sideways anywhere on it and the song moves along (up still opens the player, pull.js)
+  let s = null, ate = 0;
+  deck.addEventListener('pointerdown', (e) => { if (s || e.button || (e.pointerType === 'mouse' && W) || e.target.closest('input, .d-tape')) return; s = { id: e.pointerId, x: e.clientX, y: e.clientY, f: 0, w: deck.offsetWidth, go: false }; });
+  addEventListener('pointermove', (e) => {
+    if (!s || e.pointerId !== s.id) return; const dx = e.clientX - s.x, dy = e.clientY - s.y;
+    if (!s.go) { if (Math.hypot(dx, dy) < 8) return; if (Math.abs(dy) >= Math.abs(dx) || !music.dur) { s = null; return; }
+      s.go = true; s.x = e.clientX; s.f = music.time / music.dur; deck.classList.add('scrub'); try { deck.setPointerCapture(s.id); } catch (x) {} }
+    seek.value = Math.round(1000 * Math.max(0, Math.min(0.995, s.f + (e.clientX - s.x) / s.w))); seek.dispatchEvent(new Event('input'));
+  }, { passive: true });
+  const done = (e) => { if (!s || e.pointerId !== s.id) return; const g = s.go; s = null; if (!g) return; ate = performance.now(); deck.classList.remove('scrub'); seek.dispatchEvent(new Event('change')); };
+  addEventListener('pointerup', done); addEventListener('pointercancel', done);
+  deck.addEventListener('click', (e) => { if (performance.now() - ate < 350 && e.detail) { e.preventDefault(); e.stopPropagation(); } }, true);   // the end of a slide isn't a press
 
   const list = $('#songs'), kPlay = $('#k-play'), kLoop = $('#k-loop'), svT = $('#sv-title'), svA = $('#sv-artist'), svN = $('#sv-n'), svTime = $('#sv-time');
   SONGS.forEach((s, i) => {
@@ -276,6 +292,10 @@ $('#rew').addEventListener('click', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); shoot(null);
   }, true);
   $('#duel-btn').addEventListener('click', open);
+  // tiana's tags move like the ones in deadlock: the one you point at (or tap)
+  if (!reduce) for (const t of document.querySelectorAll('.ti-tags > *')) { let off = 0; const on = () => { clearTimeout(off); t.classList.add('on'); }, end = (ms) => { clearTimeout(off); off = setTimeout(() => t.classList.remove('on'), ms); };
+    t.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { on(); sfx.tick(2); } }); t.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') end(0); });
+    t.addEventListener('click', () => { on(); end(2000); }); }
 })();
 
 /* ---------- the small light at the end ---------- */

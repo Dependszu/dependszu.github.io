@@ -5,7 +5,7 @@
   const sheet = $('#pull'), now = sheet.querySelector('.now'), tall = matchMedia('(orientation: portrait), (max-width: 760px), (max-height: 520px)');
   const veil = document.createElement('div'); veil.className = 'pull-veil'; veil.hidden = true;
   const grab = document.createElement('button'); grab.type = 'button'; grab.className = 'd-grab'; grab.setAttribute('aria-label', 'open the player'); grab.setAttribute('aria-expanded', 'false'); grab.setAttribute('aria-controls', 'pull');
-  grab.innerHTML = '<i></i><svg viewBox="0 0 24 12" aria-hidden="true"><path d="M5 9l7-6 7 6"/></svg>';
+  grab.innerHTML = '<i></i>';
   deck.prepend(grab); sheet.before(veil);
   const slider = sheet.querySelector('.pull-vol input'), volBox = sheet.querySelector('.pull-vol');
   let on = false, p = 0, raf = 0, d = null, ate = 0;   // p: how far it's out, 0 to 1. d: the pull going on right now
@@ -66,7 +66,7 @@
   const roomy = (el) => el && el.scrollHeight > el.clientHeight + 1;
   sheet.addEventListener('touchmove', (e) => { if (e.cancelable && !e.target.closest('input') && !roomy(now) && !roomy(e.target.closest('.songs'))) { e.preventDefault(); return; }   // nothing to scroll in here: then the page behind it shouldn't scroll either
     if (d && (d.go || (!scrolled() && e.touches[0].clientY > d.y)) && e.cancelable) e.preventDefault(); }, { passive: false });
-  grab.addEventListener('click', () => set(!on)); $('.d-title').addEventListener('click', () => set(!on));
+  grab.addEventListener('click', () => set(!on)); $('.d-info').addEventListener('click', (e) => { if (!e.target.closest('input')) set(!on); });
   sheet.querySelector('.pull-bar').addEventListener('click', () => set(false)); veil.addEventListener('click', () => set(false));
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && on) set(false); });
   addEventListener('resize', () => show(on ? 1 : 0)); tall.addEventListener('change', place);

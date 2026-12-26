@@ -346,8 +346,7 @@ function booted0(fn) { return (d) => { if (booted) fn(d); }; }
 function render() {
   btnPlay.dataset.s = playing ? 'pause' : 'play'; document.body.classList.toggle('playing', playing);   // the reels turn while it plays
   btnPlay.setAttribute('aria-label', playing ? 'pause music' : 'play music');
-  btnMute.classList.toggle('off', muted || volume === 0);
-  btnMute.setAttribute('aria-pressed', String(muted));
+  for (const b of btnMutes) { b.classList.toggle('off', muted || volume === 0); b.setAttribute('aria-pressed', String(muted)); }
   checkStarted();
 }
 // Browsers only allow sound after a click. If the drop couldn't start it, the play button blinks on the beat.
@@ -355,15 +354,16 @@ function checkStarted() {
   const blocked = booted && !playing && !starting;
   deck.classList.toggle('nudge', blocked && !reduce);
   cue.textContent = blocked ? 'press play' : starting && !playing ? 'starting… ' + SONGS[song].title : SONGS[song].title;
-  artistEl.textContent = [blocked ? SONGS[song].title : '', SONGS[song].artist].filter(Boolean).join(' · ').replace(/^(.)/, '— $1');
+  artistEl.textContent = [blocked ? SONGS[song].title : '', SONGS[song].artist].filter(Boolean).join(' · ');
   $('#d-track').textContent = `${song + 1}/${SONGS.length}`;
 }
 btnPlay.addEventListener('click', toggle);
-btnMute.addEventListener('click', () => {
+const btnMutes = [btnMute, $('#k-mute')];   // one on the bar, one in the pull-up player (on phones it's only there)
+btnMutes.forEach((b) => b.addEventListener('click', () => {
   if (volume === 0) { vol.value = 70; vol.dispatchEvent(new Event('input', { bubbles: true })); return; }   // it was turned all the way down: a tap brings the sound back (and both volume bars hear about it)
   muted = !muted;
   musicVol(); render();
-});
+}));
 vol.addEventListener('input', () => {
   volume = +vol.value; fill(vol); if (volume > 0) muted = false; musicVol();
   try { localStorage.setItem('vol', volume); } catch (e) {}
@@ -391,7 +391,7 @@ let pageY = scrollY, viewH = innerHeight, viewW = innerWidth, pageM = 1;
 addEventListener('scroll', () => { pageY = scrollY; }, { passive: true, capture: true });
 addEventListener('resize', () => { viewH = innerHeight; viewW = innerWidth; pageY = scrollY; }, { passive: true, capture: true });
 // the button is just an icon: play, pause, or rewind at the end of the tape
-const BTN = { play: 'play: scroll through the page by itself', pause: 'pause the scrolling', rewind: 'rewind to the top and play' };
+const BTN = { play: 'scroll through the page by itself', pause: 'pause the scrolling', rewind: 'rewind to the top and play' };
 function setBtn(k) { if (autoBtn.dataset.s === k) return; autoBtn.dataset.s = k; autoBtn.setAttribute('aria-label', BTN[k]); }
 function setAuto(on) {
   if (auto && !on) lastInput = performance.now();   // someone was watching: the screensaver starts counting now
@@ -1142,6 +1142,7 @@ const PORTRAITS = {}; let portraitNow = 'default';
 function setPortrait(name) {
   const c = $('#holliday-art'); if (!PORTRAITS[name]) return;
   c.getContext('2d').putImageData(PORTRAITS[name], 0, 0); portraitNow = name;
+  if (name === 'critical') wearOff();
 }
 (() => {
   const c = $('#holliday-art'), x = c.getContext('2d', { willReadFrequently: true }), W = c.width, H = c.height;
@@ -1162,7 +1163,7 @@ function setPortrait(name) {
       const out = dither(stretch(lumOf(o, 0, 0, W, H), 0.95), W, H, 128, o.createImageData(W, H));
       for (let i = 3; i < out.data.length; i += 4) out.data[i] = alpha[i] > 110 ? 255 : 0;
       PORTRAITS[name] = out;
-      if (name === portraitNow) x.putImageData(out, 0, 0);
+      if (name === portraitNow) setPortrait(name);
     });
     im.src = src;
   }
@@ -1188,7 +1189,8 @@ if (!reduce) {
 
 // tap (or click) holliday 3 times: honor lost.
 // 1) hard cut: the screen goes white, then black with a huge glitching "honor lost" and the honor bar draining (her sound hits here)
-// 2) cut back: her picture tears into glitch slices, a grey X is slashed over her in two hits, the screen shakes, the edges go dark
+// 2) cut back: her picture tears into glitch slices once, the edges go dark, and then it gets quiet: the light behind her goes out,
+//    and the dots she's made of come loose, one by one, from the outside in. her face stays. they fall like ash, and now and then the tape slips.
 // 3 more taps undo it.
 let taps = 0, tapTimer = 0, lastHold = 0, honorBusy = 0, reviveT = 0;
 // she comes back: heartbeat, a beam of light sweeps up through her, sparks rise, she glows and gloats for 3 seconds, then she's herself again
@@ -1214,13 +1216,8 @@ function revive(note) {
     hcard.classList.remove('revive'); if (flatB) flatB.textContent = 'flatlined';
   }, 3200);
 }
-const honorNote = $('#honor-note'), impactEl = $('#impact'), cutEl = $('#cut'), hlArt = $('.hl-art'), hlX = $('.honor-x');
+const honorNote = $('#honor-note'), impactEl = $('#impact'), cutEl = $('#cut'), hlArt = $('.hl-art'), hlX = $('.honor-end');
 const restart = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
-// tv static that sits over her once she's lost her honor (drawn once, jiggled by css)
-(() => { const c = document.createElement('canvas'); c.className = 'hl-noise'; c.width = 90; c.height = 120; c.setAttribute('aria-hidden', 'true');
-  const g = c.getContext('2d'), im = g.createImageData(90, 120);
-  for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() < 0.5 ? 0 : Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
-  g.putImageData(im, 0, 0); hlArt.insertBefore(c, hlX); })();
 // glitch slices: copies strips of her picture, shoved sideways, some flipped to negative
 const artC = $('#holliday-art'), glC = document.createElement('canvas'), glX = glC.getContext('2d');
 glC.className = 'hl-glitch'; glC.width = artC.width; glC.height = artC.height; glC.setAttribute('aria-hidden', 'true'); hlArt.insertBefore(glC, hlX);
@@ -1240,6 +1237,39 @@ function tearArt(ms) {
     requestAnimationFrame(f);
   })(performance.now());
 }
+// without her honor. wear: for every dot, how soon it comes loose (0 = first, 255 = never). far from her face goes first, in patches, like old film
+let wear = null, wearT = 0;
+function wearMap(W, H) {
+  const gw = 13, g = Array.from({ length: gw * 17 }, Math.random), s = (t) => t * t * (3 - 2 * t), m = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const a = x / W * 11, b = y / H * 15, i = a | 0, j = b | 0, u = s(a - i), v = s(b - j), q = j * gw + i;
+    const patch = (g[q] * (1 - u) + g[q + 1] * u) * (1 - v) + (g[q + gw] * (1 - u) + g[q + gw + 1] * u) * v, far = Math.hypot((x / W - 0.5) / 0.54, (y / H - 0.47) / 0.54);
+    const k = Math.min(0.96, (far - 0.68) * 1.75 + (patch - 0.5) * 1.55), r = Math.random(); m[y * W + x] = r < k ? 40 + r / k * 200 : 255;
+  }
+  return m;
+}
+const ashC = document.createElement('canvas'), ashX = ashC.getContext('2d'); ashC.className = 'hl-ash'; ashC.width = 140; ashC.height = 190; ashC.setAttribute('aria-hidden', 'true'); hlArt.insertBefore(ashC, hlX);
+function wearOff() {
+  clearInterval(wearT); const full = PORTRAITS.critical, W = artC.width, H = artC.height, x = artC.getContext('2d'); if (!full) return;
+  if (!wear) wear = wearMap(W, H);
+  const now = new ImageData(new Uint8ClampedArray(full.data), W, H), D = now.data, ash = Array.from({ length: 44 }, () => ({ x: Math.random() * 140, y: Math.random() * 190, v: 0.22 + Math.random() * 0.6, a: 0.25 + Math.random() * 0.7, p: Math.random() * 7 }));
+  let k = 0, n = 0, slip = 60;
+  const peel = (to) => { for (let i = 0; i < wear.length; i++) if (wear[i] < to) D[i * 4 + 3] = 0; x.putImageData(now, 0, 0); };
+  const fall = () => { ashX.clearRect(0, 0, 140, 190); for (const f of ash) { f.y += f.v; f.p += 0.09; if (f.y > 190) { f.y = 50 + Math.random() * 90; f.x = Math.random() * 140; }
+    ashX.fillStyle = `rgba(255,255,255,${(f.a * Math.min(1, (190 - f.y) / 50)).toFixed(2)})`; ashX.fillRect(f.x + Math.sin(f.p) * 2 | 0, f.y | 0, 1, 1); } };
+  if (reduce) { peel(255); fall(); return; }   // calm mode: worn, and still
+  wearT = setInterval(() => {   // 14 small steps a second, like film. it waits while nobody can see it
+    if (portraitNow !== 'critical') { clearInterval(wearT); return; } if (document.hidden || hcard.matches('.rest, .rest *')) return;
+    if (k < 255) { k = Math.min(255, k + 6); if (!(n & 1) || k === 255) peel(k); }
+    fall(); n++;
+    if (n > slip) { const p = (n - slip) * 24 - 50; if (p > H) { slip = n + 70 + Math.random() * 60; glX.clearRect(0, 0, W, H); } else slipAt(p, W, H); }   // every six seconds or so the tape slips: one soft band runs down through her
+  }, 70);
+}
+function slipAt(y0, W, H) {
+  glX.clearRect(0, 0, W, H);
+  for (let i = 0; i < 8; i++) { const y = y0 + i * 6, dx = Math.sin(i * 0.9 + y0 * 0.11) * (3 + i * 1.6) | 0; glX.fillStyle = '#000'; glX.fillRect(0, y, W, 6); glX.drawImage(artC, 0, y, W, 6, dx, y, W, 6); }
+  glX.fillStyle = 'rgba(255,255,255,.6)'; glX.fillRect(0, y0 + 48, W, 1);
+}
 hcard.addEventListener('click', () => {
   const t0 = performance.now();
   if (t0 - lastHold < 400 || t0 < honorBusy) return;   // letting go of a phone "hold" isn't a tap; and let the moment finish
@@ -1253,17 +1283,16 @@ hcard.addEventListener('click', () => {
   if (!lost) { honorBusy = t0 + 3400; revive('▲ honor restored'); return; }
   honorBusy = t0 + 1700;
   sfx.honorLost(); egg('honor');
-  if (navigator.vibrate) navigator.vibrate([140, 560, 70, 170, 110]);   // the cut, then the two slashes
+  if (navigator.vibrate) navigator.vibrate([140, 560, 60]);   // the cut, then she's back, without her honor
   const CUT = reduce ? 0 : 560;
   if (!reduce) { restart(cutEl, 'on'); setTimeout(() => cutEl.classList.remove('on'), CUT); }
   setTimeout(() => {
     clearTimeout(reviveT); hcard.classList.remove('revive'); setPortrait('critical');
     hcard.classList.add('dishonor'); restart(hcard, 'shame');
     honorNote.textContent = '▼ honor lost'; restart(honorNote, 'show');
-    setTimeout(() => sfx.slash(0), 140); setTimeout(() => sfx.slash(1), 380);   // the moments each line of the X lands
     setTimeout(() => { if (hcard.classList.contains('dishonor')) sfx.flatline(); }, 1100);   // "flatlined" shows up
     if (!reduce) {
-      tearArt(800); restart(impactEl, 'on');
+      tearArt(420); restart(impactEl, 'on');
       restart(document.body, 'quake'); document.body.classList.add('shade');
       setTimeout(() => document.body.classList.remove('quake'), 800);
       setTimeout(() => document.body.classList.remove('shade'), 1500);
