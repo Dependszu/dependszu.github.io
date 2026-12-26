@@ -175,17 +175,6 @@ body::before { background: linear-gradient(rgba(0,0,0,.82), rgba(0,0,0,.45) 60%,
 .aim.hit::after { content: "×"; position: absolute; font-size: 40px; line-height: 1; } .aim.hit::before { background: #777; }
 .s-obs .go-btn { justify-self: center; } .buf { border-radius: 9px; overflow: hidden; } .bars button { border-radius: 16px; border: 0; box-shadow: var(--g-edge); }
 .rpc-icon { border-radius: 24%; } .tl-rows i, .s-aura::before { border-radius: 8px; } .s-aura .hp { border-radius: 9px; overflow: hidden; }
-/* tiana's file: her words sit on dark glass, so the big letters behind them stay a glow and never get in the way. no blur: there's nothing to blur on black */
-.ti-file { padding: clamp(20px, 2.4vw, 30px); border-radius: var(--r); background: linear-gradient(165deg, rgba(255,255,255,.13), rgba(255,255,255,.03) 38%, rgba(255,255,255,.015) 62%, rgba(255,255,255,.07)), rgba(9,9,9,.88); box-shadow: var(--g-edge), var(--g-drop); }
-.ti-file .kit-line { margin-bottom: 16px; font-size: clamp(22px, 2.5vw, 31px); } .ti-bio { max-width: 56ch; margin-bottom: 20px; color: rgba(255,255,255,.93); }
-.ti-stats > div { display: block; padding: 14px 0 16px; border-color: rgba(255,255,255,.13); } .ti-stats dt { width: auto; margin-bottom: 10px; font-size: 13px; line-height: 1; letter-spacing: 1px; color: rgba(255,255,255,.62); }
-.ti-tags { display: flex; flex-wrap: wrap; gap: 8px; }
-.ti-tags > * { position: relative; margin: 0; padding: 6px 13px 7px; border: 0; border-radius: 999px; font-size: 15px; line-height: 1.25; color: #fff; text-shadow: none; background: rgba(255,255,255,.085); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
-.ti-tags > button { background: rgba(255,255,255,.16); box-shadow: inset 0 0 0 1px rgba(255,255,255,.55); } .ti-tags > button::after { content: ""; position: absolute; inset: -9px -4px; }   /* a bigger spot for thumbs than you see */
-.ti-tags > .on { animation: TagGroove1 2s infinite; } .ti-tags > .on:nth-child(3n + 2) { animation-name: TagGroove2; } .ti-tags > .on:nth-child(3n) { animation-name: TagGroove3; }   /* the deadlock tilt, on deadlock's own kind of tags */
-.ti-pal { margin-top: 4px; } .ti-file .ti-credit { margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.13); font-size: 12px; color: rgba(255,255,255,.6); }
-@media (max-width: 1000px) and (min-width: 721px) { .ti-grid { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 20px; align-items: start; } }
-@media (min-width: 1001px) { .ti-stats > div { display: grid; grid-template-columns: 8.5em minmax(0, 1fr); align-items: baseline; padding: 11px 0 13px; } .ti-stats dt { margin: 0; } }
 
 /* landing on a clip: a light runs over its screen */
 .clip.hit .screen { background: radial-gradient(ellipse at 50% 30%, #343434, #0b0b0b 78%); } .clip.hit .screen * { visibility: visible; }
@@ -211,7 +200,7 @@ body::before { background: linear-gradient(rgba(0,0,0,.82), rgba(0,0,0,.45) 60%,
   .clip { padding: 8px; } .mix { padding: 12px 18px 12px 12px; }
   .s-dc { grid-template-columns: 34px 98px minmax(0, 1fr); font-size: 11px; } .dc-srv i { width: 22px; height: 22px; } .dc-keys { gap: 0; padding: 2px; } .dc-chat { padding: 8px; gap: 4px; }
 }
-@media (hover: none) { .osd.secrets { border-radius: 999px; } }
+@media (hover: none) { .osd.secrets { border-radius: 999px; } #duel-btn { min-height: 44px; } }
 @media (max-height: 520px) and (orientation: landscape) {
   .clip:is(:first-child, :last-child) { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
   .clip:is(:first-child, :last-child) .screen { aspect-ratio: auto; height: min(250px, 64vh); }

@@ -752,7 +752,7 @@ body.late .v-ball { transition: transform 300ms, rotate 300ms; }
 @keyframes ti-track { to { transform: translateY(1000%); } }
 .ti-credit { margin-top: 28px; font-size: 13px; line-height: 1.7; }
 .ti-credit a { color: inherit; }
-@media (hover: none) { .ti-credit { line-height: 2.4; } .ti-credit a { padding: 11px 0; } }   /* room for a thumb */
+@media (hover: none) { .ti-credit { line-height: 2.6; } .ti-credit a { padding: 11px 0; } }   /* room for a thumb */
 @media (max-width: 720px) { .ti-grid { grid-template-columns: minmax(0, 1fr); } .ti-card { max-width: 340px; } .ti-stats dt { width: 6.2em; } }
 
 /* the sticker on her cheek: a hidden button. a glint now and then; hover lights it up in color and lifts it */

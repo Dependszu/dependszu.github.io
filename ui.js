@@ -292,10 +292,6 @@ $('#rew').addEventListener('click', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); shoot(null);
   }, true);
   $('#duel-btn').addEventListener('click', open);
-  // tiana's tags move like the ones in deadlock: the one you point at (or tap)
-  if (!reduce) for (const t of document.querySelectorAll('.ti-tags > *')) { let off = 0; const on = () => { clearTimeout(off); t.classList.add('on'); }, end = (ms) => { clearTimeout(off); off = setTimeout(() => t.classList.remove('on'), ms); };
-    t.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { on(); sfx.tick(2); } }); t.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') end(0); });
-    t.addEventListener('click', () => { on(); end(2000); }); }
 })();
 
 /* ---------- the small light at the end ---------- */
