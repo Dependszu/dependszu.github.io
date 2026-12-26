@@ -95,7 +95,8 @@ try {
   }
   check(files, text);
   // for Cloudflare, not for visitors: keep the test address out of search engines
-  writeFileSync(join(TMP, '_headers'), 'https://:project.:account.workers.dev/*\n  X-Robots-Tag: noindex\n');
+  // the test address stays out of search engines. no-transform: Cloudflare may not add its own script (visitor statistics) to the page
+  writeFileSync(join(TMP, '_headers'), 'https://:project.:account.workers.dev/*\n  X-Robots-Tag: noindex\n/\n  Cache-Control: public, max-age=0, must-revalidate, no-transform\n');
   // look at the real folder once more: exactly these files, nothing else
   const made = readdirSync(TMP, { recursive: true }).map((f) => join(TMP, f)).filter((f) => statSync(f).isFile()).map((f) => relative(TMP, f).split(sep).join('/')).filter((f) => f !== '_headers').sort();
   if (made.join() !== [...files].sort().join()) stop('dist/ doesn\'t have exactly the files it should have');
