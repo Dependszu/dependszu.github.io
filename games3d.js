@@ -70,7 +70,7 @@ const smokeTex = canvasTex(128, 128, (g) => {   // a soft, lumpy puff of ghost s
     g.fillStyle = r; g.fillRect(0, 0, 128, 128);
   }
 });
-const additive = (o = {}) => Object.assign({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }, o);
+const additive = (o = {}) => Object.assign({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, forceSinglePass: true }, o);   // forceSinglePass: light on light adds up the same in one go. in two goes three.js looks for the right shader again, for each of them, on every frame
 
 // the board gets ready while you're still on the start screen. hurry: you're almost at the board, so stop being polite and load at full speed
 let hurry = false, more = () => {};
@@ -264,7 +264,7 @@ function start() {
       uniforms: { c: { value: new THREE.Color(GLOW) }, o: { value: 0 } },
       vertexShader: 'varying vec3 n; varying vec3 v; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); n = normalize(normalMatrix * normal); v = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
       fragmentShader: 'uniform vec3 c; uniform float o; varying vec3 n; varying vec3 v; void main() { float f = pow(1.0 - abs(dot(n, v)), 2.0); gl_FragColor = vec4(c * (0.12 + 1.7 * f) * o, 1.0); }',
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true }));
     dome.visible = false; scene.add(dome);
     const ringMat = () => new THREE.MeshBasicMaterial(additive({ color: GLOW, opacity: 0, side: THREE.DoubleSide }));
     // the shockwave: rings of green that roll out one after another, like ripples in water
