@@ -90,7 +90,7 @@ body::before { background: linear-gradient(rgba(0,0,0,.82), rgba(0,0,0,.45) 60%,
 .d-tape { width: 66px; margin-right: 10px; }
 /* the song: its name, the time, and its shape, all on one line */
 .d-info { display: flex; align-items: center; gap: 16px; padding: 0 10px 0 12px; cursor: pointer; }
-.d-title { flex: 0 1 auto; font-size: 15px; } .d-title .dim { font-size: 13px; } .d-title .d-track { display: none; }
+.d-title { flex: 0 1 auto; padding: 10px 12px; margin: -10px -12px; font-size: 15px; } .d-title .dim { font-size: 13px; } .d-title .d-track { display: none; }
 #d-artist:not(:empty)::before { content: "— "; }
 .d-seek { flex: 1 0 200px; font-size: 12px; } .d-wave { height: 30px; }
 .d-rim { display: none; } .d-vol { width: 84px; margin: 0 10px 0 2px; }
@@ -190,11 +190,12 @@ body::before { background: linear-gradient(rgba(0,0,0,.82), rgba(0,0,0,.45) 60%,
   /* the player on a phone: the song on the left, play and next on the right. back and sound are in the pull-up player. the lower edge of the glass fills with light as the song goes on */
   .deck { padding: 0 6px 0 20px; } .deck .d-btn { width: 46px; height: 48px; } .deck .d-btn:hover { background: none; } .deck #d-prev, .deck #d-mute { display: none; }
   .d-info { display: grid; grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr); column-gap: 8px; row-gap: 1px; align-content: center; align-self: stretch; padding: 0 4px 0 0; }
-  .d-title { display: contents; } .d-title #d-cue { grid-column: 1 / -1; min-width: 0; font-size: 15px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: var(--glow); }
-  .d-title #d-artist { min-width: 0; font-size: 12px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #d-artist:not(:empty)::before { content: none; }
+  .d-title { display: contents; } .d-title #d-cue { grid-column: 1 / -1; min-width: 0; font-size: 15px; line-height: 18px; padding: 8px 12px; margin: -8px -12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: var(--glow); }
+  .d-title #d-artist { min-width: 0; font-size: 12px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #d-artist:not(:empty)::before { content: none; } .d-seek #d-pos::before { content: "· "; opacity: .6; }
   .d-seek { display: block; line-height: 15px; } .d-seek #d-dur, .d-wave { display: none; }
-  .d-rim { display: block; position: absolute; left: 26px; right: 26px; bottom: 0; height: 2px; border-radius: 2px; overflow: hidden; background: rgba(255,255,255,.14); }
-  .d-rim i { position: absolute; inset: 0; background: #fff; transform-origin: 0 50%; transform: scaleX(0); }
+  .d-rim { display: block; position: absolute; left: 26px; right: 26px; bottom: 0; height: 2px; border-radius: 2px; clip-path: inset(-9px -9px -9px 0); background: linear-gradient(90deg, rgba(255,255,255,.05), rgba(255,255,255,.17) 12% 88%, rgba(255,255,255,.05)); }
+  .d-rim i { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(255,255,255,.35), #fff); transform: translateX(-100%); }
+  .d-rim i::after { content: ""; position: absolute; right: -2px; top: -1px; width: 4px; height: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 7px 1px rgba(255,255,255,.85); }   /* the playhead: a point of light on the edge of the glass */
   .keys .d-btn:not([aria-pressed="true"]):hover { background: var(--g-key); }
   .tabs { width: 100%; } .tabs button { flex: 1 1 auto; padding: 0 6px; font-size: 14px; }
   .clip { padding: 8px; } .mix { padding: 12px 18px 12px 12px; }
@@ -257,7 +258,7 @@ body::before { background: linear-gradient(rgba(0,0,0,.82), rgba(0,0,0,.45) 60%,
 /* the drop button: jumps to the big moment of the song */
 #k-mute { display: none; } @media (max-width: 560px) { #k-mute { display: grid; } }
 .keys .k-drop { font-size: 15px; letter-spacing: 0; padding: 0; } .k-drop[hidden] { display: none; }
-@media (max-width: 360px) { .card-top .flat { gap: 5px; } .card-top .flat svg { width: 24px; } .card-top .flat b { letter-spacing: 0; } }
+@media (max-width: 360px) { .card-top .flat { gap: 6px; } .ekg { width: 26px; } .ekg i { width: 12px; } .credit { font-size: 11px; letter-spacing: 0; } .card-top .flat b { letter-spacing: 0; } }
 @media (max-width: 380px) { .pull .keys { gap: 6px; } .keys .k-drop { font-size: 13px; letter-spacing: -.5px; } }
 #drop-in { font-weight: normal; text-shadow: var(--glow); } #drop-in[hidden], #tempo[hidden] { display: none; }
 

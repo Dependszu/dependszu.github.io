@@ -41,9 +41,11 @@ const SFX_LEVEL = 0.45;
 // (higher copies of the same note, which small speakers can play), less muffling, and more level. the music also dips under them (see duck).
 const PHONE_LEVEL = 0.95;
 const TAPE_LEVEL = TOUCH ? 1 : 1.7;   // the cassette when the song changes (computers get more, because the music only dips under effects on phones)
-const PHONE_TRIM = { found: 0.22, hiss: 0.25, scream: 1.35 };   // these already carry well on a phone (measured), so they're turned down. the scare is the loudest thing
+// holliday's X: quiet on purpose, and quieter still on phones, where small speakers push these notes forward (all measured against the songs)
+const HONOR_LEVEL = TOUCH ? 0.24 : 1.9, BLADE_LEVEL = TOUCH ? 0.16 : 0.5, FLAT_LEVEL = TOUCH ? 0.0095 : 0.04, BACK_LEVEL = TOUCH ? 0.055 : 0.2, FLAT_TOP = TOUCH ? 0.5 : 0.14;
+const PHONE_TRIM = { found: 0.22, hiss: 0.25, scream: 1.35, revive: 0.34 };   // these already carry well on a phone (measured), so they're turned down. the scare is the loudest thing
 const sfx = (() => {
-  let ac = null, out = null, clear = null, dry = null, honorBuf = null;   // dry: straight out, no echo room
+  const X_SOUNDS = {}; let ac = null, out = null, clear = null, dry = null, honorBuf = null;   // dry: straight out, no echo room
   const files = {};   // solomon's own ult sounds (placeholders): loaded once, played by name   // clear: skips the muffling filter (the ult's bright crackle and chime)
   let deckSnd = null;   // the tape going in, while it plays
   let cur = '';   // the sound being played right now
@@ -83,15 +85,15 @@ const sfx = (() => {
   const ok = (name, gap) => {             // never the same sound twice within `gap` ms
     if (!ac || muted || volume === 0) return false;
     const t = performance.now(); if (last[name] && t - last[name] < gap) return false; last[name] = t; cur = name;
-    out.gain.value = TOUCH ? 1 : Math.pow(volume / 100, 1.5); clear.gain.value = TOUCH ? 0.75 : out.gain.value; return true;   // phones have no slider here, so nothing turns the effects down
+    out.gain.value = TOUCH ? Math.min(1.2, Math.pow(volume / 70, 1.5)) : Math.pow(volume / 100, 1.5); clear.gain.value = TOUCH ? 0.75 * out.gain.value : out.gain.value; return true;   // phones: at the normal volume (70) nothing changes, and the slider in the pull-up player turns the effects down too
   };
   // fn(t, x, i) gives one sample (t = seconds, x = 0..1 through the sound)
   const work = (dur, fn) => { const n = Math.ceil(dur * rate), d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = Math.max(-1, Math.min(1, fn(i / rate, i / n, i))) * (i > n - 256 ? (n - i) / 256 : 1); return { d, sr: rate }; };
-  function play(dur, fn, gain = 1, bright = false) {   // fn can also be a sound that was worked out before
+  function play(dur, fn, gain = 1, bright = false, under = false) {   // under: it stays under the music, so the music doesn't dip for it. fn can also be a sound that was worked out before
     if (TOUCH) gain *= PHONE_TRIM[cur] || 1;
     const { d: made, sr } = fn.d ? fn : work(dur, fn), n = made.length, buf = ac.createBuffer(1, n, sr), d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = made[i] * gain;
-    const src = ac.createBufferSource(); src.buffer = buf; src.connect(bright ? clear : out); src.start(); duck(dur * 1000 * 0.7); return src;
+    const src = ac.createBufferSource(); src.buffer = buf; src.connect(bright ? clear : out); src.start(); if (!under) duck(dur * 1000 * 0.7); return src;
   }
   const osc = () => { let ph = 0; return (f) => { ph += TAU * f / rate; return ph; }; };   // phase that follows a moving pitch
   const lp = (k) => { let y = 0; return (v) => (y += k * (v - y)); };                                // soft noise: a one-pole low-pass
@@ -131,17 +133,22 @@ const sfx = (() => {
     // holliday taps 1 and 2: a muffled knock, deeper each time
     knock(n) { if (!ok('knock', 60)) return; const o = osc(), s = lp(0.1);
       play(0.4, (t) => thud(o, t, 140 - n * 25, 50, 35, 14) + s(rnd()) * 1.4 * Math.exp(-t * 50), 0.6); },
-    // each line of the X: a heavy low hit that hangs in the room
+    // a heavy low hit that hangs in the room (used when the honor sound isn't loaded yet)
     slash(k = 0) { if (!ok('slash' + k, 100)) return; const o = osc(), n = lp(0.04);
-      play(1.1, (t) => Math.tanh(thud(o, t, 110, 32, 14, 4) * 2) * 0.8 + n(rnd()) * 2.5 * Math.exp(-t * 7), 0.55 + k * 0.12); },
+      play(1.1, (t) => Math.tanh(thud(o, t, 110, 32, 14, 4) * 2) * 0.8 + n(rnd()) * 2.5 * Math.exp(-t * 7), 0.3 + k * 0.05); },
+    // a blade of the X: a short breath of steel through paper, then a soft, low knock. the second one sits a little deeper
+    blade(n) { if (!ok('blade' + n, 100)) return; play(0.7, this.made('b' + n), BLADE_LEVEL, false, true); },
+    // holliday's three sounds are worked out once, when her card comes into view, so nothing has to be made at the moment a blade lands
+    made(k) { if (X_SOUNDS[k]) return X_SOUNDS[k]; const o = osc(), p = osc(), a = lp(0.32), c = lp(0.1);
+      return X_SOUNDS[k] = k === 'flat' ? work(2.6, (t) => { const f = 233 + 1.6 * Math.sin(TAU * 0.9 * t) - 5 * Math.max(0, t - 1.3), e = Math.sin(Math.PI / 2 * Math.min(1, t / 0.35)) ** 2 * (t > 1.1 ? Math.cos(Math.PI / 2 * Math.min(1, (t - 1.1) / 1.5)) ** 2 : 1); return (Math.sin(o(f)) + Math.sin(p(f * 2.003)) * FLAT_TOP) * 0.6 * e; })
+        : work(0.7, (t) => { const r = rnd(), air = a(r) - c(r); return air * 1.1 * Math.min(1, t / 0.012) * Math.exp(-t * 30) + (t > 0.045 ? thud(o, t - 0.045, k === 'b1' ? 122 : 104, 46, 26, 9) * Math.min(1, (t - 0.045) / 0.006) * 0.8 : 0); }); },
     // tap 3: dependszu's own honor sound. the first 0.42 s of the file is silence, so it starts after that, turned up.
     honorLost() { if (!ok('honor', 300)) return;
       if (!honorBuf) { this.slash(1); return; }
-      const src = ac.createBufferSource(), g = ac.createGain(); g.gain.value = 3.4;
-      src.buffer = honorBuf; src.connect(g).connect(out); src.start(0, 0.42); duck(1500); },
-    // a heart monitor flatlining, far away in another room
-    flatline() { if (!ok('flat', 1000)) return; const o = osc();
-      play(1.9, (t, x) => Math.sin(o(523)) * Math.min(1, t / 0.02) * (x < 0.8 ? 1 : (1 - x) / 0.2), 0.08); },
+      const src = ac.createBufferSource(), g = ac.createGain(); g.gain.value = HONOR_LEVEL;
+      src.buffer = honorBuf; src.connect(g).connect(out); src.start(0, 0.42); duck(450); },
+    // her heart line goes flat: one low, dull tone, far away in another room. it swells in, wavers a little like an old tape, and sinks away. always under the music
+    flatline() { if (!ok('flat', 1000)) return; play(2.6, this.made('flat'), FLAT_LEVEL / 0.6, false, true); },
     // verity talking: a tiny low tick per letter
     type(c = 0) { if (!ok('type', 26)) return; const o = osc(), f = 140 + (c % 7) * 18;
       play(0.05, (t) => Math.sin(o(f)) * Math.exp(-t * 90), 0.18); },
@@ -234,10 +241,10 @@ const sfx = (() => {
       play(2.2, (t) => {
         const beats = thud(o, t, 75, 40, 30, 18) + (t > 0.24 ? thud(o, t - 0.24, 70, 38, 30, 18) * 0.85 : 0);
         const k = Math.max(0, (t - 0.4) / 1.8), swell = k > 0 ? (Math.sin(w(110 * Math.pow(2, k))) + Math.sin(v(165 * Math.pow(2, k))) * 0.5) * Math.sin(Math.PI * Math.min(1, k)) * 0.3 : 0;
-        return Math.tanh(beats * 2) * 0.9 + swell; }, 0.5); },
+        return Math.tanh(beats * 2) * 0.9 + swell; }, 0.4); },
     // 3 more taps: four low notes rising, in minor
     honorBack() { if (!ok('honor', 300)) return; const o = osc(), N = [147, 175, 220, 294];
-      play(1.0, (t) => { const s = Math.min(3, Math.floor(t / 0.11)), u = t - s * 0.11; return Math.sin(o(N[s])) * Math.exp(-u * (s === 3 ? 4 : 14)); }, 0.25); },
+      play(1.0, (t) => { const s = Math.min(3, Math.floor(t / 0.11)), u = t - s * 0.11; return Math.sin(o(N[s])) * Math.exp(-u * (s === 3 ? 4 : 14)); }, BACK_LEVEL); },
   };
 })();
 
@@ -1142,7 +1149,6 @@ const PORTRAITS = {}; let portraitNow = 'default';
 function setPortrait(name) {
   const c = $('#holliday-art'); if (!PORTRAITS[name]) return;
   c.getContext('2d').putImageData(PORTRAITS[name], 0, 0); portraitNow = name;
-  if (name === 'critical') wearOff();
 }
 (() => {
   const c = $('#holliday-art'), x = c.getContext('2d', { willReadFrequently: true }), W = c.width, H = c.height;
@@ -1189,8 +1195,9 @@ if (!reduce) {
 
 // tap (or click) holliday 3 times: honor lost.
 // 1) hard cut: the screen goes white, then black with a huge glitching "honor lost" and the honor bar draining (her sound hits here)
-// 2) cut back: her picture tears into glitch slices once, the edges go dark, and then it gets quiet: the light behind her goes out,
-//    and the dots she's made of come loose, one by one, from the outside in. her face stays. they fall like ash, and now and then the tape slips.
+// 2) cut back: the light behind her is out, and her heart line still beats in the header
+// 3) on the next two beats two thorned chrome blades go through her picture, one per beat. each one cuts it (the pieces slip apart a little),
+//    dust flies out of the cut, and her heart line gets weaker. with the second blade it goes flat. after that dust keeps trickling out of the cuts.
 // 3 more taps undo it.
 let taps = 0, tapTimer = 0, lastHold = 0, honorBusy = 0, reviveT = 0;
 // she comes back: heartbeat, a beam of light sweeps up through her, sparks rise, she glows and gloats for 3 seconds, then she's herself again
@@ -1201,22 +1208,24 @@ function revive(note) {
   sfx.revive(); setTimeout(() => sfx.honorBack(), 900);
   if (navigator.vibrate) navigator.vibrate([60, 120, 60]);
   if (!reduce) {
-    const beam = document.createElement('i'); beam.className = 'hl-rise'; hlArt.insertBefore(beam, hlX); setTimeout(() => beam.remove(), 1000);
+    const beam = document.createElement('i'); beam.className = 'hl-rise'; hlArt.insertBefore(beam, honorNote); setTimeout(() => beam.remove(), 1000);
     for (let i = 0; i < 22; i++) {
       const m = document.createElement('i'); m.className = 'mote';
       m.style.left = (8 + Math.random() * 84) + '%'; m.style.animationDelay = (150 + Math.random() * 900) + 'ms';
       m.style.animationDuration = (1100 + Math.random() * 900) + 'ms'; const z = 2 + Math.random() * 3; m.style.width = m.style.height = z + 'px';
-      hlArt.insertBefore(m, hlX); setTimeout(() => m.remove(), 2400);
+      hlArt.insertBefore(m, honorNote); setTimeout(() => m.remove(), 2400);
     }
   }
-  setTimeout(() => { if (!reduce) tearArt(180); setPortrait('gloat'); }, 120);
+  // the light lifts the blades out of her, the last one first. then her picture is whole again
+  xTurn++; clearInterval(dustT); ashX.clearRect(0, 0, 140, 190); hcard.classList.add('xout'); setTimeout(() => hcard.classList.remove('x1', 'x2', 'xout', 'armed'), reduce ? 0 : 700);
+  setTimeout(() => { if (!reduce) tearArt(180); setPortrait('gloat'); }, reduce ? 0 : 360);
   honorNote.textContent = note; restart(honorNote, 'show');
   reviveT = setTimeout(() => {
     if (!reduce) tearArt(220); setPortrait('default');
     hcard.classList.remove('revive'); if (flatB) flatB.textContent = 'flatlined';
   }, 3200);
 }
-const honorNote = $('#honor-note'), impactEl = $('#impact'), cutEl = $('#cut'), hlArt = $('.hl-art'), hlX = $('.honor-end');
+const honorNote = $('#honor-note'), impactEl = $('#impact'), cutEl = $('#cut'), hlArt = $('.hl-art'), hlX = $('.hx');
 const restart = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 // glitch slices: copies strips of her picture, shoved sideways, some flipped to negative
 const artC = $('#holliday-art'), glC = document.createElement('canvas'), glX = glC.getContext('2d');
@@ -1237,39 +1246,54 @@ function tearArt(ms) {
     requestAnimationFrame(f);
   })(performance.now());
 }
-// without her honor. wear: for every dot, how soon it comes loose (0 = first, 255 = never). far from her face goes first, in patches, like old film
-let wear = null, wearT = 0;
-function wearMap(W, H) {
-  const gw = 13, g = Array.from({ length: gw * 17 }, Math.random), s = (t) => t * t * (3 - 2 * t), m = new Uint8Array(W * H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const a = x / W * 11, b = y / H * 15, i = a | 0, j = b | 0, u = s(a - i), v = s(b - j), q = j * gw + i;
-    const patch = (g[q] * (1 - u) + g[q + 1] * u) * (1 - v) + (g[q + gw] * (1 - u) + g[q + gw + 1] * u) * v, far = Math.hypot((x / W - 0.5) / 0.54, (y / H - 0.47) / 0.54);
-    const k = Math.min(0.96, (far - 0.68) * 1.75 + (patch - 0.5) * 1.55), r = Math.random(); m[y * W + x] = r < k ? 40 + r / k * 200 : 255;
-  }
-  return m;
+// the X. both blades are one picture (img/x-blade.webp), the second is its mirror. BL = where they go through her picture (280 x 380 dots)
+const BL = [[18, 14, 262, 366], [262, 14, 18, 366]]; let xTurn = 0, dustT = 0;
+// her picture, cut: after blade 1 in two pieces, after blade 2 in four. the pieces move by whole dots, so she stays sharp. near the cuts some dots are gone
+const CUT = {}, cutArt = (n) => { if (!CUT[n]) makeCut(n); if (CUT[n]) artC.getContext('2d').putImageData(CUT[n], 0, 0); };
+function makeCut(n) {
+  const full = PORTRAITS.critical, W = artC.width, H = artC.height, cv = document.createElement('canvas'); if (!full || CUT[n]) return;
+  cv.width = W; cv.height = H; const x = cv.getContext('2d', { willReadFrequently: true });
+  const src = document.createElement('canvas'); src.width = W; src.height = H; src.getContext('2d').putImageData(full, 0, 0);
+  const m = [W / 2, H / 2], far = (px, py) => [m[0] + (px - m[0]) * 1.5, m[1] + (py - m[1]) * 1.5], a = far(18, 14), b = far(262, 14), c = far(262, 366), d = far(18, 366);
+  const parts = n === 1 ? [[a, [W * 1.5, -H], c, 2, -1], [a, [-W, H * 2], c, -2, 1]] : [[a, b, m, 0, -3], [b, c, m, 3, 0], [c, d, m, 0, 3], [d, a, m, -3, 0]];
+  x.imageSmoothingEnabled = false;
+  for (const [p, q, r, dx, dy] of parts) { x.save(); x.beginPath(); for (const v of [p, q, r]) x.lineTo(v[0] + dx, v[1] + dy); x.closePath(); x.clip(); x.drawImage(src, dx, dy); x.restore(); }
+  const im = x.getImageData(0, 0, W, H), D = im.data, len = Math.hypot(244, 352);
+  for (let y = 0, i = 3; y < H; y++) for (let X = 0; X < W; X++, i += 4) for (let k = 0; k < n; k++) {
+    const l = BL[k], e = Math.abs((X - l[0]) * (l[3] - l[1]) - (y - l[1]) * (l[2] - l[0])) / len; if (e < 26 && Math.hypot(X - 100, y - 172) > 46 && Math.random() < 0.8 * Math.exp(-e / 6.5) * (0.6 + 0.6 * Math.sin(y * 0.09 + k * 2))) D[i] = 0; }   // (100, 172) is her eye: nothing is missing there
+  CUT[n] = im;
 }
-const ashC = document.createElement('canvas'), ashX = ashC.getContext('2d'); ashC.className = 'hl-ash'; ashC.width = 140; ashC.height = 190; ashC.setAttribute('aria-hidden', 'true'); hlArt.insertBefore(ashC, hlX);
-function wearOff() {
-  clearInterval(wearT); const full = PORTRAITS.critical, W = artC.width, H = artC.height, x = artC.getContext('2d'); if (!full) return;
-  if (!wear) wear = wearMap(W, H);
-  const now = new ImageData(new Uint8ClampedArray(full.data), W, H), D = now.data, ash = Array.from({ length: 44 }, () => ({ x: Math.random() * 140, y: Math.random() * 190, v: 0.22 + Math.random() * 0.6, a: 0.25 + Math.random() * 0.7, p: Math.random() * 7 }));
-  let k = 0, n = 0, slip = 60;
-  const peel = (to) => { for (let i = 0; i < wear.length; i++) if (wear[i] < to) D[i * 4 + 3] = 0; x.putImageData(now, 0, 0); };
-  const fall = () => { ashX.clearRect(0, 0, 140, 190); for (const f of ash) { f.y += f.v; f.p += 0.09; if (f.y > 190) { f.y = 50 + Math.random() * 90; f.x = Math.random() * 140; }
-    ashX.fillStyle = `rgba(255,255,255,${(f.a * Math.min(1, (190 - f.y) / 50)).toFixed(2)})`; ashX.fillRect(f.x + Math.sin(f.p) * 2 | 0, f.y | 0, 1, 1); } };
-  if (reduce) { peel(255); fall(); return; }   // calm mode: worn, and still
-  wearT = setInterval(() => {   // 14 small steps a second, like film. it waits while nobody can see it
-    if (portraitNow !== 'critical') { clearInterval(wearT); return; } if (document.hidden || hcard.matches('.rest, .rest *')) return;
-    if (k < 255) { k = Math.min(255, k + 6); if (!(n & 1) || k === 255) peel(k); }
-    fall(); n++;
-    if (n > slip) { const p = (n - slip) * 24 - 50; if (p > H) { slip = n + 70 + Math.random() * 60; glX.clearRect(0, 0, W, H); } else slipAt(p, W, H); }   // every six seconds or so the tape slips: one soft band runs down through her
-  }, 70);
+// dust from the cuts: a burst when a blade lands, then a slow trickle, like film. it waits while nobody can see it
+const ashC = document.createElement('canvas'), ashX = ashC.getContext('2d'); ashC.className = 'hl-ash'; ashC.width = 140; ashC.height = 190; ashC.setAttribute('aria-hidden', 'true'); hlArt.insertBefore(ashC, honorNote);
+const dust = [];
+function bleed(n) {
+  const from = (k) => { const l = BL[k], t = 0.08 + Math.random() * 0.84; return { x: (l[0] + (l[2] - l[0]) * t) / 2, y: (l[1] + (l[3] - l[1]) * t) / 2 }; };
+  const slow = (f) => Object.assign(f, from(Math.random() * 2 | 0), { vx: 0, vy: 0.1, g: 0.012 + Math.random() * 0.02, a: 0.35 + Math.random() * 0.65, p: Math.random() * 7, z: 1 });
+  if (n === 1) dust.length = 0;
+  for (let i = 0; i < 46; i++) { const s = Math.random() < 0.5 ? 1 : -1, v = 0.4 + Math.random() * Math.random() * 5; dust.push({ ...from(n - 1), vx: s * v * 0.82, vy: -s * v * 0.57 * (n === 1 ? 1 : -1) - 0.5, g: 0.09, a: 1, p: 0, z: Math.random() < 0.25 ? 2 : 1 }); }
+  if (reduce) { ashX.clearRect(0, 0, 140, 190); return; }
+  let k = 0; clearInterval(dustT);
+  dustT = setInterval(() => {
+    if (document.hidden || hcard.matches('.rest, .rest *') || (k++ > 34 && k & 1)) return;   // quick at first (28 steps a second), then 14
+    ashX.clearRect(0, 0, 140, 190); let keep = 0;
+    for (const f of dust) { f.vy += f.g; f.vx *= 0.93; if (f.g > 0.05) f.vy *= 0.97; f.x += f.vx; f.y += f.vy; f.p += 0.09;
+      if (f.y > 190) { if (keep >= 34) { f.dead = 1; continue; } slow(f); } keep++;
+      ashX.fillStyle = `rgba(255,255,255,${(f.a * Math.min(1, (190 - f.y) / 50)).toFixed(2)})`; ashX.fillRect(f.x + Math.sin(f.p) * 1.5 | 0, f.y | 0, f.z, f.z); }
+    for (let i = dust.length; i--;) if (dust[i].dead) dust.splice(i, 1);
+  }, 36);
 }
-function slipAt(y0, W, H) {
-  glX.clearRect(0, 0, W, H);
-  for (let i = 0; i < 8; i++) { const y = y0 + i * 6, dx = Math.sin(i * 0.9 + y0 * 0.11) * (3 + i * 1.6) | 0; glX.fillStyle = '#000'; glX.fillRect(0, y, W, 6); glX.drawImage(artC, 0, y, W, 6, dx, y, W, 6); }
-  glX.fillStyle = 'rgba(255,255,255,.6)'; glX.fillRect(0, y0 + 48, W, 1);
+// something that has to land on the beat: the first one that comes in `min` ms or later (and if no beat comes, it goes ahead by itself)
+const toLand = []; onBeat(() => { const now = performance.now(); for (const w of toLand.splice(0)) now >= w.t ? w.go() : toLand.push(w); });
+function atBeat(min, fn) { let did = false; const go = () => { if (!did) { did = true; fn(); } }; toLand.push({ t: performance.now() + min, go }); setTimeout(go, min + BEAT * 1.4); }
+function blade(n) {
+  hcard.classList.add('x' + n); cutArt(n); bleed(n); sfx.blade(n); if (n === 2) sfx.flatline();
+  if (reduce) return;
+  if (navigator.vibrate) navigator.vibrate(n === 1 ? 25 : 45); tearArt(n === 1 ? 80 : 130); restart(hlArt, 'hit' + n);
+  if (n === 2) { restart(impactEl, 'on'); restart(document.body, 'quake'); setTimeout(() => document.body.classList.remove('quake'), 500); setTimeout(() => { document.body.classList.remove('shade'); hlArt.classList.remove('hit1', 'hit2'); }, 700); }
 }
+// her card comes into view: fetch the blades, cut the picture and make the sounds, one small job at a time
+new IntersectionObserver((l, io) => { if (!l.some((e) => e.isIntersecting)) return; io.disconnect(); for (const n of ['blade', 'glow']) { const i = new Image(); i.src = `img/x-${n}.webp?v=1`; if (i.decode) i.decode().catch(() => {}); }
+  for (const f of [() => makeCut(1), () => makeCut(2), () => sfx.made('b1'), () => sfx.made('b2'), () => sfx.made('flat')]) inLine(f); }).observe(hcard);
 hcard.addEventListener('click', () => {
   const t0 = performance.now();
   if (t0 - lastHold < 400 || t0 < honorBusy) return;   // letting go of a phone "hold" isn't a tap; and let the moment finish
@@ -1277,26 +1301,23 @@ hcard.addEventListener('click', () => {
   taps++;
   restart(hcard, 'tap');
   if (!reduce && taps < 3) tearArt(90);
+  hcard.classList.add('armed');   // the blades are fetched now, so they're there when they're needed
   if (taps < 3) { sfx.knock(taps); return; }
   taps = 0;
   const lost = !hcard.classList.contains('dishonor');
   if (!lost) { honorBusy = t0 + 3400; revive('▲ honor restored'); return; }
-  honorBusy = t0 + 1700;
+  honorBusy = t0 + (reduce ? 900 : 700 + BEAT * 3.2);
   sfx.honorLost(); egg('honor');
-  if (navigator.vibrate) navigator.vibrate([140, 560, 60]);   // the cut, then she's back, without her honor
+  if (navigator.vibrate) navigator.vibrate(140);
   const CUT = reduce ? 0 : 560;
   if (!reduce) { restart(cutEl, 'on'); setTimeout(() => cutEl.classList.remove('on'), CUT); }
   setTimeout(() => {
     clearTimeout(reviveT); hcard.classList.remove('revive'); setPortrait('critical');
     hcard.classList.add('dishonor'); restart(hcard, 'shame');
     honorNote.textContent = '▼ honor lost'; restart(honorNote, 'show');
-    setTimeout(() => { if (hcard.classList.contains('dishonor')) sfx.flatline(); }, 1100);   // "flatlined" shows up
-    if (!reduce) {
-      tearArt(420); restart(impactEl, 'on');
-      restart(document.body, 'quake'); document.body.classList.add('shade');
-      setTimeout(() => document.body.classList.remove('quake'), 800);
-      setTimeout(() => document.body.classList.remove('shade'), 1500);
-    }
+    const my = ++xTurn, go = (n) => () => { if (my !== xTurn) return; blade(n); if (n === 1) reduce ? go(2)() : atBeat(BEAT * 0.6, go(2)); };
+    if (reduce) { go(1)(); return; }
+    tearArt(200); document.body.classList.add('shade'); atBeat(190, go(1));
   }, CUT);
 });
 

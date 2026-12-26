@@ -312,11 +312,36 @@ main { overflow-x: clip; }   /* tilted things never cause sideways scrolling on 
 .hl-art::after { content: ""; position: absolute; inset: 0; background: #fff; mix-blend-mode: overlay; opacity: 0; pointer-events: none; }
 .hero-card.shame .hl-art::after { animation: hitpop 820ms linear; }
 @keyframes hitpop { 0% { opacity: .75; } 45%, 100% { opacity: 0; } }
-/* after: the light behind her goes out. she stays clear (tape.js wears her picture off, and lets the ash fall) */
-.hero-card.dishonor #holliday-bg { filter: brightness(.15); transition: filter 1400ms 300ms; }
-.hl-ash { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; opacity: 0; transition: opacity 500ms; }
-.hero-card.dishonor .hl-ash { opacity: 1; transition: opacity 1600ms 700ms; }
-.hero-card.dishonor .hc-title { color: rgba(255,255,255,.72); text-shadow: 0 0 6px rgba(255,255,255,.35); transition: color 1400ms 300ms, text-shadow 1400ms 300ms; }
+/* after: the light behind her goes out, and two thorned chrome blades make an X, one per beat (tape.js: blade). her face stays free between them */
+.hero-card.dishonor #holliday-bg { filter: brightness(.15); transition: filter 1400ms 200ms; }
+.hero-card.dishonor #holliday-art { -webkit-mask: linear-gradient(#000 70%, rgba(0,0,0,.2) 90%, transparent); mask: linear-gradient(#000 70%, rgba(0,0,0,.2) 90%, transparent); }   /* she fades out behind her name, the blades don't */
+.hero-card.dishonor .hc-title { color: rgba(255,255,255,.86); text-shadow: 0 0 6px rgba(255,255,255,.35), 0 0 4px #000; transition: color 1400ms 300ms, text-shadow 1400ms 300ms; }
+.hl-ash { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
+.hx { position: absolute; inset: 0; pointer-events: none; display: none; }
+.hero-card:is(.armed, .dishonor, .xout) .hx { display: block; }
+.hx i { position: absolute; inset: 0; }
+.hx-b { clip-path: inset(0 0 100% 0); } .hx-b.b2 { transform: scaleX(-1); }
+.hx-b i { background: url(img/x-blade.webp?v=1) 0 0 / 100% 100%; }
+.hero-card.x1 .b1, .hero-card.x2 .b2 { clip-path: inset(0 0 0 0); transition: clip-path 100ms cubic-bezier(.6,0,.9,.7); }
+.hero-card.x1 .b1 i, .hero-card.x2 .b2 i { animation: x-drive 420ms linear; }   /* it's driven in along its own line, goes a hair too far, and trembles like a knife in wood */
+@keyframes x-drive { 0% { transform: translate(-9%, -9.6%); } 24% { transform: translate(1.4%, 1.5%); } 40% { transform: rotate(.55deg); } 56% { transform: rotate(-.38deg); } 72% { transform: rotate(.2deg); } 88% { transform: rotate(-.08deg); } 100% { transform: none; } }
+.hx-b::after { content: ""; position: absolute; left: -30%; top: 50%; width: 160%; height: 3px; margin-top: -1.5px; transform: rotate(55.27deg); background: linear-gradient(90deg, transparent 8%, #fff 30% 70%, transparent 92%); box-shadow: 0 0 14px 2px rgba(255,255,255,.75); opacity: 0; }
+.hero-card.x1 .b1::after, .hero-card.x2 .b2::after { animation: x-light 300ms ease-out 70ms; }   /* the line lights up as the blade goes through */
+@keyframes x-light { 0% { opacity: 1; } 100% { opacity: 0; } }
+.hx-g { background: url(img/x-glow.webp?v=1) 0 0 / 100% 100%; opacity: 0; }   /* the light around the X breathes with the song */
+.hero-card.x2 .hx-g { opacity: .3; animation: x-breathe calc(var(--beat) * 2) ease-out infinite; }
+@keyframes x-breathe { 0% { opacity: .8; } 55%, 100% { opacity: .3; } }
+.hx-s { opacity: 0; } .hx-s::before { content: ""; position: absolute; left: 0; top: 0; width: 46px; height: 46px; margin: -23px; background: radial-gradient(closest-side, #fff 6%, rgba(255,255,255,.35) 14%, transparent 34%),
+  linear-gradient(90deg, transparent, #fff 50%, transparent) 50% / 100% 1.5px no-repeat, linear-gradient(transparent, #fff 50%, transparent) 50% / 1.5px 100% no-repeat; }
+.hero-card.x2 .hx-s { animation: x-glint calc(var(--beat) * 16) linear calc(var(--beat) * 3) infinite; }   /* now and then a glint runs down one blade, then the other */
+@keyframes x-glint { 0% { transform: translate(6.4%, 3.7%); opacity: 0; } 2% { opacity: 1; } 8% { transform: translate(93.6%, 96.3%); opacity: 1; } 9%, 49% { transform: translate(93.6%, 96.3%); opacity: 0; } 50% { transform: translate(93.6%, 3.7%); opacity: 0; } 52% { opacity: 1; } 58% { transform: translate(6.4%, 96.3%); opacity: 1; } 59%, 100% { transform: translate(6.4%, 96.3%); opacity: 0; } }
+.hl-art.hit1 { animation: x-hit1 190ms ease-out; } .hl-art.hit2 { animation: x-hit2 240ms ease-out; }
+@keyframes x-hit1 { 25% { translate: 3px 4px; } 60% { translate: -1px -1px; } } @keyframes x-hit2 { 20% { translate: -4px 5px; } 50% { translate: 2px -2px; } 75% { translate: -1px 0; } }
+/* honor back: the light rises and lifts them out the way they came, the last one first */
+.hero-card.xout .hx-b { clip-path: inset(0 0 100% 0); transition: clip-path 260ms cubic-bezier(.5,0,.8,.5) 220ms; } .hero-card.xout .hx-b.b2 { transition-delay: 90ms; }
+.hero-card.xout .hx-b i { animation: none; transform: translate(-7%, -7.4%); transition: transform 260ms cubic-bezier(.5,0,.8,.5) 220ms; } .hero-card.xout .hx-b.b2 i { transition-delay: 90ms; }
+.hero-card.xout :is(.hx-g, .hx-s) { animation: none; opacity: 0; transition: opacity 250ms; }
+@media (prefers-reduced-motion: reduce) { .hx i, .hx-b::after { animation: none !important; transition: none !important; } }
 .honor-note { position: absolute; left: 0; right: 0; top: 11%; padding: 8px 0; background: rgba(0,0,0,.8); text-align: center;
   font-size: clamp(18px, 2.8vw, 26px); letter-spacing: 2px; color: #eee; text-shadow: 0 0 6px #fff, 0 0 24px rgba(255,255,255,.6);
   border-top: 1px solid #777; border-bottom: 1px solid #777; opacity: 0; pointer-events: none; }
@@ -325,7 +350,7 @@ main { overflow-x: clip; }   /* tilted things never cause sideways scrolling on 
 /* the whole screen feels it too: one soft grey flash and a short shake */
 #impact { position: fixed; inset: 0; z-index: 85; background: #cfcfcf; opacity: 0; pointer-events: none; }
 #impact.on { animation: impact 520ms linear; }
-@keyframes impact { 0% { opacity: .26; } 60%, 100% { opacity: 0; } }
+@keyframes impact { 0% { opacity: .17; } 60%, 100% { opacity: 0; } }
 body.quake main { animation: quake 380ms linear; }
 @keyframes quake { 0%, 100% { translate: 0 0; } 16% { translate: 4px 3px; } 38% { translate: -3px -1px; } 62% { translate: 2px 1px; } 82% { translate: -1px 0; } }
 
@@ -370,17 +395,27 @@ body.shade #vign { opacity: 1; transition: opacity 120ms; }
 .hero-card.shame .card-in { animation: slam 900ms cubic-bezier(.2,.7,.2,1); }
 @keyframes slam { 0% { transform: scale(1.09); } 22% { transform: scale(.985); } 48% { transform: scale(1.004); } 100% { transform: none; } }
 
-/* "flatlined" in holliday's header when she has no honor: a heart trace that goes flat, then the word blinking like a monitor */
-.card-top .flat { display: flex; align-items: center; gap: 8px; color: var(--light); opacity: 0; transition: opacity 300ms; }
-.card-top .flat svg { width: 46px; height: 10px; overflow: visible; }
-.card-top .flat path { fill: none; stroke: var(--light); stroke-width: 1.4; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 3px #fff); }
-.card-top .flat b { font-weight: normal; letter-spacing: 3px; text-shadow: 0 0 6px #fff, 0 0 16px rgba(255,255,255,.5); }
-.hero-card.dishonor .card-top .flat { opacity: 1; transition-delay: 1100ms; }
-.hero-card.dishonor .card-top .flat b { animation: monitor 1.1s steps(1) 1100ms infinite; }
-.card-top .flat .spike { transform-box: fill-box; transform-origin: center; }
-.hero-card.dishonor .card-top .flat .spike { animation: flatten 900ms steps(6) 1100ms both; }
-@keyframes monitor { 0%, 60% { opacity: 1; } 61%, 100% { opacity: .15; } }
-@keyframes flatten { from { transform: scaleY(1); } to { transform: scaleY(.02); } }
+/* holliday's heart line in the header. it still beats when the screen comes back, gets weak with the first blade, and goes flat with the second.
+   then a point of light keeps running along the flat line, like on a monitor */
+.card-top .flat { display: flex; align-items: center; gap: 9px; color: #fff; opacity: 0; transition: opacity 200ms; }
+.ekg { position: relative; width: 58px; height: 16px; flex: none; clip-path: inset(-10px -5px); }
+.ekg svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ekg path { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.ekg svg { filter: drop-shadow(0 0 3px rgba(255,255,255,.75)); }
+.ekg .spike { transform-box: view-box; transform-origin: 50% 50%; transition: transform 260ms steps(5); }
+.ekg i { position: absolute; left: 0; top: 50%; width: 26px; height: 2px; margin-top: -1px; border-radius: 2px; background: linear-gradient(90deg, transparent, #fff); opacity: 0; }
+.ekg i::after { content: ""; position: absolute; right: -2px; top: -1.5px; width: 5px; height: 5px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px 1px #fff; }
+.card-top .flat b { font-weight: normal; letter-spacing: 2px; color: #fff; text-shadow: 0 0 5px rgba(255,255,255,.9), 0 0 16px rgba(255,255,255,.45); opacity: 0; }
+.hero-card.dishonor .card-top .flat { opacity: 1; }
+.hero-card.dishonor:not(.x1) .ekg .spike { animation: heartbeat var(--beat) ease-out infinite; }
+.hero-card.dishonor.x1 .ekg .spike { transform: scaleY(.42); } .hero-card.dishonor.x2 .ekg .spike { transform: scaleY(.01); }
+.hero-card.dishonor.x2 .ekg path { stroke: rgba(255,255,255,.62); transition: stroke 600ms; }
+.hero-card.dishonor.x2 .ekg i { animation: ekg-run calc(var(--beat) * 4) linear 300ms infinite; }
+@keyframes ekg-run { 0% { transform: translateX(-24px); opacity: 0; } 12% { opacity: 1; } 78% { opacity: 1; } 90%, 100% { transform: translateX(34px); opacity: 0; } }
+.hero-card.dishonor.x2 .card-top .flat b { opacity: 1; animation: flat-in 420ms steps(6), flat-breathe calc(var(--beat) * 4) ease-in-out 420ms infinite; }
+@keyframes flat-in { 0% { opacity: 0; letter-spacing: 9px; } 30% { opacity: 1; } 45% { opacity: .3; } 100% { opacity: 1; letter-spacing: 2px; } }
+@keyframes monitor { 0%, 60% { opacity: 1; } 61%, 100% { opacity: .15; } }   /* the blink of old monitors (tags, board, the tape bay) */
+@keyframes flat-breathe { 50% { opacity: .84; } }   /* always easy to read */
 
 /* ---------- verity ---------- */
 .verity { position: fixed; z-index: 89; right: max(14px, env(safe-area-inset-right)); bottom: calc(var(--deck-h) + env(safe-area-inset-bottom) + 14px);
@@ -595,13 +630,14 @@ body.shade #vign { opacity: 1; transition: opacity 120ms; }
 #static.burst { opacity: .5; transition: none; }
 
 /* 6. end: rule 9, end on black */
-.end { min-height: calc(100svh - var(--deck-h)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 48px; padding: 48px 20px; }
+.end { min-height: calc(100svh - var(--deck-h)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(26px, 6svh, 48px); padding: 48px 20px 58px; }
 .dot-btn { margin-top: auto; width: 88px; height: 88px; display: grid; place-items: center; touch-action: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .end .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--light); box-shadow: 0 0 14px 3px var(--light); transition: transform 300ms var(--out); }
 .dot-btn.hold .dot { transform: scale(26); transition: transform 1300ms cubic-bezier(.6,0,.9,.4); }
 #rew { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 20px; text-decoration: none; color: var(--light); margin-top: auto; font-size: 18px; border-radius: 3px; background: linear-gradient(#1d1d1d, #0a0a0a); border: 1px solid rgba(255,255,255,.2); border-top-color: rgba(255,255,255,.5); transition: background 160ms, color 160ms; }
 #rew:hover { background: var(--light); color: var(--ink); }
-.credit { font-size: 12px; letter-spacing: 1px; color: rgba(255,255,255,.62); text-align: center; line-height: 1.8; }
+.credit { font-size: 12px; letter-spacing: 1px; color: rgba(255,255,255,.66); text-align: center; line-height: 1.8; }
+.credit::before { content: ""; display: block; width: 132px; height: 1px; margin: 0 auto 16px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.6), transparent); }   /* the end of the tape */
 
 /* ---------- every screen shape ---------- */
 @media (max-width: 860px) {

@@ -78,7 +78,7 @@
   const rim = $('#d-rim');
   function size() { const r = c.getBoundingClientRect(); W = Math.round(r.width * dpr()); H = Math.round(r.height * dpr()); if (!W || !H) return; c.width = W; c.height = H; shape(); paint(); }
   function paint() {
-    const f = seek.value / 1000, at = `scaleX(${f.toFixed(3)})`; if (rim.style.transform !== at) rim.style.transform = at;   // phones: only the lower edge of the glass fills with light
+    const f = seek.value / 1000, at = `translateX(${(f * 100 - 100).toFixed(1)}%)`; if (rim.style.transform !== at) rim.style.transform = at;   // phones: only the lower edge of the glass fills with light
     if (!W) return; if (forSong !== song) shape();
     const n = bars.length, bw = W / n, thin = Math.max(1, Math.round(dpr())); g.clearRect(0, 0, W, H);
     bars.forEach((v, i) => {
