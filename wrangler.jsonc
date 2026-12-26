@@ -4,6 +4,7 @@
   "name": "dependszu",
   "compatibility_date": "2026-12-01",
   "main": "build/worker.js",
+  "routes": [{ "pattern": "dependszu.com", "custom_domain": true }],   // the real address
   "workers_dev": true,       // the test address. turn this off once dependszu.com runs here
   "preview_urls": false,
   "assets": {
