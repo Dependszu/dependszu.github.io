@@ -151,13 +151,6 @@ body::before { background: linear-gradient(rgba(0,0,0,.82), rgba(0,0,0,.45) 60%,
 .dc-keys svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; } .dc-keys .sl { display: none; } .dc-keys [aria-pressed="true"] { color: #ff4a4a; background: rgba(255,60,60,.16); } .dc-keys [aria-pressed="true"] .sl { display: block; }
 .dc-chat { padding: 10px 12px; display: grid; align-content: end; gap: 7px; min-width: 0; } .dc-chat p { color: var(--dim); overflow-wrap: anywhere; } .dc-chat b { font-weight: normal; color: var(--light); } .dc-chat b::before { content: "● "; font-size: 9px; vertical-align: 2px; color: #3ecf6b; }
 .s-dc.dnd .dc-chat b.me::before { color: #ff4a4a; }
-/* the claude theme, small */
-.s-cl { align-content: center; gap: 7%; padding: 0 7%; } .cl-name { width: 78%; height: auto; opacity: .5; transition: opacity 500ms, filter 500ms; } .s-cl.busy .cl-name { opacity: .22; } .s-cl.done .cl-name { opacity: 1; filter: drop-shadow(0 0 12px rgba(255,255,255,.7)); }
-.cl-box { position: relative; width: 100%; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; border-radius: 26px; background: #0c0c0c; box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); font-size: 14px; }
-.cl-box p { flex: 1; min-width: 0; line-height: 1.3; }
-@property --lap { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-.s-cl.busy .cl-box::before { content: ""; position: absolute; inset: -2px; padding: 2px; border-radius: 28px; pointer-events: none; background: conic-gradient(from var(--lap), transparent 70%, #fff 94%, transparent); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: lap 900ms linear infinite; }
-@keyframes lap { to { --lap: 360deg; } }
 /* aura: something to shoot at. obs: save it */
 .aim { position: absolute; left: 62%; top: 50%; width: 48px; height: 48px; margin: -24px; display: grid; place-items: center; cursor: crosshair; transition: left 260ms var(--out), top 260ms var(--out); -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .aim::before { content: ""; width: 15px; height: 15px; border-radius: 50%; background: var(--light); box-shadow: 0 0 14px rgba(255,255,255,.8); }
@@ -185,8 +178,8 @@ body::before { background: linear-gradient(rgba(0,0,0,.82), rgba(0,0,0,.45) 60%,
 }
 @media (hover: none) { .osd.secrets { border-radius: 999px; } #duel-btn { min-height: 44px; } }
 @media (max-height: 520px) and (orientation: landscape) {
-  .clip:first-child { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
-  .clip:first-child .screen { aspect-ratio: auto; height: min(250px, 64vh); }
+  .clip:is(:first-child, :last-child) { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
+  .clip:is(:first-child, :last-child) .screen { aspect-ratio: auto; height: min(250px, 64vh); }
   :root { --deck-h: 66px; } .deck { height: 52px; bottom: calc(7px + env(safe-area-inset-bottom)); border-radius: 26px; } .deck .d-btn { height: 40px; }
   .osd-btn, .speeds button { height: 44px; } .osd-btn { width: 44px; }
 }

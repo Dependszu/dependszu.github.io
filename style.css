@@ -527,10 +527,10 @@ body.shade #vign { opacity: 1; transition: opacity 120ms; }
 .games, .clips { padding: clamp(96px, 12vw, 160px) 0 40px; }
 .shelf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(16px, 2.2vw, 28px); }
 .clip { display: flex; flex-direction: column; border: 1px solid transparent; background: var(--plate) padding-box, var(--rim) border-box; transition: transform 420ms var(--out), box-shadow 420ms; }
-.clip:first-child { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: center; }
+.clip:is(:first-child, :last-child) { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: center; }
 @media (hover: hover) { .clip:hover { transform: translateY(-6px); box-shadow: 0 26px 50px #000, 0 0 50px rgba(255,255,255,.08); } }
 .screen { aspect-ratio: 16 / 9; position: relative; overflow: hidden; background: radial-gradient(ellipse at 50% 40%, #141414, #000 75%); display: grid; place-items: center; box-shadow: inset 0 0 50px #000, inset 0 0 0 1px rgba(255,255,255,.08); }
-.clip:first-child .screen { aspect-ratio: 16 / 10; }
+.clip:is(:first-child, :last-child) .screen { aspect-ratio: 16 / 10; }
 .clip.hit .screen { background: var(--light); }
 .clip.hit .screen * { visibility: hidden; }
 .meta { padding: clamp(18px, 2.4vw, 30px); }
@@ -620,8 +620,8 @@ body.shade #vign { opacity: 1; transition: opacity 120ms; }
 
 /* ---------- every screen shape ---------- */
 @media (max-width: 860px) {
-  .clip:first-child { display: flex; align-items: stretch; }
-  .clip:first-child .screen { aspect-ratio: 16 / 9; }
+  .clip:is(:first-child, :last-child) { display: flex; align-items: stretch; }
+  .clip:is(:first-child, :last-child) .screen { aspect-ratio: 16 / 9; }
 }
 @media (max-width: 700px) { .shelf { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {

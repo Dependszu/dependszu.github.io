@@ -110,14 +110,11 @@ document.querySelectorAll('.clip[data-k="pets"]').forEach((c) => {
   setInterval(() => { if (seen && !n && !mad && !reduce) { mood(2); setTimeout(() => { if (!n && !mad) mood(0); }, 130); } }, 3300);
 })();
 
-/* ---------- the two themes ---------- */
+/* ---------- the discord theme ---------- */
 (() => {
   const box = $('.s-dc'), keys = [...box.querySelectorAll('button')];
   keys.forEach((b) => b.addEventListener('click', () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); sfx.blip(on ? 380 : 620);
     const all = keys.every((q) => q.getAttribute('aria-pressed') === 'true'); box.classList.toggle('dnd', all); if (all) egg('signal'); }));
-  const cl = $('.s-cl'), line = $('#cl-line'), SAY = ['make it look cooler.', 'even cooler.', 'blow my mind.'], ANS = ['done. it looks cooler.', 'done. it is now even cooler.', "you're absolutely right."]; let i = 0, busy = false;
-  $('#cl-send').addEventListener('click', () => { if (busy) return; busy = true; const k = i++ % 3; cl.classList.remove('done'); cl.classList.add('busy'); line.textContent = 'thinking...'; sfx.tick(k);
-    setTimeout(() => { cl.classList.remove('busy'); cl.classList.add('done'); line.textContent = ANS[k]; sfx.blip(760); if (k === 2) egg('prompt'); setTimeout(() => { cl.classList.remove('done'); line.textContent = SAY[(k + 1) % 3]; busy = false; }, 2000); }, 1500); });
 })();
 
 /* ---------- aura: three quick hits. obs: save it when the buffer is full ---------- */
