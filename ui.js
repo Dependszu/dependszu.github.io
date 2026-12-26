@@ -68,7 +68,7 @@
 /* ---------- the player: the song's wave, and the list of songs ---------- */
 (() => {
   // the real shape of the song: 240 loudness values, worked out when the song was added
-  const c = $('#d-wave'), g = c.getContext('2d'); let W = 0, H = 0, bars = [], forSong = -1, kick = 0, pointer = -1;
+  const c = $('#d-wave'), g = c.getContext('2d', { willReadFrequently: true }); let W = 0, H = 0, bars = [], forSong = -1, kick = 0, pointer = -1;
   function shape() {
     const raw = Uint8Array.from(atob(SONGS[song].wave), (x) => x.charCodeAt(0)), n = Math.max(30, Math.floor(W / dpr() / 5));
     bars = Array.from({ length: n }, (_, i) => { const a = Math.floor(i / n * raw.length), b = Math.max(a + 1, Math.floor((i + 1) / n * raw.length)); let m = 0; for (let k = a; k < b; k++) m = Math.max(m, raw[k]); return Math.max(0.06, m / 255); });
@@ -100,9 +100,9 @@
     b.addEventListener('click', () => { sfx.blip(700); if (i === song) { if (!playing) { play(); render(); } return; } goTo(i, true); mark(); });
   });
   function mark() {
-    [...list.querySelectorAll('button')].forEach((b, i) => b.setAttribute('aria-current', String(i === song)));
-    const s = SONGS[song]; svT.textContent = s.title; svA.textContent = s.artist; svN.textContent = `${song + 1}/${SONGS.length}`; svTime.textContent = `${fmt(music.time)} / ${fmt(music.dur)}`;
-    kPlay.dataset.s = playing ? 'pause' : 'play'; kPlay.setAttribute('aria-label', playing ? 'pause music' : 'play music');
+    [...list.querySelectorAll('button')].forEach((b, i) => setAttr(b, 'aria-current', String(i === song)));
+    const s = SONGS[song]; setText(svT, s.title); setText(svA, s.artist); setText(svN, `${song + 1}/${SONGS.length}`); setText(svTime, `${fmt(music.time)} / ${fmt(music.dur)}`);
+    setAttr(kPlay, 'data-s', playing ? 'pause' : 'play'); setAttr(kPlay, 'aria-label', playing ? 'pause music' : 'play music');
   }
   $('#k-prev').addEventListener('click', () => { back(); mark(); }); $('#k-next').addEventListener('click', () => { next(); mark(); }); kPlay.addEventListener('click', () => { toggle(); mark(); });
   kLoop.addEventListener('click', () => { music.loop = !music.loop; kLoop.setAttribute('aria-pressed', String(music.loop)); });

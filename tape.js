@@ -49,6 +49,8 @@ const sfx = (() => {
   let cur = '';   // the sound being played right now
   const last = {}, TAU = Math.PI * 2;
   const rnd = () => Math.random() * 2 - 1;
+  let rate = 48000, echo = null, tapeSnd = null;   // the two longest sounds are worked out on the start screen, so your tap doesn't have to wait for them
+  const makeEcho = () => { const n = Math.floor(rate * 2.4); return [0, 1].map(() => { const d = new Float32Array(n); let y = 0; for (let i = 0; i < n; i++) { const f = 1 - i / n; y += 0.08 * (rnd() - y); d[i] = y * f * f * f; } return d; }); };
   function init() {                       // must run inside a click or key press (the start screen)
     if (ac) return;
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
@@ -57,8 +59,8 @@ const sfx = (() => {
     const dull = ac.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = 1900; dull.Q.value = 0.5;
     const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.25;
     // the room: a dark, 2.4 second echo made from fading noise
-    const room = ac.createConvolver(), sr = ac.sampleRate, n = Math.floor(sr * 2.4), ir = ac.createBuffer(2, n, sr);
-    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0; for (let i = 0; i < n; i++) { y += 0.08 * (rnd() - y); d[i] = y * Math.pow(1 - i / n, 3); } }
+    rate = ac.sampleRate; if (!echo) echo = makeEcho();
+    const room = ac.createConvolver(), ir = ac.createBuffer(2, echo[0].length, rate); echo.forEach((d, c) => ir.getChannelData(c).set(d)); echo = null;
     room.buffer = ir; const wet = ac.createGain(); wet.gain.value = 0.55;
     clear = ac.createGain(); const level = ac.createGain(); level.gain.value = TOUCH ? PHONE_LEVEL : SFX_LEVEL; let soft = dull;
     if (TOUCH) {
@@ -84,23 +86,26 @@ const sfx = (() => {
     out.gain.value = TOUCH ? 1 : Math.pow(volume / 100, 1.5); clear.gain.value = TOUCH ? 0.75 : out.gain.value; return true;   // phones have no slider here, so nothing turns the effects down
   };
   // fn(t, x, i) gives one sample (t = seconds, x = 0..1 through the sound)
-  function play(dur, fn, gain = 1, bright = false) {
+  const work = (dur, fn) => { const n = Math.ceil(dur * rate), d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = Math.max(-1, Math.min(1, fn(i / rate, i / n, i))) * (i > n - 256 ? (n - i) / 256 : 1); return { d, sr: rate }; };
+  function play(dur, fn, gain = 1, bright = false) {   // fn can also be a sound that was worked out before
     if (TOUCH) gain *= PHONE_TRIM[cur] || 1;
-    const sr = ac.sampleRate, n = Math.ceil(dur * sr), buf = ac.createBuffer(1, n, sr), d = buf.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = Math.max(-1, Math.min(1, fn(i / sr, i / n, i))) * gain * (i > n - 256 ? (n - i) / 256 : 1);
+    const { d: made, sr } = fn.d ? fn : work(dur, fn), n = made.length, buf = ac.createBuffer(1, n, sr), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = made[i] * gain;
     const src = ac.createBufferSource(); src.buffer = buf; src.connect(bright ? clear : out); src.start(); duck(dur * 1000 * 0.7); return src;
   }
-  const osc = () => { let ph = 0; return (f) => { ph += TAU * f / ac.sampleRate; return ph; }; };   // phase that follows a moving pitch
+  const osc = () => { let ph = 0; return (f) => { ph += TAU * f / rate; return ph; }; };   // phase that follows a moving pitch
   const lp = (k) => { let y = 0; return (v) => (y += k * (v - y)); };                                // soft noise: a one-pole low-pass
   const thud = (o, t, f0, f1, fall, dec) => Math.sin(o(f1 + (f0 - f1) * Math.exp(-t * fall))) * Math.exp(-t * dec);
   const LOW = [98, 110, 117, 131, 147, 156, 175, 196, 208, 233];   // a dark minor scale, low
+  // the start screen: a tape pushed in (two clunks), then the motor spins up
+  const makeTape = () => { const a = osc(), b = osc(), m = osc(), n1 = lp(0.05), n2 = lp(0.02);
+      return work(1.5, (t) => thud(a, t, 160, 55, 40, 26) * 0.9 + n1(rnd()) * 1.6 * Math.exp(-t * 30)
+        + (t > 0.22 ? thud(b, t - 0.22, 120, 45, 40, 20) * 0.8 + n1(rnd()) * Math.exp(-(t - 0.22) * 30) : 0)
+        + (t > 0.35 ? (Math.sin(m(48 + 12 * Math.min(1, (t - 0.35) * 2))) * 0.25 + n2(rnd()) * 1.4) * Math.min(1, (t - 0.35) * 4) * Math.max(0, 1 - (t - 0.35) / 1.15) : 0)); };
   return {
     init,
-    // the start screen: a tape pushed in (two clunks), then the motor spins up
-    tape() { if (!ok('tape', 800)) return; const a = osc(), b = osc(), m = osc(), n1 = lp(0.05), n2 = lp(0.02);
-      play(1.5, (t) => thud(a, t, 160, 55, 40, 26) * 0.9 + n1(rnd()) * 1.6 * Math.exp(-t * 30)
-        + (t > 0.22 ? thud(b, t - 0.22, 120, 45, 40, 20) * 0.8 + n1(rnd()) * Math.exp(-(t - 0.22) * 30) : 0)
-        + (t > 0.35 ? (Math.sin(m(48 + 12 * Math.min(1, (t - 0.35) * 2))) * 0.25 + n2(rnd()) * 1.4) * Math.min(1, (t - 0.35) * 4) * Math.max(0, 1 - (t - 0.35) / 1.15) : 0), 0.7); },
+    ready() { if (!ac && !echo) echo = makeEcho(); if (!tapeSnd) tapeSnd = makeTape(); },
+    tape() { if (!ok('tape', 800)) return; play(1.5, tapeSnd || makeTape(), 0.7); tapeSnd = null; },
     // the song changes: a real cassette going into a deck (a CC0 recording by Solar01 on freesound). no echo, so it stays crisp
     insert() { const b = files['tape-in']; if (!b || ac.state !== 'running' || !ok('insert', 150)) return;   // asleep (locked phone): skip it, or it would play late
       const t = ac.currentTime; if (deckSnd) { deckSnd.g.gain.setTargetAtTime(0, t, 0.008); deckSnd.src.stop(t + 0.05); }   // skipping fast: only the newest tape is heard
@@ -249,11 +254,11 @@ function drop(e) {
   if (!isIOS) askMotion();
   startBeat();
   setTimeout(checkStarted, 2000);
+  const at = e && e.clientX ? [e.clientX, e.clientY] : [innerWidth / 2, innerHeight * 0.4];
+  try { letters.enter(at[0], at[1]); } catch (err) {}   // before the page changes: it measures the screen, and that's free now. you always get in, even if the letters never arrived
   boot.classList.add('out'); document.body.classList.replace('booting', 'entering');
   setTimeout(() => { boot.remove(); }, reduce ? 0 : 700);
   setTimeout(() => { document.body.classList.remove('entering'); }, reduce ? 0 : 2200);
-  const at = e && e.clientX ? [e.clientX, e.clientY] : [innerWidth / 2, innerHeight * 0.4];
-  if (typeof letters !== 'undefined') letters.enter(at[0], at[1]);   // last, so you always get in, even if the letters never arrived
 }
 // the music already plays here, muffled. browsers only allow that after a tap (some let it start by itself), so when it's blocked
 // the first press turns the sound on and the second one enters.
@@ -266,7 +271,7 @@ function press(e) {
   bootSays(true); sfx.init(); music.hum(true).catch(() => {});   // if it can't play, the next press still gets you in
   if (typeof letters !== 'undefined') letters.tap(e && e.clientX ? e.clientX : innerWidth / 2, e && e.clientY ? e.clientY : innerHeight * 0.4);
 }
-boot.addEventListener('click', press);
+boot.addEventListener('click', press); setTimeout(() => sfx.ready(), 250);
 document.addEventListener('visibilitychange', () => { if (booted || !woke) return; if (document.hidden) music.hold(); else music.hum().catch(() => { if (!booted) bootSays(false); }); });   // quiet while you're in another tab
 // any letter, number, space or enter starts it. keys like f5, tab and shift keep doing their own job
 addEventListener('keydown', (e) => { if (!booted && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === 'Enter')) { e.preventDefault(); if (!e.repeat) press(); } });
@@ -291,6 +296,8 @@ function duck(ms) {
 }
 // the jumpscare's silence. muting works on every phone
 function hush(on) { hushed = on; clearTimeout(duckT); duckK = 1; musicVol(); }
+// only touch the page when something really changed: each touch makes the browser lay things out again
+const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; }, setAttr = (el, k, v) => { if (el.getAttribute(k) !== v) el.setAttribute(k, v); };
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const fill = (el) => el.style.setProperty('--fill', (el.value / el.max * 100) + '%');
 fill(vol);
@@ -365,8 +372,8 @@ vol.addEventListener('input', () => {
 seek.addEventListener('input', () => { seeking = true; fill(seek); posEl.textContent = fmt(seek.value / 1000 * music.dur); });
 seek.addEventListener('change', () => { music.seek(seek.value / 1000 * music.dur); seeking = false; beatAgain(); });
 setInterval(() => {
-  const t = music.time, d = music.dur; durEl.textContent = fmt(d);
-  if (!seeking) { posEl.textContent = fmt(t); seek.value = d ? Math.round(t / d * 1000) : 0; fill(seek); }
+  const t = music.time, d = music.dur; setText(durEl, fmt(d));
+  if (!seeking) { setText(posEl, fmt(t)); seek.value = d ? Math.round(t / d * 1000) : 0; fill(seek); }
 }, 250);
 // space bar = music play / pause (unless you're on a control, or something else already used the key)
 addEventListener('keydown', (e) => {
@@ -379,6 +386,10 @@ const autoBtn = $('#autoplay');
 let auto = false, autoY = 0, lastT = 0, lastAt = 0, speedX = 1;
 const speedsEl = $('#speeds');
 const maxY = () => document.documentElement.scrollHeight - innerHeight;
+// where the page is and how tall the screen is, asked once, before anything on the page changes. asking after a change makes the browser work out the whole page again
+let pageY = scrollY, viewH = innerHeight, viewW = innerWidth, pageM = 1;
+addEventListener('scroll', () => { pageY = scrollY; }, { passive: true, capture: true });
+addEventListener('resize', () => { viewH = innerHeight; viewW = innerWidth; pageY = scrollY; }, { passive: true, capture: true });
 // the button is just an icon: play, pause, or rewind at the end of the tape
 const BTN = { play: 'play: scroll through the page by itself', pause: 'pause the scrolling', rewind: 'rewind to the top and play' };
 function setBtn(k) { if (autoBtn.dataset.s === k) return; autoBtn.dataset.s = k; autoBtn.setAttribute('aria-label', BTN[k]); }
@@ -492,8 +503,8 @@ function awake(e) {
 }
 for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchmove']) addEventListener(ev, awake, { passive: true });
 let vLastY = 0;
-addEventListener('scroll', () => { const d = scrollY - vLastY; vLastY = scrollY; vLastInput = performance.now(); if (vSleep) awake();
-  if (Math.abs(d) > 6 && TOUCH) { lookAt(innerWidth / 2, d > 0 ? innerHeight * 3 : -innerHeight * 3); clearTimeout(vLookT); vLookT = setTimeout(lookAhead, 700); } }, { passive: true });
+addEventListener('scroll', () => { const d = pageY - vLastY; vLastY = pageY; vLastInput = performance.now(); if (vSleep) awake();
+  if (Math.abs(d) > 6 && TOUCH) { lookAt(viewW / 2, d > 0 ? viewH * 3 : -viewH * 3); clearTimeout(vLookT); vLookT = setTimeout(lookAhead, 700); } }, { passive: true });
 (function blinks() { setTimeout(() => { if (!vSleep && !document.hidden) blink(Math.random() < 0.2); blinks(); }, 2200 + Math.random() * 4200); })();
 setInterval(() => {
   if (!booted || document.hidden) return;
@@ -743,14 +754,15 @@ onBeat(() => { dot.classList.add('on'); setTimeout(() => dot.classList.remove('o
 
 /* ---------- dithering: every picture becomes pure black and white dots ---------- */
 // Atkinson dithering: each pixel becomes black or white, and the leftover error spreads to its neighbours.
+// (the grid has a spare edge all around, so nothing has to check if a neighbour exists)
 function dither(src, W, H, threshold, out) {
-  const l = Float32Array.from(src), spread = [[1, 0], [2, 0], [-1, 1], [0, 1], [1, 1], [0, 2]];
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const i = y * W + x, old = l[i], v = old < threshold ? 0 : 255, err = (old - v) / 8;
-    l[i] = v;
-    for (const [dx, dy] of spread) { const X = x + dx, Y = y + dy; if (X >= 0 && X < W && Y < H) l[Y * W + X] += err; }
+  const R = W + 3, l = new Float32Array(R * (H + 2)), d = out.data;
+  for (let y = 0; y < H; y++) for (let x = 0, i = y * R + 1, j = y * W; x < W; x++) l[i++] = src[j++];
+  for (let y = 0, j = 0; y < H; y++) for (let x = 0, i = y * R + 1; x < W; x++, i++, j += 4) {
+    const old = l[i], v = old < threshold ? 0 : 255, err = (old - v) / 8;
+    l[i + 1] += err; l[i + 2] += err; l[i + R - 1] += err; l[i + R] += err; l[i + R + 1] += err; l[i + R + R] += err;
+    d[j] = d[j + 1] = d[j + 2] = v; if (d[j + 3] === 0) d[j + 3] = 255;
   }
-  for (let i = 0; i < W * H; i++) { out.data[i * 4] = out.data[i * 4 + 1] = out.data[i * 4 + 2] = l[i]; if (out.data[i * 4 + 3] === 0) out.data[i * 4 + 3] = 255; }
   return out;
 }
 function lumOf(ctx, x, y, w, h) {
@@ -759,10 +771,20 @@ function lumOf(ctx, x, y, w, h) {
   return L;
 }
 function stretch(L, gamma) {   // darkest 2% -> black, brightest 1% -> white
-  const s = Float32Array.from(L).sort(), lo = s[Math.floor(s.length * 0.02)], hi = s[Math.floor(s.length * 0.99)] || 255;
-  for (let i = 0; i < L.length; i++) L[i] = 255 * Math.pow(Math.min(1, Math.max(0, (L[i] - lo) / ((hi - lo) || 1))), gamma);
+  // counted, not sorted: how many dots there are of each brightness (in quarter steps) says where the darkest 2% end
+  const n = L.length, count = new Uint32Array(1024); for (let i = 0; i < n; i++) count[(L[i] * 4) | 0]++;
+  const rank = (k) => { let b = 0; for (let sum = 0; b < 1024; b++) { sum += count[b]; if (sum > k) break; } return b / 4; }, lo = rank(Math.floor(n * 0.02)), hi = rank(Math.floor(n * 0.99)) || 255;
+  const to = new Float32Array(1025); for (let b = 0; b < 1025; b++) to[b] = 255 * Math.pow(Math.min(1, Math.max(0, (b / 4 - lo) / ((hi - lo) || 1))), gamma);   // the curve once per brightness, not once per dot
+  for (let i = 0; i < n; i++) { const q = L[i] * 4, b = q | 0; L[i] = to[b] + (to[b + 1] - to[b]) * (q - b); }
   return L;
 }
+// heavy work is done in small bites, so the page can draw (and feel your finger) in between. inLine(): little jobs wait in line, one at a time
+const bite = () => (document.hidden ? Promise.resolve() : new Promise((ok) => setTimeout(ok, 0)));
+const inLine = (() => {
+  const line = []; let on = false;
+  const next = () => { const go = () => { if (document.body.classList.contains('entering')) { setTimeout(next, 150); return; } const job = line.shift(); if (!job) { on = false; return; } try { job(); } catch (e) {} next(); }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 300 }); else setTimeout(go, 50); };
+  return (job) => { line.push(job); if (!on) { on = true; next(); } };
+})();
 
 /* ---------- 1. the collage ---------- */
 // Laid out like a moodboard: photos of different sizes packed edge to edge, a few lying on top of the others.
@@ -818,8 +840,9 @@ const pics = {};
 let CW = 0, CH = 0, rects = [], base = null, hitFrame = null, work = null;   // CW x CH: the board's size in pixels
 const tileC = document.createElement('canvas'), tileX = tileC.getContext('2d', { willReadFrequently: true });
 wrap.classList.toggle('tall', board2 === 'tall');
-function loadPic(f) { return new Promise((ok) => { if (pics[f]) return ok(); const im = new Image(); im.onload = () => { pics[f] = im; ok(); }; im.onerror = ok; im.src = `img/collage/${f}.jpg`; }); }
-Promise.all(TILES.map(([f]) => loadPic(f))).then(() => { buildCollage(); spare.forEach(loadPic); });
+function loadPic(f) { return new Promise((ok) => { if (pics[f]) return ok(); const im = new Image(), got = () => { pics[f] = im; ok(); }; im.onload = got; im.onerror = ok; im.src = `img/collage/${f}.jpg`; }); }
+const unpack = async (f) => { try { await pics[f].decode(); } catch (e) {} };   // a picture is unpacked beside the page, right before it's drawn
+Promise.all(TILES.map(([f]) => loadPic(f))).then(async () => { await buildCollage(); for (const f of [...spare]) await loadPic(f); });
 // one photo, cropped to its spot, in grey with its own contrast, then a soft "matte print" tone: blacks lifted a bit, whites toned down
 function drawPhoto([f, , , , , fx, fy, trim, , gain], tw, th) {
   const im = pics[f]; if (!im) return false;
@@ -828,36 +851,42 @@ function drawPhoto([f, , , , , fx, fy, trim, , gain], tw, th) {
   const sx = ox + Math.min(iw - sw, Math.max(0, iw * fx - sw / 2)), sy = oy + Math.min(ih - sh, Math.max(0, ih * fy - sh / 2));
   tileC.width = tw; tileC.height = th;
   tileX.drawImage(im, sx, sy, sw, sh, 0, 0, tw, th);
-  const L = stretch(lumOf(tileX, 0, 0, tw, th), 1), img = tileX.getImageData(0, 0, tw, th), d = img.data;
-  for (let i = 0; i < L.length; i++) { const v = Math.min(228, 16 + 196 * Math.pow(L[i] / 255, 1.18) * gain); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; }
+  const img = tileX.getImageData(0, 0, tw, th), d = img.data, n = tw * th, L = new Float32Array(n);
+  for (let i = 0, j = 0; i < n; i++, j += 4) L[i] = d[j] * 0.3 + d[j + 1] * 0.59 + d[j + 2] * 0.11;
+  stretch(L, 1); const tone = new Uint8ClampedArray(1021); for (let b = 0; b < 1021; b++) tone[b] = Math.min(228, 16 + 196 * Math.pow(b / 1020, 1.18) * gain);
+  for (let i = 0, j = 0; i < n; i++, j += 4) d[j] = d[j + 1] = d[j + 2] = tone[(L[i] * 4 + 0.5) | 0];
   tileX.putImageData(img, 0, 0);
   return true;
 }
 // darker toward the board's edges, plus film grain
-const shade = (v, x, y) => { const dx = x / CW - 0.5, dy = y / CH - 0.48; return v * Math.max(0.55, 1 - (dx * dx + dy * dy) * 1.3) + (Math.random() - 0.5) * 16; };
-function buildCollage(force) {
+const shade = (v, x, y, w = CW, h = CH) => { const dx = x / w - 0.5, dy = y / h - 0.48; return v * Math.max(0.55, 1 - (dx * dx + dy * dy) * 1.3) + (Math.random() - 0.5) * 16; };
+let buildN = 0, building = false;
+async function buildCollage(force) {
   // sharp on every screen: draw at the real pixel size of the screen (capped so phones stay fast)
   const B = BOARDS[board2], css = col.getBoundingClientRect().width ? wrap.offsetWidth : 500;
   const want = Math.round(Math.min(board2 === 'wide' ? 1280 : 660, Math.max(320, css * Math.min(2, devicePixelRatio || 1))));
   if (!force && base && Math.abs(want - CW) < CW * 0.12) return;
-  CW = want; CH = Math.round(CW * B.h / B.w); col.width = CW; col.height = CH;
-  const u = CW / B.w;   // every photo keeps to its own spot here. the ones on top are made bigger, with a shadow, in css: they move, so nothing may be painted onto a neighbour
-  cx.fillStyle = '#0b0b0b'; cx.fillRect(0, 0, CW, CH);
-  rects = [];
-  for (const t of TILES) {
+  // one photo per bite, on a sheet of its own. the board you see changes at the very end, all at once
+  const my = ++buildN, tiles = TILES, stale = () => my !== buildN || tiles !== TILES, NW = want, NH = Math.round(NW * B.h / B.w), sheet = document.createElement('canvas'), sx = sheet.getContext('2d', { willReadFrequently: true }), spots = []; sheet.width = NW; sheet.height = NH; building = true;
+  const u = NW / B.w;   // every photo keeps to its own spot here. the ones on top are made bigger, with a shadow, in css: they move, so nothing may be painted onto a neighbour
+  sx.fillStyle = '#0b0b0b'; sx.fillRect(0, 0, NW, NH);
+  for (const t of tiles) {
     const [, X, Y, W, H] = t, top = t[8];
-    let x = Math.round(X * u), y = Math.round(Y * u), tw = Math.min(CW, Math.round((X + W) * u)) - x, th = Math.min(CH, Math.round((Y + H) * u)) - y;
-    rects.push({ x, y, w: tw, h: th });
+    let x = Math.round(X * u), y = Math.round(Y * u), tw = Math.min(NW, Math.round((X + W) * u)) - x, th = Math.min(NH, Math.round((Y + H) * u)) - y;
+    spots.push({ x, y, w: tw, h: th });
+    await unpack(t[0]); if (stale()) return;   // a newer one started: this one is old news
     if (!drawPhoto(t, tw, th)) continue;
-    cx.drawImage(tileC, x, y);
-    cx.strokeStyle = top ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.55)'; cx.lineWidth = Math.max(1, u * 0.25);
-    cx.strokeRect(x + cx.lineWidth / 2, y + cx.lineWidth / 2, tw - cx.lineWidth, th - cx.lineWidth);
+    sx.drawImage(tileC, x, y);
+    sx.strokeStyle = top ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.55)'; sx.lineWidth = Math.max(1, u * 0.25);
+    sx.strokeRect(x + sx.lineWidth / 2, y + sx.lineWidth / 2, tw - sx.lineWidth, th - sx.lineWidth);
+    await bite(); if (stale()) return;
   }
-  const all = cx.getImageData(0, 0, CW, CH), d = all.data;
-  for (let y = 0, i = 0; y < CH; y++) for (let x = 0; x < CW; x++, i += 4) d[i] = d[i + 1] = d[i + 2] = shade(d[i], x, y);
-  base = all;
-  // the beat frame: a quick lift in brightness
-  hitFrame = new ImageData(Uint8ClampedArray.from(d, (c, i) => (i & 3) === 3 ? c : c * 1.22 + 8), CW, CH);
+  const all = sx.getImageData(0, 0, NW, NH), d = all.data, hit = new ImageData(NW, NH), h = hit.data;   // hit: the beat frame, a quick lift in brightness
+  let t0 = performance.now(); for (let y = 0, i = 0; y < NH; y++) {
+    for (let x = 0; x < NW; x++, i += 4) { d[i] = d[i + 1] = d[i + 2] = shade(d[i], x, y, NW, NH); h[i] = h[i + 1] = h[i + 2] = d[i] * 1.22 + 8; h[i + 3] = d[i + 3]; }
+    if ((y & 15) === 15 && performance.now() - t0 > 8) { await bite(); if (stale()) return; t0 = performance.now(); }
+  }
+  building = false; CW = NW; CH = NH; rects = spots; col.width = CW; col.height = CH; base = all; hitFrame = hit;
   work = cx.createImageData(CW, CH);
   dmg = null;   // the damage map starts over at the new size
   // every photo becomes its own tile, so each one can shake, zoom and light up on its own (like deadlock's hero portraits).
@@ -878,12 +907,13 @@ function buildCollage(force) {
   present(base);
 }
 // deal the photos again (the shuffle button, or the screen changed shape)
-async function reshuffle() { TILES = shuffleTiles(); wrap.classList.toggle('tall', board2 === 'tall'); await Promise.all(TILES.map(([f]) => loadPic(f))); buildCollage(true); }
+async function reshuffle() { TILES = shuffleTiles(); wrap.classList.toggle('tall', board2 === 'tall'); await Promise.all(TILES.map(([f]) => loadPic(f))); await buildCollage(true); }
 // a rip of static across the board, starting at (x, y)
 function ripCollage(x, y, power = 1.4) { if (reduce || !base) return; gx = x; gy = y; glitch = 1; startGlitch(); hurt(x, y, power); }
 // the tall board: one of the big photos on top swaps for one that's waiting. only that spot is redrawn, so it's cheap
-function cyclePhotos() {
-  if (!spare.length || !base || !collageVisible || document.hidden || hovering || glitchTimer || focused || !booted) return;
+const mayCycle = () => spare.length && base && !building && collageVisible && !document.hidden && !hovering && !glitchTimer && !focused && booted && !document.body.classList.contains('entering');
+async function cyclePhotos() {
+  if (!mayCycle()) return; await unpack(spare[0]); if (!mayCycle()) return;
   const tops = TILES.map((t, n) => n).filter((n) => TILES[n][8] && !LOOK[spare[0]][4]), f = spare.shift();
   if (!tops.length || !pics[f]) { spare.push(f); return; }
   const n = tops[cycleN++ % tops.length], t = TILES[n], r = rects[n]; spare.push(t[0]);
@@ -901,7 +931,7 @@ setInterval(cyclePhotos, 4500);
 let layers = [];
 function present(frame) {
   cx.putImageData(frame, 0, 0);
-  layers.forEach(({ c, r }) => c.getContext('2d').drawImage(col, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h));
+  layers.forEach(({ c, r }) => c.getContext('2d', { willReadFrequently: true }).drawImage(col, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h));
 }
 
 // one photo at a time comes forward: it shakes like deadlock's hero tags, zooms in, a light sweeps over it and follows your pointer.
@@ -1119,12 +1149,12 @@ function setPortrait(name) {
   const glow = (ctx) => { const g = ctx.createRadialGradient(W * 0.5, H * 0.42, 4, W * 0.5, H * 0.45, W * 0.72);
     g.addColorStop(0, '#9a9a9a'); g.addColorStop(1, '#000'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); };
   // back layer: just the spotlight, in dots
-  glow(bg); bg.putImageData(dither(stretch(lumOf(bg, 0, 0, W, H), 0.95), W, H, 128, bg.createImageData(W, H)), 0, 0);
+  inLine(() => { glow(bg); bg.putImageData(dither(stretch(lumOf(bg, 0, 0, W, H), 0.95), W, H, 128, bg.createImageData(W, H)), 0, 0); });
   const off = document.createElement('canvas'); off.width = W; off.height = H;
   const o = off.getContext('2d', { willReadFrequently: true });
   function bake(name, src) {
     const im = new Image();
-    im.onload = () => {
+    im.onload = () => inLine(() => {
       const s = Math.min(W / im.naturalWidth, H / im.naturalHeight) * 1.02, dw = im.naturalWidth * s, dh = im.naturalHeight * s;
       o.clearRect(0, 0, W, H); o.drawImage(im, (W - dw) / 2, H - dh, dw, dh);
       const alpha = o.getImageData(0, 0, W, H).data;                  // her outline (where the picture isn't see-through)
@@ -1133,7 +1163,7 @@ function setPortrait(name) {
       for (let i = 3; i < out.data.length; i += 4) out.data[i] = alpha[i] > 110 ? 255 : 0;
       PORTRAITS[name] = out;
       if (name === portraitNow) x.putImageData(out, 0, 0);
-    };
+    });
     im.src = src;
   }
   bake('default', 'img/holliday.png');
@@ -1264,14 +1294,14 @@ function depthTilt(el, zone, maxDeg, onHold = () => {}, onRelease = () => {}) {
   }, { passive: false });
   zone.addEventListener('touchend', let_go); zone.addEventListener('touchcancel', let_go);
   zone.addEventListener('contextmenu', (e) => { if (held || e.pointerType === 'touch') e.preventDefault(); });
+  const had = {}, put = (k, v) => { if (had[k] !== v) { had[k] = v; el.style.setProperty(k, v); } };   // only what changed
   const frame = (now) => {
     let ax = tx, ay = ty;
     if (!mouse && !held) { ax = Math.sin(now / 2600) * 0.18; ay = Math.cos(now / 3400) * 0.12; }   // idle sway
     const k = mouse || held ? 0.14 : 0.04;
     x += (ax - x) * k; y += (ay - y) * k;
-    el.style.setProperty('--ry', (x * maxDeg).toFixed(2) + 'deg');
-    el.style.setProperty('--rx', (-y * maxDeg * 0.8).toFixed(2) + 'deg');
-    el.style.setProperty('--px', x.toFixed(3)); el.style.setProperty('--py', y.toFixed(3));
+    const far = mouse || held, deg = (v) => (far ? v : Math.round(v * 40) / 40).toFixed(3) + 'deg', p = far ? 3 : 2;   // the idle sway goes in steps too small to see, so most frames have nothing to do
+    put('--ry', deg(x * maxDeg)); put('--rx', deg(-y * maxDeg * 0.8)); put('--px', x.toFixed(p)); put('--py', y.toFixed(p));
     if (visible) requestAnimationFrame(frame); else running = false;
   };
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && !running) { running = true; requestAnimationFrame(frame); } }).observe(el);
@@ -1367,8 +1397,9 @@ const head = $('#head'), staticEl = $('#static');
 const secs = [...document.querySelectorAll('section[data-ch]')];
 const railLinks = Object.fromEntries([...document.querySelectorAll('.rail a')].map((a) => [a.dataset.ch, a]));
 let starts = [], current = null, lastStatic = 0;
+let railH = 1, headY = -1;
 function layoutRail() {
-  const M = maxY() || 1, railH = $('.rail').getBoundingClientRect().height || 1, minGap = 16 / railH;
+  const M = pageM = maxY() || 1, minGap = 16 / (railH = $('.rail').getBoundingClientRect().height || 1); viewH = innerHeight; pageY = scrollY;
   let prev = -1;
   starts = secs.map((s) => s.getBoundingClientRect().top + scrollY);
   secs.forEach((s, i) => {
@@ -1380,12 +1411,11 @@ function layoutRail() {
   onScroll();
 }
 function onScroll() {
-  const M = maxY() || 1;
-  head.style.top = `calc(${(Math.min(1, scrollY / M) * 100).toFixed(2)}% - 4px)`;
+  const M = pageM, y = Math.round(Math.min(1, pageY / M) * railH * 2) / 2 - 4; if (y !== headY) { headY = y; head.style.transform = `translateY(${y}px)`; }
   // the section you're in: the last one whose top has reached a third of the way down the screen (or the end, at the bottom)
   let i = 0;
-  starts.forEach((t, n) => { if (t <= scrollY + innerHeight * 0.33) i = n; });
-  if (scrollY >= M - 2) i = secs.length - 1;
+  starts.forEach((t, n) => { if (t <= pageY + viewH * 0.33) i = n; });
+  if (pageY >= M - 2) i = secs.length - 1;
   const ch = secs[i] && secs[i].dataset.ch;
   if (ch !== current) {
     current = ch; $('#osd-ch').textContent = railLinks[ch].querySelector('span').textContent; document.body.dataset.ch = ch;
@@ -1393,7 +1423,7 @@ function onScroll() {
     const now = performance.now();
     if (booted && !reduce && now - lastStatic > BEAT) { lastStatic = now; staticEl.classList.add('on'); setTimeout(() => staticEl.classList.remove('on'), STEP * 2); sfx.hiss(0.5); }
   }
-  if (!auto && booted) { setBtn(scrollY >= M - 2 ? 'rewind' : 'play'); }
+  if (!auto && booted) { setBtn(pageY >= M - 2 ? 'rewind' : 'play'); }
 }
 addEventListener('scroll', onScroll, { passive: true });
 // re-measure whenever the page changes size (screen turned, pictures or fonts loaded)
@@ -1686,13 +1716,13 @@ if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.request
 (() => {
   const draw = (canvas, src) => {
     const im = new Image();
-    im.onload = () => {
+    im.onload = () => inLine(() => {
       const W = canvas.width, H = canvas.height, x = canvas.getContext('2d', { willReadFrequently: true });
       const s = Math.max(W / im.naturalWidth, H / im.naturalHeight), dw = im.naturalWidth * s, dh = im.naturalHeight * s;
       x.drawImage(im, (W - dw) / 2, (H - dh) / 2, dw, dh);
       const L = stretch(lumOf(x, 0, 0, W, H), 0.95); for (let i = 0; i < L.length; i++) L[i] *= 0.74;   // washed out, like verity
       x.putImageData(dither(L, W, H, 128, x.createImageData(W, H)), 0, 0);
-    };
+    });
     im.src = src;
   };
   draw($('#ti-dots'), 'img/tiana-face.jpg?v=3');
@@ -1717,7 +1747,7 @@ const STICKER_URL = 'https://clemenstime.github.io/';
     restart(tag, 'on');
   }
   function hideTag() { if (!going) tag.classList.remove('on'); }
-  addEventListener('scroll', () => { if (!going) tag.classList.remove('on'); }, { passive: true });
+  addEventListener('scroll', () => { if (!going && tag.classList.contains('on')) tag.classList.remove('on'); }, { passive: true });
   document.querySelectorAll('.ti-stk').forEach((b) => {
     b.addEventListener('pointerdown', (e) => e.stopPropagation());          // don't tilt or recolor the card underneath
     b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { sfx.blip(400); showTag(b); } });
@@ -1738,15 +1768,17 @@ const STICKER_URL = 'https://clemenstime.github.io/';
 /* ---------- the background: the dot mesh glows near you (the chrome letters are in bg.js) ---------- */
 (() => {
   const bg = $('#bg');
-  let raf = 0, mx = innerWidth / 2, my = innerHeight * 0.4;
-  const paint = () => { raf = 0; bg.style.setProperty('--mx', mx + 'px'); bg.style.setProperty('--my', my + 'px');
-    if (!reduce) bg.style.setProperty('--par', -Math.min(scrollY * 0.05, 260) + 'px'); };
+  // the glow is a small lamp that slides over the screen. the dots in it slide back by the same amount, so they stay where they are and nothing has to be painted again
+  const lamp = bg.querySelector('.bg-lamp'), dots = lamp.firstElementChild, halo = bg.querySelector('.bg-halo');
+  let raf = 0, mx = viewW / 2, my = viewH * 0.4, was = '', par = 1;
+  const paint = () => { raf = 0; const x = Math.round(mx) - 190, y = Math.round(my) - 190, k = x + ' ' + y, p = reduce ? 0 : -Math.round(Math.min(pageY * 0.05, 260));
+    if (k !== was) { was = k; lamp.style.transform = `translate(${x}px, ${y}px)`; dots.style.transform = `translate(${-x}px, ${-y}px)`; } if (p !== par) { par = p; halo.style.translate = `0 ${p}px`; } };
   const ask = () => { if (!raf) raf = requestAnimationFrame(paint); };
   addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; mx = e.clientX; my = e.clientY; ask(); }, { passive: true });
   addEventListener('scroll', ask, { passive: true });
   // phones have no pointer to follow: the glow wanders slowly on its own
   if (matchMedia('(hover: none)').matches && !reduce) {
-    let t = 0; setInterval(() => { if (document.hidden) return; t += 0.03; mx = innerWidth * (0.5 + 0.35 * Math.sin(t)); my = innerHeight * (0.45 + 0.3 * Math.sin(t * 1.7 + 1)); ask(); }, 90);
+    let t = 0; setInterval(() => { if (document.hidden) return; t += 0.03; mx = viewW * (0.5 + 0.35 * Math.sin(t)); my = viewH * (0.45 + 0.3 * Math.sin(t * 1.7 + 1)); ask(); }, 90);
   }
   paint();
   if (reduce) return;

@@ -129,7 +129,8 @@ if (!reduce) (() => {
 
   /* --- the ticks on the left are a level meter, deep at the top --- */
   const ticks = [...document.querySelectorAll('.rail a')];
-  function meter() { ticks.forEach((a, i) => a.style.setProperty('--k', (1 + Math.pow(F.lv[Math.round(i * 1.8)], 1.5) * 1.9).toFixed(2))); }
+  const was = [];   // a tick is only touched when it really moves (each touch makes the browser work out styles again)
+  function meter() { ticks.forEach((a, i) => { const k = 1 + Math.pow(F.lv[Math.round(i * 1.8)], 1.5) * 1.9; if (Math.abs(k - (was[i] || 0)) < 0.1 && !(k < 1.03 && was[i] !== 1)) return; was[i] = k < 1.03 ? 1 : k; a.style.setProperty('--k', was[i].toFixed(2)); }); }
 
   /* --- verity: rocks from side to side on the beat, leaps on a drop --- */
   let hop = 0, hopV = 0; const rock = { from: 0 }; onBeat(() => { rock.from = performance.now(); });
@@ -155,4 +156,10 @@ if (!reduce) (() => {
     calm = busy ? 0 : calm + 1; if (calm > 20) { cancelAnimationFrame(raf); raf = 0; }
   }
   onBeat(() => { if (playing) wake(); }); seek.addEventListener('input', wake); seek.addEventListener('change', wake); addEventListener('resize', wake);
+})();
+
+/* ---------- what you can't see stands still. endless animations cost the same off screen, and on a phone that was half of all the work ---------- */
+if (window.IntersectionObserver) (() => {
+  const io = new IntersectionObserver((l) => l.forEach((e) => e.target.classList.toggle('rest', !e.isIntersecting)), { rootMargin: '30% 0px' });   // awake a little before you get there
+  document.querySelectorAll('section[data-ch]').forEach((s) => io.observe(s));
 })();

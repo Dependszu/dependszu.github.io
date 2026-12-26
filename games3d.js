@@ -74,7 +74,11 @@ const additive = (o = {}) => Object.assign({ transparent: true, depthWrite: fals
 
 // the board gets ready while you're still on the start screen. hurry: you're almost at the board, so stop being polite and load at full speed
 let hurry = false, more = () => {};
-const breathe = () => (hurry ? Promise.resolve() : new Promise((ok) => (window.requestIdleCallback ? requestIdleCallback(ok, { timeout: 70 }) : setTimeout(ok, 40))));   // let the page draw between pieces of work
+const breathe = () => new Promise((ok) => {   // let the page draw between pieces of work
+  if (!hurry && document.body.classList.contains('entering')) setTimeout(() => breathe().then(ok), 150);   // you just tapped to come in: the opening goes first
+  else if (hurry) setTimeout(ok, 0); else { const go = () => { if (!hurry && document.body.classList.contains('entering')) breathe().then(ok); else ok(); }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 120 }); else setTimeout(go, 40); }
+});
+let biteT = 0; const nibble = async () => { if (performance.now() - biteT < 5) return; await breathe(); biteT = performance.now(); };   // the same, but only when this piece of work has lasted long enough
 
 function start() {
   let renderer;
@@ -165,13 +169,13 @@ function start() {
   }
   function knock(v, b, c) { loud = Math.max(loud, v); b.p.heat = Math.max(b.p.heat, Math.min(0.7, v * 0.05)); if (c) c.p.heat = Math.max(c.p.heat, Math.min(0.7, v * 0.05)); }
 
-  function build() {
+  async function build() {
     T = Math.max(...NAMES.map((n) => tpl.white[n].userData.foot)) / 0.72;
     O = 5.1 * T;
     // squares: each its own block so it can jump. cream and green marble, every square turned a different way
-    const light = marble('#e4d8bf', '#8a7b63', '#5b4f3c'), dark = marble('#23362f', '#9fbcae', '#0d1613');
+    const light = marble('#e4d8bf', '#8a7b63', '#5b4f3c'); await nibble(); const dark = marble('#23362f', '#9fbcae', '#0d1613'); await nibble();
     const geo = new THREE.BoxGeometry(T * 0.985, T * 0.24, T * 0.985);
-    for (let r = 1; r <= 8; r++) { tiles[r - 1] = []; for (let f = 0; f < 8; f++) {
+    for (let r = 1; r <= 8; r++) { await nibble(); tiles[r - 1] = []; for (let f = 0; f < 8; f++) {
       const isLight = (f + r) % 2 === 1, map = (isLight ? light : dark).clone();
       map.needsUpdate = true; map.repeat.set(0.5, 0.5); map.offset.set(Math.random() * 0.5, Math.random() * 0.5); map.rotation = Math.floor(Math.random() * 4) * Math.PI / 2;
       const mat = new THREE.MeshStandardMaterial({ map, roughness: isLight ? 0.38 : 0.3, metalness: 0.02, emissive: new THREE.Color(GLOW), emissiveIntensity: 0 });
@@ -192,7 +196,7 @@ function start() {
     }
 
     // the chest: worn wood, brass corners, a drawer on the front and side
-    const woodTex = wood(), woodMat = new THREE.MeshStandardMaterial({ map: woodTex, color: 0xa89a8c, roughness: 0.85, metalness: 0.05 });
+    await nibble(); const woodTex = wood(), woodMat = new THREE.MeshStandardMaterial({ map: woodTex, color: 0xa89a8c, roughness: 0.85, metalness: 0.05 });
     const darkWood = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x5e554c, roughness: 0.9 });
     const brass = new THREE.MeshStandardMaterial({ color: 0xb48a4e, roughness: 0.32, metalness: 0.9, side: THREE.DoubleSide, emissive: new THREE.Color(GLOW), emissiveIntensity: 0 });
     const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
@@ -212,23 +216,23 @@ function start() {
       box(0.3 * T, rimH + 0.4 * T, 0.3 * T, brass, sx * (O - 0.1 * T), rimY - 0.2 * T, sz * (O - 0.1 * T));
       const b = new THREE.Mesh(triGeo, brass); b.rotation.x = -Math.PI / 2; b.scale.set(-sx * 0.7, sz * 0.7, 1); b.position.set(sx * (O + 0.25 * T), low + 0.01 * T, sz * (O + 0.25 * T)); scene.add(b);
     }
-    board.userData = { brass, get phys() { return phys; }, throwPieces, K, queenY };
+    await nibble(); board.userData = { brass, get phys() { return phys; }, throwPieces, K, queenY };
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(O * 6, O * 6), new THREE.ShadowMaterial({ opacity: 0.55 }));
     ground.rotation.x = -Math.PI / 2; ground.position.y = low - 0.38 * T; ground.receiveShadow = true; scene.add(ground);
 
     // the pieces: everything in its starting place
     const BACK = ['rook', 'knight', 'bishop', 'queen', 'king', 'bishop', 'knight', 'rook'];
-    for (let f = 0; f < 8; f++) { addPiece('black', BACK[f], f, 8); addPiece('black', 'pawn', f, 7); }
+    for (let f = 0; f < 8; f++) { addPiece('black', BACK[f], f, 8); addPiece('black', 'pawn', f, 7); await nibble(); }
     for (let f = 0; f < 8; f++) {
       addPiece('white', BACK[f], f, 1, f === 5 ? 'bishop' : f === 6 ? 'knight' : f === 7 ? 'rook' : null);
-      addPiece('white', 'pawn', f, 2, f === 4 ? 'pawn' : null);
+      addPiece('white', 'pawn', f, 2, f === 4 ? 'pawn' : null); await nibble();
     }
     // the ones that stay on the board can really fall. their shapes are measured from the models
     phys = makePhysics({ T, inner: I - 0.02 * T, hit: knock,
       floor(x, z, t) { const f = Math.round(x / T + 3.5), r = Math.round(4.5 - z / T); return floorY(tiles[Math.max(0, Math.min(7, r - 1))][Math.max(0, Math.min(7, f))], t); } });
     const shapes = {}, shapeOf = (side, n) => shapes[side + n] || (shapes[side + n] = phys.measure(outline(tpl[side][n])));
-    for (const p of pieces) if (!p.hot) { p.body = phys.add(shapeOf(p.side, p.name), p.home, p.rot, p.seed); p.body.p = p; p.heat = 0; }
-    const q = phys.measure(outline(tpl.white.queen), 33); phys.queen = { h: q.h * KING_SCALE, r: q.r.map((v) => v * KING_SCALE), at: queenY };
+    for (const p of pieces) if (!p.hot) { await nibble(); p.body = phys.add(shapeOf(p.side, p.name), p.home, p.rot, p.seed); p.body.p = p; p.heat = 0; }
+    await nibble(); const q = phys.measure(outline(tpl.white.queen), 33); await nibble(); phys.queen = { h: q.h * KING_SCALE, r: q.r.map((v) => v * KING_SCALE), at: queenY };
     hot = ['pawn', 'bishop', 'knight', 'rook'].map((n) => pieces.find((p) => p.hot === n));
     hot.forEach((p, i) => {
       p.btn = buttons[p.hot]; p.a0 = Math.PI * 0.75 + i * Math.PI / 2;   // where each one joins the orbit
@@ -238,6 +242,7 @@ function start() {
       for (let k = 0; k < 16; k++) { const g = new THREE.Sprite(new THREE.SpriteMaterial(additive({ map: smokeTex, color: GLOW, opacity: 0 }))); g.material.rotation = k * 1.7; g.visible = false; scene.add(g); p.ghosts.push(g); }
     });
 
+    await nibble();
     // the queen: see-through teal crystal, like the one solomon's ult drops, with a faint ghostly shell around her
     const crystal = new THREE.MeshStandardMaterial({ color: 0x1a9a78, emissive: new THREE.Color(GLOW), emissiveIntensity: 0, roughness: 0.15, metalness: 0.3, transparent: true, opacity: 0.95 });
     king = tpl.white.queen.clone(true); king.traverse((o) => { if (o.isMesh) { o.material = crystal; o.castShadow = true; } });
@@ -253,6 +258,7 @@ function start() {
     orb.core = new THREE.Sprite(new THREE.SpriteMaterial(additive({ map: glowTex, color: MINT, depthTest: false })));
     orb.smoke = new THREE.Sprite(new THREE.SpriteMaterial(additive({ map: smokeTex, color: GLOW, depthTest: false })));
     orb.add(orb.smoke, orb.halo, orb.core); orb.visible = false; scene.add(orb);
+    await nibble();
     // the crash: a dome of green energy swelling out of the board (bright at its edges, like a soap bubble)
     dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.ShaderMaterial({
       uniforms: { c: { value: new THREE.Color(GLOW) }, o: { value: 0 } },
@@ -280,12 +286,13 @@ function start() {
       e.rotation.x = -Math.PI / 2; e.position.y = T * 0.02; e.scale.setScalar(T * 0.47 * Math.SQRT2);
       m.add(e); m.visible = false; scene.add(m); slabs.push({ m, e, x, z, tile: tiles[4.5 - z - 1][3.5 + x] });
     }
+    await nibble();
     // ghost smoke: pulled into the middle while they orbit, thrown out by the crash, and slow embers after
     vortex = points(300, 0.7, smokeTex); vortex.userData.p = Array.from({ length: 300 }, () => ({ a: Math.random() * Math.PI * 2, r: (2.5 + Math.random() * 3.5), h: (Math.random() - 0.3) * 2.5, s: 0.6 + Math.random() * 0.9, o: Math.random() }));
     dust = points(300, 0.9, smokeTex); dustV = Array.from({ length: 300 }, () => { const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 7; return [Math.cos(a) * sp, 2 + Math.random() * 6, Math.sin(a) * sp]; });
     embers = points(70, 0.14); embers.userData.p = Array.from({ length: 70 }, () => ({ a: Math.random() * Math.PI * 2, r: 0.4 + Math.random() * 2.2, v: 0.3 + Math.random() * 0.7, o: Math.random() }));
 
-    const span = 2 * O;
+    await nibble(); const span = 2 * O;
     key.position.set(span * 0.45, span * 1.3, span * 0.7); key.target.position.set(0, 0, 0);
     Object.assign(key.shadow.camera, { left: -span * 0.8, right: span * 0.8, top: span * 0.8, bottom: -span * 0.8, near: 0.1, far: span * 4 }); key.shadow.camera.updateProjectionMatrix();
     back.position.set(-span * 0.7, span * 0.6, -span * 0.9);
@@ -313,12 +320,14 @@ function start() {
 
   // hand everything to the graphics card now, in small bites, so neither the first look nor the first ult has to wait for it
   async function warm() {
-    if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
+    renderer.debug.checkShaderErrors = false;   // checking makes the page stand still until the graphics card answers
+    const kids = scene.children.filter((o) => !o.isLight && o !== key.target), shown = kids.map((o) => o.visible), parts = (o) => { const l = []; o.traverse((m) => { if (m.material) l.push(m); }); return l; };
+    if (renderer.compileAsync) { const wait = []; for (const o of kids) { await nibble(); wait.push(renderer.compileAsync(o, camera, scene)); } await Promise.all(wait); }   // the card works on these by itself
     const texs = new Set(); scene.traverse((o) => { for (const m of [].concat(o.material || [])) for (const v of Object.values(m)) if (v && v.isTexture) texs.add(v); });
-    let n = 0; for (const x of texs) { if (n++ % 2 === 0) await breathe(); renderer.initTexture(x); }
-    const kids = scene.children.filter((o) => !o.isLight && o !== key.target), shown = kids.map((o) => o.visible);
+    for (const x of texs) { await breathe(); renderer.initTexture(x); }
     kids.forEach((o) => { o.visible = false; });
-    for (let i = 0; i < kids.length; i += 12) { const some = kids.slice(i, i + 12); await breathe(); some.forEach((o) => { o.visible = true; }); renderer.render(scene, camera); some.forEach((o) => { o.visible = false; }); }
+    const met = new Set(), isNew = (o) => { let y = false; for (const m of parts(o)) for (const k of [renderer.properties.get(m.material).currentProgram, m.geometry.attributes.position.count > 1500 && m.geometry]) if (k && !met.has(k)) { met.add(k); y = true; } return y; };
+    for (const o of kids) if (isNew(o)) { await breathe(); o.visible = true; renderer.render(scene, camera); o.visible = false; }   // one new thing at a time. the rest is more of the same, and costs nothing
     kids.forEach((o, i) => { o.visible = shown[i]; });
     await breathe(); if (board.classList.contains('merge')) return;   // someone was faster than the download and already played it with the flat pieces: leave it at that
     cv.addEventListener('webglcontextlost', () => board.classList.remove('three')); cv.addEventListener('webglcontextrestored', () => { board.classList.add('three'); wake(); });   // a phone took the graphics back: the flat pieces step in

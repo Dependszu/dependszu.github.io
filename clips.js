@@ -37,7 +37,8 @@ document.querySelectorAll('.clip[data-k="pets"]').forEach((c) => {
   const M = { nod: 0, groove: 24, hands: 48, on: 72, smug: 77, cross: 78, happy: 79, jump: 80, walk: 81 }, PER = 12, ACROSS = 12, CW = 216, CH = 274, LOUD = 0.4;   // PER: pictures for each beat. LOUD: from here she dances instead of nodding
   const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true }), sheet = new Image(); cv.width = CW; cv.height = CH; art.append(cv);
   let cur = 'idle', move = 'nod', hp = 0, ready = null, shown = -1, raf = 0, last = 0, dropAt = -1e9;   // hp: how far the headphones are on, 0 to 1
-  function load() { if (sheet.src) return; sheet.src = 'img/pet-tiana-music.webp?v=1'; sheet.decode().then(() => window.createImageBitmap ? createImageBitmap(sheet) : sheet).then((b) => { ready = b; wake(); }).catch(() => sheet.removeAttribute('src')); }   // unpacked once and kept, so drawing her never makes the page hiccup. didn't arrive? it asks again the next time she comes near
+  let asked = false; const PICS = 'img/pet-tiana-music.webp?v=1', plain = () => { sheet.src = PICS; return sheet.decode().then(() => sheet); };
+  function load() { if (asked) return; asked = true; (window.createImageBitmap ? fetch(PICS).then((r) => (r.ok ? r.blob() : Promise.reject())).then((b) => createImageBitmap(b)).catch(plain) : plain()).then((b) => { ready = b; wake(); }).catch(() => { asked = false; }); }   // unpacked once and kept, so drawing her never makes the page hiccup. didn't arrive? it asks again the next time she comes near
   function cell() {   // which picture to show right now, or -1 for the normal ones
     if (cur === 'fall' || cur === 'wow' || cur === 'sleep') hp = 0;
     if (hp <= 0) return -1; if (cur === 'idle' && hp < 1) return M.on + Math.min(4, Math.floor(hp * 5)); if (cur !== 'idle' && hp < 0.5) return -1;

@@ -101,8 +101,9 @@ const letters = (() => {
     U = {}; for (const n of ['res', 'size', 'pos', 'A', 'D', 'box', 'light', 'rip', 'T', 'amb', 'spot', 'reach', 'band', 'liquid', 'glow', 'flash']) U[n] = gl.getUniformLocation(P, n);
     gl.uniform1i(U.A, 0); gl.uniform1i(U.D, 1); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); return true;
   }
+  let light0 = false;   // a phone that can't keep up (see below)
   function size() {
-    W = bg.clientWidth; H = bg.clientHeight; const k = Math.min(devicePixelRatio || 1, TOUCH ? 1.6 : 1.5, Math.sqrt(3.4e6 / (W * H)));
+    W = bg.clientWidth; H = bg.clientHeight; const k = Math.min(devicePixelRatio || 1, TOUCH ? (home ? (light0 ? 1 : 1.25) : 1.6) : 1.5, Math.sqrt(3.4e6 / (W * H)));
     c.width = Math.round(W * k); c.height = Math.round(H * k); if (gl) { gl.viewport(0, 0, c.width, c.height); gl.uniform2f(U.res, W, H); }
   }
   // no webgl: the letters as a still picture (redrawn when the screen or the brightness changes)
@@ -116,9 +117,9 @@ const letters = (() => {
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016), T = (now - t00) / 1000; last = now;
     const lv = music.bands(), loud = home ? 1 : 0.8, ease = 1 - Math.exp(-dt * 3), F = home ? feel.tick(now) : null, hold = F ? F.tension : 0;   // hold: a drop is coming, the page holds its breath
     amb += ((lit ? 1 : home ? (0.085 + F.loud * 0.075) * (1 - hold * 0.7) : 0.34) - amb) * (reduce ? 1 : ease); spot += ((lit ? 0.5 : home ? 0.34 : 1.1) - spot) * ease; kick *= Math.exp(-dt * 7); flash *= Math.exp(-dt * 5);
-    if (TOUCH && now - touched > 1600 || !TOUCH && !home && !touched) { light.tx = W * (0.5 + 0.38 * Math.sin(T * 0.7)); light.ty = innerHeight * (0.42 + 0.26 * Math.sin(T * 1.13 + 1)); }   // no pointer: the light wanders by itself
+    if (TOUCH && now - touched > 1600 || !TOUCH && !home && !touched) { light.tx = W * (0.5 + 0.38 * Math.sin(T * 0.7)); light.ty = viewH * (0.42 + 0.26 * Math.sin(T * 1.13 + 1)); }   // no pointer: the light wanders by itself
     const le = 1 - Math.exp(-dt * 9); light.x += (light.tx - light.x) * le; light.y += (light.ty - light.y) * le;
-    const dy = scrollY - lastY; lastY = scrollY; scrollV += (Math.max(-60, Math.min(60, dy)) - scrollV) * 0.18;
+    const dy = pageY - lastY; lastY = pageY; scrollV += (Math.max(-60, Math.min(60, dy)) - scrollV) * 0.18;
     for (const r of rips) r[2] += dt;
     // a slow band of light crosses the name now and then; on the start screen it comes every few seconds
     const every = home ? 11 : 4.2, ph = (T + 1.6) % every, far = W + H; bandFrom = -400 + ph / 1.7 * (far + 400); if (ph > 2.2 || reduce) bandFrom = -1e5;
@@ -137,9 +138,15 @@ const letters = (() => {
       gl.uniform1f(U.amb, amb * (1 + l.lvl * 0.9)); gl.uniform1f(U.spot, spot); gl.uniform2f(U.size, l.w, l.h); gl.uniform4f(U.pos, l.px, l.py, s, l.r); gl.uniform4f(U.box, l.x / 2048, l.y / 1024, l.w / 2048, l.h / 1024); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
   }
-  let skip = false;
+  let skip = false, seen = 0, late = 0, before = 0;
+  // phones and tablets only: does the screen keep up? more than 4 in 10 late pictures, twice in a row, and it gets the light version (glass.css): ready-made glass everywhere and coarser letters
+  function watch(now) {
+    const d = now - before; before = now; if (light0 || !home || now < hot || d > 400 || document.body.classList.contains('entering')) return;
+    seen++; if (d > 24) late++; if (seen < 120) return; watch.bad = late > seen * 0.4 ? (watch.bad || 0) + 1 : 0; seen = late = 0;
+    if (watch.bad > 1) { light0 = true; document.documentElement.classList.add('lite'); size(); }
+  }
   function loop(now) {
-    requestAnimationFrame(loop); if (document.hidden || !gl) return;
+    requestAnimationFrame(loop); if (document.hidden || !gl) return; if (TOUCH) watch(now);
     // full speed on the start screen and just after a touch; half speed behind the page, to save the battery
     skip = !skip; if (home && now > hot && skip && now - last < 30) return; if (reduce && now - last < 200 && now > hot) return; draw(now);
   }
@@ -149,6 +156,7 @@ const letters = (() => {
   /* --- input --- */
   addEventListener('pointermove', (e) => { touched = performance.now(); light.tx = e.clientX; light.ty = e.clientY; if (!home) hot = touched + 500; }, { passive: true });
   addEventListener('pointerdown', (e) => { touched = performance.now(); light.tx = e.clientX; light.ty = e.clientY; if (!home) return; const free = !(e.target.closest && e.target.closest('a, button, input, .card, .board, .collage-wrap, .clip, .screen-v')); ripple(e.clientX, e.clientY, free ? 1 : 0.35); if (free) push(e.clientX, e.clientY, 420); }, { passive: true });
+  addEventListener('pointercancel', () => { if (home) hot = 0; }, { passive: true });   // the finger is scrolling the page, not playing with the letters: back to half speed
   let rw = innerWidth, rh = innerHeight, rt = 0;
   addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => {   // a phone's address bar sliding away isn't a new shape
     if (!live) return; if (innerWidth === rw && Math.abs(innerHeight - rh) < 130 && home) return; rw = innerWidth; rh = innerHeight; size(); hot = performance.now() + 2000; layout(!gl); if (!gl) flat(); }, 120); });
@@ -162,14 +170,14 @@ const letters = (() => {
   onBeat(() => { if (playing) kick = 1; });
 
   let loaded = 0; const up = () => { if (++loaded < 2) return; try { setup(); } catch (e) { gl = null; } live = true; size(); layout(true); if (gl) requestAnimationFrame(loop); else flat(); bg.classList.add('on'); };
-  im.onload = dm.onload = up; im.src = 'img/chrome.webp'; dm.src = 'img/chrome-depth.webp';
+  for (const p of [im, dm]) p.onload = () => (p.decode ? p.decode().then(up, up) : up()); im.src = 'img/chrome.webp'; dm.src = 'img/chrome-depth.webp';
   c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gl = null; }); c.addEventListener('webglcontextrestored', () => { try { setup(); size(); } catch (e) {} });
 
   return {
     // the start: a wave runs out from your finger, the letters are thrown apart, and they settle behind the page
     enter(x, y) {
       home = true; if (!live) return; rw = innerWidth; rh = innerHeight; layout(!gl); if (!gl) { flat(); return; } if (reduce) return;
-      ripple(x, y, 2.4); flash = 0.75; hot = performance.now() + 3200;
+      ripple(x, y, 2.4); flash = 0.75; hot = performance.now() + 3200; if (TOUCH) setTimeout(() => { if (gl) { size(); draw(performance.now()); } }, 3300);   // behind the page they're dim, so phones draw them a bit coarser
       for (const l of L) { const dx = l.px - x, dy = l.py - y, d = Math.hypot(dx, dy) || 1; l.vx += dx / d * rand(900, 1700); l.vy += dy / d * rand(700, 1300) + rand(-200, 200); l.vr += rand(-7, 7); l.vs += l.s * rand(1.5, 4); }
     },
     tap(x, y) { if (!live || reduce) return; ripple(x, y, 1.6); flash = 0.35; },   // the first press on the start screen
