@@ -4,7 +4,7 @@
   "name": "dependszu",
   "compatibility_date": "2026-12-01",
   "main": "build/worker.js",
-  "workers_dev": true,       // the test address. turn this off once dependszu.com runs here
+  "workers_dev": false,      // the test address (dependszu.dependszu.workers.dev) is off. dependszu.com was added by hand at Cloudflare, so it has no line here
   "preview_urls": false,
   "assets": {
     "directory": "./dist",
